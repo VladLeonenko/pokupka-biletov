@@ -81,18 +81,24 @@ function seatKey(p) {
 }
 
 /**
+ * Соседние пары в секторе(ах). sectionRe — RegExp или строка; null = любой сектор.
  * @param {any[]} places
- * @param {{ excludeSeatKeys?: Set<string>|string[] }} [opts]
+ * @param {{ excludeSeatKeys?: Set<string>|string[], sectionRe?: RegExp|string|null }} [opts]
  */
-function findParterPairs(places, opts = {}) {
+function findSectionPairs(places, opts = {}) {
   const exclude = opts.excludeSeatKeys instanceof Set
     ? opts.excludeSeatKeys
     : new Set(opts.excludeSeatKeys || []);
-  const free = (places || []).filter(
-    (p) => Number(p.state) === 0
-      && /партер/i.test(p.section?.name || '')
-      && !exclude.has(seatKey(p)),
-  );
+  let sectionRe = opts.sectionRe;
+  if (typeof sectionRe === 'string' && sectionRe.trim()) {
+    sectionRe = new RegExp(sectionRe.trim(), 'i');
+  }
+  const free = (places || []).filter((p) => {
+    if (Number(p.state) !== 0) return false;
+    if (exclude.has(seatKey(p))) return false;
+    if (sectionRe && !sectionRe.test(p.section?.name || '')) return false;
+    return true;
+  });
   free.sort(
     (a, b) => Number(a.row) - Number(b.row) || Number(a.place) - Number(b.place) || a.price - b.price,
   );
@@ -114,6 +120,22 @@ function findParterPairs(places, opts = {}) {
     }
   }
   return pairs;
+}
+
+/** Партер → fallback по списку секторов (VAKHTANGOV_SECTIONS). */
+function findParterPairs(places, opts = {}) {
+  const prefer = String(opts.sectionsPrefer || process.env.VAKHTANGOV_SECTIONS || 'партер')
+    .split(/[,;|]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const allowAny = opts.allowAnySection === true
+    || process.env.VAKHTANGOV_ALLOW_ANY_SECTION === '1';
+  for (const name of prefer) {
+    const pairs = findSectionPairs(places, { ...opts, sectionRe: name });
+    if (pairs.length) return pairs;
+  }
+  if (allowAny) return findSectionPairs(places, { ...opts, sectionRe: null });
+  return [];
 }
 
 async function selectSeat(page, s) {
@@ -223,6 +245,12 @@ export async function bookVakhtangovParterPairs(performance, opts = {}) {
 
     const pairs = findParterPairs(map.places || [], { excludeSeatKeys });
     if (!pairs.length) {
+      const freeBySection = {};
+      for (const p of map.places || []) {
+        if (Number(p.state) !== 0) continue;
+        const n = p.section?.name || '?';
+        freeBySection[n] = (freeBySection[n] || 0) + 1;
+      }
       return {
         ok: false,
         reason: 'no_parter_pairs',
@@ -230,6 +258,7 @@ export async function bookVakhtangovParterPairs(performance, opts = {}) {
         freeParter: (map.places || []).filter(
           (p) => p.state === 0 && /партер/i.test(p.section?.name || ''),
         ).length,
+        freeBySection,
         excluded: excludeSeatKeys.length,
       };
     }
@@ -507,4 +536,4 @@ export function parseTlScript(script) {
   return { path, accessHash, performanceId };
 }
 
-export { findParterPairs, loadContacts };
+export { findParterPairs, findSectionPairs, loadContacts };

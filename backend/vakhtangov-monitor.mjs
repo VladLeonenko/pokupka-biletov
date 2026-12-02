@@ -1,9 +1,8 @@
 /**
  * Вахтангов sniper — Онегин / Маскарад / Король Лир.
- * Только сектор Партер, только пары. Контакты: sniper-contacts.json.
- * Почта менеджерам — только при успехе (корзина/оплата).
- *
- * Пока дат нет в /ticketland_afisha/data.json — ждём появления (продажи не открыты).
+ * Цели подтягиваются из ticketland_afisha по title (не хардкод дат).
+ * Сектора: VAKHTANGOV_SECTIONS (default партер), fallback — VAKHTANGOV_ALLOW_ANY_SECTION=1.
+ * Контакты: sniper-contacts.json. Почта — только при успехе.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -36,22 +35,82 @@ const REBOOK_AFTER_MS = Number(process.env.VAKHTANGOV_REBOOK_AFTER_MS || 20 * 60
 const MAX_REBOOKS = Math.max(0, Number(process.env.VAKHTANGOV_MAX_REBOOKS ?? 1));
 const LOG_MAX = 2 * 1024 * 1024;
 
-/** Целевые сеансы с сайтов спектаклей (stage=main). */
-const TARGETS = [
-  // Евгений Онегин
-  { show: 'onegin', titleHint: 'Онегин', stage: 'main', datetime: '2026-11-23-19-00-00', label: 'Онегин 23.11 19:00' },
-  { show: 'onegin', titleHint: 'Онегин', stage: 'main', datetime: '2026-12-10-19-00-00', label: 'Онегин 10.12 19:00' },
-  { show: 'onegin', titleHint: 'Онегин', stage: 'main', datetime: '2027-01-09-19-00-00', label: 'Онегин 09.01 19:00' },
-  { show: 'onegin', titleHint: 'Онегин', stage: 'main', datetime: '2027-01-31-19-00-00', label: 'Онегин 31.01 19:00' },
-  // Маскарад
-  { show: 'maskarade', titleHint: 'Маскарад', stage: 'main', datetime: '2026-11-26-19-00-00', label: 'Маскарад 26.11 19:00' },
-  { show: 'maskarade', titleHint: 'Маскарад', stage: 'main', datetime: '2026-12-26-19-00-00', label: 'Маскарад 26.12 19:00' },
-  { show: 'maskarade', titleHint: 'Маскарад', stage: 'main', datetime: '2027-01-23-19-00-00', label: 'Маскарад 23.01 19:00' },
-  // Король Лир
-  { show: 'king_lear', titleHint: 'Лир', stage: 'main', datetime: '2026-12-03-19-00-00', label: 'Король Лир 03.12 19:00' },
-  { show: 'king_lear', titleHint: 'Лир', stage: 'main', datetime: '2026-12-22-19-00-00', label: 'Король Лир 22.12 19:00' },
-  { show: 'king_lear', titleHint: 'Лир', stage: 'main', datetime: '2027-01-28-19-00-00', label: 'Король Лир 28.01 19:00' },
+/**
+ * Паттерны спектаклей. Даты НЕ хардкодим — берём всё, что есть в ленте под titleRe.
+ * stages: пусто = все сцены; иначе whitelist (main/new/studia/…).
+ */
+const SHOW_MATCHERS = [
+  { show: 'onegin', titleRe: /онегин/i, labelPrefix: 'Онегин', stages: ['main'] },
+  { show: 'maskarade', titleRe: /маскарад/i, labelPrefix: 'Маскарад', stages: ['main'] },
+  { show: 'king_lear', titleRe: /король\s*лир|(^|\s)лир(\s|$)/i, labelPrefix: 'Король Лир', stages: ['main'] },
 ];
+
+/** Доп. даты через env: VAKHTANGOV_EXTRA_TARGETS=main:2026-12-22-19-00-00:Лир,... */
+function loadExtraTargets() {
+  const raw = String(process.env.VAKHTANGOV_EXTRA_TARGETS || '').trim();
+  if (!raw) return [];
+  return raw.split(/[,;]+/).map((chunk) => {
+    const [stage, datetime, label] = chunk.trim().split(':');
+    if (!stage || !datetime) return null;
+    return {
+      show: 'extra',
+      stage,
+      datetime,
+      label: label || `${stage} ${datetime}`,
+      titleHint: label || '',
+    };
+  }).filter(Boolean);
+}
+
+function formatLabel(prefix, datetime) {
+  // 2026-12-22-19-00-00 → 22.12 19:00
+  const m = String(datetime || '').match(/^(\d{4})-(\d{2})-(\d{2})-(\d{2})-(\d{2})/);
+  if (!m) return `${prefix} ${datetime}`;
+  return `${prefix} ${m[3]}.${m[2]} ${m[4]}:${m[5]}`;
+}
+
+function datetimeToMs(datetime) {
+  const m = String(datetime || '').match(/^(\d{4})-(\d{2})-(\d{2})-(\d{2})-(\d{2})(?:-(\d{2}))?$/);
+  if (!m) return 0;
+  return Date.parse(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6] || '00'}+03:00`) || 0;
+}
+
+/** Собрать живые цели из афиши по title + опциональный хардкод EXTRA. */
+function discoverTargets(afisha) {
+  const out = [];
+  const seen = new Set();
+  const now = Date.now() - 3 * 3600_000; // ещё ловим «сегодня вечером»
+  for (const matcher of SHOW_MATCHERS) {
+    const stageFilter = matcher.stages?.length ? new Set(matcher.stages) : null;
+    for (const [stage, events] of Object.entries(afisha || {})) {
+      if (!events || typeof events !== 'object') continue;
+      if (stageFilter && !stageFilter.has(stage)) continue;
+      for (const [datetime, info] of Object.entries(events)) {
+        const title = String(info?.title || '');
+        if (!matcher.titleRe.test(title)) continue;
+        if (datetimeToMs(datetime) && datetimeToMs(datetime) < now) continue;
+        const key = `${stage}|${datetime}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push({
+          show: matcher.show,
+          titleHint: matcher.labelPrefix,
+          stage,
+          datetime,
+          label: formatLabel(matcher.labelPrefix, datetime),
+        });
+      }
+    }
+  }
+  for (const t of loadExtraTargets()) {
+    const key = `${t.stage}|${t.datetime}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(t);
+  }
+  out.sort((a, b) => datetimeToMs(a.datetime) - datetimeToMs(b.datetime));
+  return out;
+}
 
 const holds = new Map();
 const seenOpen = new Set();
@@ -321,20 +380,31 @@ async function tryBook(ev) {
   }
 }
 
-log(`start targets=${TARGETS.length} interval=${INTERVAL_MS}/${HOT_INTERVAL_MS} pairs=${MAX_PAIRS} rebooks=${MAX_REBOOKS} auto=${AUTO_BOOK}`);
-log('mail: only on successful book; max 1 rebook/session then stop; contacts←sniper-contacts.json');
+log(
+  `start matchers=${SHOW_MATCHERS.map((m) => m.show).join('|')} interval=${INTERVAL_MS}/${HOT_INTERVAL_MS}` +
+  ` pairs=${MAX_PAIRS} rebooks=${MAX_REBOOKS} auto=${AUTO_BOOK}` +
+  ` sections=${process.env.VAKHTANGOV_SECTIONS || 'партер'} anySection=${process.env.VAKHTANGOV_ALLOW_ANY_SECTION === '1' ? 1 : 0}`,
+);
+log('mail: only on successful book; targets←afisha title match; contacts←sniper-contacts.json');
 
 let lastIdleLog = 0;
+let lastTargetsSig = '';
 while (true) {
   let anyHot = false;
   try {
     const afisha = await fetchAfisha();
+    const targets = discoverTargets(afisha);
+    const sig = targets.map((t) => `${t.stage}:${t.datetime}`).join(',');
+    if (sig !== lastTargetsSig) {
+      lastTargetsSig = sig;
+      log(targets.length
+        ? `targets from feed (${targets.length}): ${targets.map((t) => t.label).join(', ')}`
+        : `targets from feed: 0 (ждём Онегин/Маскарад/Лир в ticketland_afisha)`);
+    }
     const jobs = [];
-    let present = 0;
-    for (const t of TARGETS) {
+    for (const t of targets) {
       const ev = resolveTarget(afisha, t);
       if (!ev) continue;
-      present += 1;
       anyHot = true;
       if (!seenOpen.has(ev.datetime)) {
         seenOpen.add(ev.datetime);
@@ -342,10 +412,10 @@ while (true) {
       }
       if (ev.hasTickets && ev.salesOn) jobs.push(ev);
     }
-    if (!present) {
+    if (!targets.length) {
       if (Date.now() - lastIdleLog > 10 * 60 * 1000) {
         lastIdleLog = Date.now();
-        log(`в ленте Ticketland нет целей: ${TARGETS.map((t) => t.label).join(', ')}`);
+        log(`в ленте Ticketland нет Онегин/Маскарад/Лир (matchers active, ждём появление дат)`);
       }
     } else {
       for (const ev of jobs) await tryBook(ev);

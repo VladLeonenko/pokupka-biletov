@@ -147,12 +147,30 @@ function saveState(st) {
   fs.writeFileSync(STATE_FILE, JSON.stringify(st, null, 2));
 }
 
+function fmtExpires(r) {
+  const sec = Number(r.expirationSeconds);
+  const at = r.expiresAt ? new Date(r.expiresAt) : (Number.isFinite(sec) ? new Date(Date.now() + sec * 1000) : null);
+  if (!at || Number.isNaN(at.getTime())) return 'hold ~15 мин — оплатить сразу';
+  const msk = at.toLocaleString('ru-RU', { timeZone: 'Europe/Moscow', hour12: false });
+  const left = Number.isFinite(sec) ? `${Math.round(sec / 60)} мин` : '~15 мин';
+  return `ОПЛАТИТЬ ДО ${msk} МСК (hold ${left}). Потом места сгорят.`;
+}
+
 async function notify(record, notifyEmail, bcc) {
   const recipients = String(notifyEmail || '').split(/[,;]+/).map((s) => s.trim()).filter(Boolean);
   if (!recipients.length) return { ok: false, reason: 'no_email' };
-  const lines = (record.results || []).map(
-    (r) => `${r.name || '—'} (${r.email || '—'})${r.phone ? ' · ' + r.phone : ''} | ${r.seats} | ${r.totalPrice} ₽ | ${r.paymentUrl}`,
-  );
+  const blocks = (record.results || []).map((r) => {
+    const head = `${r.name || '—'} (${r.email || '—'})${r.phone ? ' · ' + r.phone : ''} | ${r.seats} | ${r.totalPrice} ₽`;
+    const pay = r.paymentUrl || '—';
+    const widget = r.widgetOrderUrl && r.widgetOrderUrl !== r.paymentUrl ? r.widgetOrderUrl : null;
+    const kind = r.payDirect ? 'СБП/оплата' : 'виджет заказа (не СБП — открыть сразу, пока hold жив)';
+    return [
+      head,
+      `  ${fmtExpires(r)}`,
+      `  ${kind}: ${pay}`,
+      ...(widget ? [`  запасной виджет: ${widget}`] : []),
+    ].join('\n');
+  });
   const errLines = (record.errors || []).map((e) => `${e.email || e.name}: ${e.error}`);
   const text = [
     `${SPECTACLE}`,
@@ -160,8 +178,10 @@ async function notify(record, notifyEmail, bcc) {
     `sessionKey: ${record.sessionKey}`,
     `Забронировано: ${record.results.length} заказов (пары)`,
     '',
-    'Ссылки на оплату (виджет Яндекс Билетов):',
-    ...lines.map((l) => '  ' + l),
+    '⚠️ Hold Яндекса ~15 минут. Просроченная ссылка = «Места уже заняты».',
+    '',
+    'Ссылки на оплату:',
+    ...blocks,
     ...(errLines.length ? ['', 'Не удалось:', ...errLines.map((l) => '  ' + l)] : []),
     '',
     'Сгенерировано wowcup-monitor.',
@@ -169,7 +189,7 @@ async function notify(record, notifyEmail, bcc) {
   return Promise.race([
     sendTransactionalMail({
       to: recipients.join(', '),
-      subject: `🎾 WOW CUP: забронировано ${record.results.length} пар`,
+      subject: `🎾 WOW CUP: забронировано ${record.results.length} пар — ОПЛАТИТЬ СРАЗУ (~15м)`,
       text,
       bcc,
     }),
