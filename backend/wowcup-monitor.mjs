@@ -161,14 +161,13 @@ async function notify(record, notifyEmail, bcc) {
   if (!recipients.length) return { ok: false, reason: 'no_email' };
   const blocks = (record.results || []).map((r) => {
     const head = `${r.name || '—'} (${r.email || '—'})${r.phone ? ' · ' + r.phone : ''} | ${r.seats} | ${r.totalPrice} ₽`;
-    const pay = r.paymentUrl || '—';
-    const widget = r.widgetOrderUrl && r.widgetOrderUrl !== r.paymentUrl ? r.widgetOrderUrl : null;
-    const kind = r.payDirect ? 'СБП/оплата' : 'виджет заказа (не СБП — открыть сразу, пока hold жив)';
+    const qr = r.payDirect && r.paymentUrl ? r.paymentUrl : null;
+    const widget = r.widgetOrderUrl || null;
     return [
       head,
       `  ${fmtExpires(r)}`,
-      `  ${kind}: ${pay}`,
-      ...(widget ? [`  запасной виджет: ${widget}`] : []),
+      qr ? `  QR СБП: ${qr}` : '  QR СБП: НЕ ПОЛУЧЕН',
+      ...(widget ? [`  виджет заказа (не оплата): ${widget}`] : []),
     ].join('\n');
   });
   const errLines = (record.errors || []).map((e) => `${e.email || e.name}: ${e.error}`);
@@ -180,7 +179,7 @@ async function notify(record, notifyEmail, bcc) {
     '',
     '⚠️ Hold Яндекса ~15 минут. Просроченная ссылка = «Места уже заняты».',
     '',
-    'Ссылки на оплату:',
+    'QR СБП (оплатить сразу):',
     ...blocks,
     ...(errLines.length ? ['', 'Не удалось:', ...errLines.map((l) => '  ' + l)] : []),
     '',
@@ -309,7 +308,7 @@ console.log(
 console.log(`  уже бронь:  ${bookedPairs} активных, ~${staleHolds || 0} сгоревших неоплаченных (не в цели)`);
 console.log(`  interval:   ${args.interval}мс / resolve every ${RESOLVE_EVERY_MS}мс`);
 console.log(`  emptyBook:  cooldown ${EMPTY_BOOK_COOLDOWN_MS}мс → max ${EMPTY_BOOK_COOLDOWN_MAX_MS}мс; rateLimit ${RATE_LIMIT_COOLDOWN_MS}мс`);
-console.log(`  price cap:  ${process.env.WOWCUP_MAX_TICKET_RUB || 25000}₽ за билет`);
+console.log(`  price cap:  ${process.env.WOWCUP_MAX_TICKET_RUB && process.env.WOWCUP_MAX_TICKET_RUB !== '0' ? process.env.WOWCUP_MAX_TICKET_RUB + '₽ за билет' : 'нет'}`);
 console.log(`  results:    ${resultsFile}`);
 if (!isMailConfigured()) console.warn('⚠️  Почта не настроена — ссылки только в JSON.');
 

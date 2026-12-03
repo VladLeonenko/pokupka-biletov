@@ -32,16 +32,16 @@ function formatPhone(phone) {
   return digits.startsWith('+') ? String(phone) : `+${digits}`;
 }
 
-/** Прямая ссылка на оплату (СБП/QR), не страница виджета и не js-чанк. */
+/** Только QR СБП. Виджет заказа и js-чанки — не оплата. */
+export function extractNspkUrl(value) {
+  if (value == null) return null;
+  const s = typeof value === 'string' ? value : JSON.stringify(value);
+  const m = s.match(/https?:\/\/qr\.nspk\.ru\/[A-Za-z0-9]+/i);
+  return m ? m[0] : null;
+}
+
 export function isDirectPayUrl(u) {
-  if (!u || typeof u !== 'string' || !/^https?:\/\//i.test(u)) return false;
-  const s = u.trim();
-  if (/\.(js|css|map|svg|png|woff2?)(\?|$)/i.test(s)) return false;
-  if (/\/js\/|chunk\.js|widget\.afisha\.yandex\.ru\/w\/(sessions|orders)/i.test(s)) return false;
-  if (/cdn\.yandex\.net/i.test(s)) return false;
-  if (/qr\.nspk\.ru\/[A-Za-z0-9]+/i.test(s)) return true;
-  if (/pay\.yandex\.ru|trust\.yandex\.(ru|net)|checkout\.yandex|yoomoney\.ru|yookassa\.ru/i.test(s)) return true;
-  return false;
+  return !!extractNspkUrl(u);
 }
 
 function digPayUrl(node, depth = 0) {
@@ -136,10 +136,10 @@ export function isSaleOpen(session) {
   return false;
 }
 
-/** Потолок цены одного билета, ₽. 0 / пусто = без потолка. Дефолт 25 000 — дороже не перепродают. */
+/** Потолок цены одного билета, ₽. По умолчанию нет. WOWCUP_MAX_TICKET_RUB=25000 включает. */
 export function maxTicketRub() {
   const raw = process.env.WOWCUP_MAX_TICKET_RUB;
-  if (raw == null || raw === '') return 25000;
+  if (raw == null || raw === '' || raw === '0') return Infinity;
   const n = Number(raw);
   if (!Number.isFinite(n) || n <= 0) return Infinity;
   return n;
@@ -542,76 +542,62 @@ export async function openTicketsteamSession({ sessionKey, clientKey, referer = 
     const expirationSeconds = Number(order.expirationSeconds ?? order.ttl ?? 899) || 899;
     const expiresAt = new Date(Date.now() + expirationSeconds * 1000).toISOString();
 
-    // 1) payUrl из ответа create
-    let paymentUrl = digPayUrl(created.json) || digPayUrl(order);
+    // 1) QR уже в ответе create
+    let paymentUrl = extractNspkUrl(created.json) || extractNspkUrl(order);
+    let payDebug = null;
 
-    // 2) Явные payment-эндпоинты виджета (пока есть cookies Playwright)
+    // 2) Старт оплаты СБП. Без X-Tickets-Client виджет отвечает 4xx и QR нет.
     if (!paymentUrl) {
+      const payBodies = [
+        { paymentWay: 'sbp_qr', payment_way: 'sbp_qr', type: 'sbp', deviceType: 'web', clientKey },
+        { paymentMethod: 'sbp_qr', device_type: 'web' },
+      ];
       const payPaths = [
-        `/api/tickets/v1/orders/${encodeURIComponent(orderId)}/payment?clientKey=${encodeURIComponent(clientKey)}`,
-        `/api/tickets/v2/orders/${encodeURIComponent(orderId)}/payment?clientKey=${encodeURIComponent(clientKey)}`,
+        `/api/tickets/v2/orders/${encodeURIComponent(orderId)}/payment/sbp?clientKey=${encodeURIComponent(clientKey)}`,
         `/api/tickets/v1/orders/${encodeURIComponent(orderId)}/payments?clientKey=${encodeURIComponent(clientKey)}`,
+        `/api/tickets/v2/orders/${encodeURIComponent(orderId)}/payments?clientKey=${encodeURIComponent(clientKey)}`,
+        `/api/tickets/v1/orders/${encodeURIComponent(orderId)}/payment?clientKey=${encodeURIComponent(clientKey)}`,
       ];
       for (const payPath of payPaths) {
-        try {
-          const payRes = await api('POST', payPath, {
-            payment_way: 'sbp_qr',
-            paymentWay: 'sbp_qr',
-            clientKey,
-          });
-          paymentUrl = digPayUrl(payRes.json);
+        for (const body of payBodies) {
+          const payRes = await api('POST', payPath, body, { ticketsClient: true });
+          paymentUrl = extractNspkUrl(payRes.text) || extractNspkUrl(payRes.json);
+          if (!payDebug) payDebug = `${payRes.status} ${payPath.split('?')[0]} ${(payRes.text || '').slice(0, 180)}`;
           if (paymentUrl) break;
-          const getRes = await api('GET', payPath);
-          paymentUrl = digPayUrl(getRes.json);
-          if (paymentUrl) break;
-        } catch { /* next */ }
+        }
+        if (paymentUrl) break;
       }
     }
 
-    // 3) Открыть заказ в той же сессии и вытащить nspk/СБП из сети/DOM
+    // 3) Страница заказа: выбрать СБП и снять qr.nspk.ru из сети/DOM
     if (!paymentUrl) {
       let sniffed = null;
       const onResp = async (res) => {
         try {
           const u = res.url();
-          if (isDirectPayUrl(u)) {
-            sniffed = u;
-            return;
-          }
-          if (!/payment|sbp|qr|nspk|pay/i.test(u)) return;
-          const j = await res.json().catch(() => null);
-          const dug = digPayUrl(j);
-          if (dug) sniffed = dug;
+          sniffed = sniffed || extractNspkUrl(u);
+          if (sniffed || !/payment|sbp|qr|nspk|pay/i.test(u) || /\.(js|css)(\?|$)/i.test(u)) return;
+          const text = await res.text().catch(() => '');
+          sniffed = sniffed || extractNspkUrl(text);
         } catch { /* ignore */ }
       };
       page.on('response', onResp);
       try {
         await page.goto(widgetOrderUrl, { waitUntil: 'domcontentloaded', timeout: 45000 });
-        for (let i = 0; i < 25 && !sniffed; i++) {
+        const sbp = page.getByText(/^СБП$|Система быстрых платежей/i).first();
+        if (await sbp.count().catch(() => 0)) await sbp.click({ timeout: 3000 }).catch(() => {});
+        const payBtn = page.getByRole('button', { name: /Оплатить/i }).first();
+        if (await payBtn.count().catch(() => 0)) await payBtn.click({ timeout: 3000 }).catch(() => {});
+        for (let i = 0; i < 20 && !sniffed; i++) {
           await page.waitForTimeout(400);
-          sniffed = sniffed || digPayUrl(await page.evaluate(() => {
-            const urls = [];
-            for (const a of document.querySelectorAll('a[href]')) urls.push(a.href);
-            for (const img of document.querySelectorAll('img[src]')) urls.push(img.src);
-            const text = document.body?.innerText || '';
-            const m = text.match(/https?:\/\/qr\.nspk\.ru\/[A-Z0-9]+/i);
-            if (m) urls.push(m[0]);
-            return urls;
-          }).catch(() => null));
-          // кнопка оплаты / СБП
-          if (!sniffed) {
-            const btn = page.locator(
-              'button:has-text("Оплатить"), button:has-text("СБП"), button:has-text("QR"), [data-qa*="pay"], [class*="pay"]',
-            ).first();
-            if (await btn.count().catch(() => 0)) {
-              await btn.click({ timeout: 2000 }).catch(() => {});
-              await page.waitForTimeout(1200);
-            }
-          }
+          sniffed = sniffed || extractNspkUrl(await page.content().catch(() => ''));
         }
         paymentUrl = sniffed || null;
-      } catch { /* leave widget fallback */ }
+      } catch { /* QR так и не появился */ }
       page.off('response', onResp);
+    }
+    if (!paymentUrl && payDebug) {
+      console.log(`[pay] QR СБП нет, order=${orderId} debug=${payDebug}`);
     }
 
     const seatsLabel = pair.admission || pair.row === 'admission'
@@ -620,7 +606,7 @@ export async function openTicketsteamSession({ sessionKey, clientKey, referer = 
 
     return {
       orderId: String(orderId),
-      paymentUrl: paymentUrl || widgetOrderUrl,
+      paymentUrl: paymentUrl || null,
       widgetOrderUrl,
       payDirect: !!paymentUrl,
       seats: seatsLabel,
