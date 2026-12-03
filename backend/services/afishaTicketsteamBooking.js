@@ -32,13 +32,15 @@ function formatPhone(phone) {
   return digits.startsWith('+') ? String(phone) : `+${digits}`;
 }
 
-/** Прямая ссылка на оплату (СБП/QR), не страница виджета/корзины. */
+/** Прямая ссылка на оплату (СБП/QR), не страница виджета и не js-чанк. */
 export function isDirectPayUrl(u) {
   if (!u || typeof u !== 'string' || !/^https?:\/\//i.test(u)) return false;
   const s = u.trim();
-  if (/widget\.afisha\.yandex\.ru\/w\/(sessions|orders)/i.test(s)) return false;
-  if (/qr\.nspk\.ru/i.test(s)) return true;
-  if (/sbp\.|nspk\.ru|yookassa|yoomoney|pay\.yandex|bank\d*\.|\.sbp\./i.test(s)) return true;
+  if (/\.(js|css|map|svg|png|woff2?)(\?|$)/i.test(s)) return false;
+  if (/\/js\/|chunk\.js|widget\.afisha\.yandex\.ru\/w\/(sessions|orders)/i.test(s)) return false;
+  if (/cdn\.yandex\.net/i.test(s)) return false;
+  if (/qr\.nspk\.ru\/[A-Za-z0-9]+/i.test(s)) return true;
+  if (/pay\.yandex\.ru|trust\.yandex\.(ru|net)|checkout\.yandex|yoomoney\.ru|yookassa\.ru/i.test(s)) return true;
   return false;
 }
 
