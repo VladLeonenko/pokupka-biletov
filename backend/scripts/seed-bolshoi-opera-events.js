@@ -63,14 +63,20 @@ const MON_RU = [
 ];
 
 /** MSK wall-clock → UTC ISO (Москва UTC+3). */
+/** MSK wall-clock → UTC ISO (Москва UTC+3). hMsk может быть 19.5 → 19:30. */
 function mskIso(y, m, d, hMsk) {
-  const hh = String(hMsk - 3).padStart(2, '0');
-  return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}T${hh}:00:00.000Z`;
+  const totalMin = Math.round(Number(hMsk) * 60) - 3 * 60;
+  const hh = String(Math.floor(totalMin / 60)).padStart(2, '0');
+  const mm = String(((totalMin % 60) + 60) % 60).padStart(2, '0');
+  return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}T${hh}:${mm}:00.000Z`;
 }
 
 function mskLabel(y, m, d, hMsk, age = '6+') {
   const wd = WD_RU[new Date(Date.UTC(y, m - 1, d, 12)).getUTCDay()];
-  return `${wd} ${d} ${MON_RU[m]} · ${String(hMsk).padStart(2, '0')}:00 · ${age}`;
+  const totalMin = Math.round(Number(hMsk) * 60);
+  const hh = String(Math.floor(totalMin / 60)).padStart(2, '0');
+  const mm = String(totalMin % 60).padStart(2, '0');
+  return `${wd} ${d} ${MON_RU[m]} · ${hh}:${mm} · ${age}`;
 }
 
 function rangeSessions(y, m, days, hMsk, prices, age = '6+') {
@@ -253,6 +259,70 @@ const EVENTS = [
       },
       ...rangeSessions(2027, 1, [2, 3, 4, 5, 6, 7, 8, 9, 10], 19, NY_BALLET_PRICES.janEve),
       ...rangeSessions(2027, 1, [2, 3, 4, 5, 6, 7, 8, 9, 10], 12, NY_BALLET_PRICES.janDay),
+    ],
+  },
+  {
+    id: 'shopeniana-pakhita-2026-12-12',
+    title: 'Шопениана. Большое классическое па из балета «Пахита»',
+    venue: 'Большой театр — Историческая сцена',
+    address: 'Театральная пл., 1, Москва',
+    cardSubtitle: '12 декабря · 13:00 · 12+',
+    genre: 'Балет',
+    age: '12+',
+    fixedRetail: true,
+    poster: '/uploads/images/bolshoi-shopeniana-paquita.jpg',
+    sessions: [
+      {
+        iso: mskIso(2026, 12, 12, 13),
+        label: mskLabel(2026, 12, 12, 13, '12+'),
+        prices: [75000, 65000, 60000, 50000, 35000, 450000, 300000, 130000],
+      },
+    ],
+  },
+  {
+    id: 'zhizn-za-carya-2026-12-09',
+    title: 'Жизнь за царя',
+    venue: 'Большой театр — Историческая сцена',
+    address: 'Театральная пл., 1, Москва',
+    cardSubtitle: '9–10 декабря · премьера · 12+',
+    genre: 'Опера',
+    age: '12+',
+    fixedRetail: true,
+    poster: '/uploads/images/bolshoi-zhizn-za-carya.jpg',
+    sessions: [
+      {
+        iso: mskIso(2026, 12, 9, 19),
+        label: mskLabel(2026, 12, 9, 19, '12+'),
+        prices: [90000, 80000, 75000, 65000, 50000, 600000, 350000, 140000],
+      },
+      {
+        iso: mskIso(2026, 12, 10, 12.5),
+        label: mskLabel(2026, 12, 10, 12.5, '12+'),
+        prices: [75000, 65000, 60000, 50000, 35000, 450000, 300000, 130000],
+      },
+      {
+        iso: mskIso(2026, 12, 10, 19),
+        label: mskLabel(2026, 12, 10, 19, '12+'),
+        prices: [90000, 80000, 75000, 65000, 50000, 600000, 350000, 140000],
+      },
+    ],
+  },
+  {
+    id: 'knyaz-igor-2026-12-12',
+    title: 'Князь Игорь',
+    venue: 'Большой театр — Историческая сцена',
+    address: 'Театральная пл., 1, Москва',
+    cardSubtitle: '12 декабря · 19:30 · 12+',
+    genre: 'Опера',
+    age: '12+',
+    fixedRetail: true,
+    poster: '/uploads/images/bolshoi-knyaz-igor.jpg',
+    sessions: [
+      {
+        iso: mskIso(2026, 12, 12, 19.5),
+        label: mskLabel(2026, 12, 12, 19.5, '12+'),
+        prices: [100000, 90000, 85000, 75000, 60000, 700000, 450000, 150000],
+      },
     ],
   },
 ];
@@ -568,6 +638,85 @@ const EVENT_COPY = {
       'Запросы «чиполлино большой театр купить билет» и «балет чиполлино большой театр купить билеты» закрываются здесь.',
     ],
   },
+  'shopeniana-pakhita-2026-12-12': {
+    composer: 'Фредерик Шопен / Людвиг Минкус',
+    about: [
+      'Вечер двух классических жемчужин на Исторической сцене Большого: «Шопениана» Михаила Фокина на музыку Шопена — белые романтические туники, лунный свет и воздух вальса — и следом «Большое классическое па из балета „Пахита“» Мариуса Петипа на музыку Минкуса, где сверкает чистая академическая техника, вариации и торжественный финал.',
+      'Ищут «шопениана балет», «шопениана большой театр», «пахита большой театр»: это не учебный дивертисмент и не гастрольный сборник — полный балетный вечер труппы Большого в программе к 250-летию театра. Возраст 12+. Один сеанс: 12 декабря, начало в 13:00.',
+      'Предзаказ по секторам Исторической сцены: партер середина от 75 000 ₽; бельэтаж и 1 ярус (1 ряд лож), балконы 2–3 яруса, ложи целиком, VIP-партер ряд 1. Цена на витрине финальная.',
+    ],
+    forWhom: [
+      'Тем, кто хочет именно романтический белый акт Фокина и классическое па Петипа в одном билете — без пятичасовой оперы, но с оркестром и кордебалетом Большого.',
+      'Дневной сеанс удобен как подарочный выход: тот же зал Театральной площади, ясная схема зон.',
+    ],
+    how: [
+      'Выберите зону на схеме Исторической сцены → количество → оплата онлайн. Номера мест подтвердим при отправке билетов на email.',
+      'В продаже: партер (середина) 1–8, бельэтаж и 1 ярус (1 ряд лож), балконы 2–3 яруса, ложи целиком, VIP-партер ряд 1.',
+    ],
+  },
+  'zhizn-za-carya-2026-12-09': {
+    composer: 'Михаил Глинка',
+    about: [
+      'Премьера оперы Михаила Глинки «Жизнь за царя» на Исторической сцене — национальная музыкальная драма о подвиге Ивана Сусанина, возвращённая под авторским названием в юбилейный 250-й год Большого. Оркестр, хор и солисты театра; в партитуре — русская песенность и европейская оперная форма, из которых выросла отечественная композиторская школа.',
+      'По Wordstat чаще всего ищут «жизнь за царя большой театр», «опера жизнь за царя», «жизнь за царя билеты»; часть аудитории помнит советское имя «Иван Сусанин» — речь об одном и том же сочинении Глинки. Не путайте с концертным номером: здесь полный оперный вечер Большого.',
+      'Даты: 9 декабря 19:00; 10 декабря — дневной 12:30 и вечерний 19:00. Возраст 12+. Партер середина от 75 000 ₽ (день) / от 90 000 ₽ (вечер); также бельэтаж, 1 ярус, балконы, ложи целиком, VIP-партер.',
+    ],
+    forWhom: [
+      'Тем, кто сознательно выбирает премьеру Большого, а не «Ивана Сусанина» в другом театре или учебный фрагмент.',
+      'Дневной сеанс 10 декабря — тот же зал и та же постановка при более низком входе в партер.',
+    ],
+    how: [
+      'Дата → зона на схеме → количество → оплата. Электронный билет на email; места в секторе закрепляет система.',
+      'Зоны: партер (середина) 1–8, бельэтаж и 1 ярус (1 ряд лож), балконы 2–3 яруса, ложи целиком, VIP-партер ряд 1.',
+    ],
+  },
+  'knyaz-igor-2026-12-12': {
+    composer: 'Александр Бородин',
+    about: [
+      'Опера Александра Бородина «Князь Игорь» — эпическая летопись похода на половцев: ария князя «Ни сна, ни отдыха…», хор «Солнцу красному слава» и знаменитые «Половецкие пляски» с «Улетай на крыльях ветра». На Исторической сцене Большого звучит монументальная партитура с двумя мирами — древнерусским и степным Востоком.',
+      'Частотные хвосты: «князь игорь большой театр», «князь игорь опера большой театр», «билеты на князь игорь», «купить билеты на князь игорь». Если нужен именно Большой, а не концерт «Половецких плясок» — эта карточка: 12 декабря, начало 19:30, возраст 12+.',
+      'Партер середина от 100 000 ₽; бельэтаж, 1 ярус, балконы 2–3 яруса, ложи целиком, VIP-партер ряд 1. Предзаказ по секторам, цена на витрине финальная.',
+    ],
+    forWhom: [
+      'Любителям большого оперного хора и ориентализма Бородина — вечер, ради которого едут именно на Историческую сцену.',
+      'Тем, кто ищет купить билеты на «Князя Игоря» в Большом в декабре, а не сборный гала с одним номером из оперы.',
+    ],
+    how: [
+      'Клик по зоне на схеме → количество → оплата онлайн. Электронный билет придёт на email после оплаты.',
+      'В продаже партер 1–8, бельэтаж и 1 ярус (1 ряд лож), балконы 2–3 яруса, ложи целиком, VIP-партер ряд 1.',
+    ],
+  },
+};
+
+/** SEO из Wordstat MSK (region=213), см. data/wordstat-bolshoi-dec-2026.json */
+const EVENT_SEO = {
+  'shopeniana-pakhita-2026-12-12': {
+    title: 'Билеты на балет «Шопениана. Пахита» — Большой театр',
+    description:
+      'Билеты на балет «Шопениана. Большое классическое па из балета „Пахита“» 12 декабря 2026, Большой театр — Историческая сцена. Схема зала, предзаказ по секторам, оплата, электронный билет.',
+    keywords:
+      'шопениана большой театр, балет шопениана большой театр, шопениана балет, пахита большой театр, шопениана билеты',
+    h1: 'Шопениана. Большое классическое па из балета «Пахита»',
+    h2: 'Балет «Шопениана» и «Пахита» — Большой театр',
+  },
+  'zhizn-za-carya-2026-12-09': {
+    title: 'Билеты на оперу «Жизнь за царя» — Большой театр',
+    description:
+      'Билеты на премьеру оперы «Жизнь за царя» 9–10 декабря 2026, Большой театр — Историческая сцена. Схема зала, выбор зон онлайн, оплата, электронный билет.',
+    keywords:
+      'жизнь за царя большой театр, опера жизнь за царя большой театр, жизнь за царя билеты, жизнь за царя купить билеты, иван сусанин большой театр',
+    h1: 'Жизнь за царя',
+    h2: 'Опера «Жизнь за царя» — Большой театр',
+  },
+  'knyaz-igor-2026-12-12': {
+    title: 'Билеты на оперу «Князь Игорь» — Большой театр',
+    description:
+      'Билеты на оперу «Князь Игорь» 12 декабря 2026, Большой театр — Историческая сцена. Схема зала, предзаказ по секторам, оплата, электронный билет.',
+    keywords:
+      'князь игорь большой театр, князь игорь опера большой театр, билеты на князь игорь, купить билеты на князь игорь, князь игорь большой театр купить билет',
+    h1: 'Князь Игорь',
+    h2: 'Опера «Князь Игорь» — Большой театр',
+  },
 };
 function buildCatalogPayload(ev, stageId, stageName, genre, age) {
   const sess = sessionsOf(ev);
@@ -689,13 +838,15 @@ async function seedOne(ev, stageId, stageName, genre, age, sectors) {
 
   const poster = String(ev.poster || '').trim() || null;
   const banner = String(ev.banner || ev.poster || '').trim() || null;
+  const seo = EVENT_SEO[ev.id] || null;
   await ticketPool.query(
     `INSERT INTO getbilet_events (
        getbilet_external_id, title_manual, description_manual, description_pack_json,
        venue_manual, venue_address_manual, card_subtitle_manual, notes_internal,
        poster_url_manual, banner_url_manual,
+       seo_title_manual, seo_description_manual, seo_keywords_manual, seo_h1_manual, seo_h2_manual,
        is_published, sort_order, updated_at
-     ) VALUES ($1,$2,$3,$4::jsonb,$5,$6,$7,$8,$9,$10,TRUE,$11,NOW())
+     ) VALUES ($1,$2,$3,$4::jsonb,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,TRUE,$16,NOW())
      ON CONFLICT (getbilet_external_id) DO UPDATE SET
        title_manual=EXCLUDED.title_manual, description_manual=EXCLUDED.description_manual,
        description_pack_json=EXCLUDED.description_pack_json, venue_manual=EXCLUDED.venue_manual,
@@ -703,6 +854,11 @@ async function seedOne(ev, stageId, stageName, genre, age, sectors) {
        notes_internal=EXCLUDED.notes_internal,
        poster_url_manual=COALESCE(EXCLUDED.poster_url_manual, getbilet_events.poster_url_manual),
        banner_url_manual=COALESCE(EXCLUDED.banner_url_manual, getbilet_events.banner_url_manual),
+       seo_title_manual=COALESCE(EXCLUDED.seo_title_manual, getbilet_events.seo_title_manual),
+       seo_description_manual=COALESCE(EXCLUDED.seo_description_manual, getbilet_events.seo_description_manual),
+       seo_keywords_manual=COALESCE(EXCLUDED.seo_keywords_manual, getbilet_events.seo_keywords_manual),
+       seo_h1_manual=COALESCE(EXCLUDED.seo_h1_manual, getbilet_events.seo_h1_manual),
+       seo_h2_manual=COALESCE(EXCLUDED.seo_h2_manual, getbilet_events.seo_h2_manual),
        is_published=TRUE, sort_order=EXCLUDED.sort_order, updated_at=NOW()`,
     [
       ev.id,
@@ -715,6 +871,11 @@ async function seedOne(ev, stageId, stageName, genre, age, sectors) {
       'OFFERS_CACHE_ONLY · ручное событие Большого (предзаказ по секторам, без GetBilet).',
       poster,
       banner,
+      seo?.title || null,
+      seo?.description || null,
+      seo?.keywords || null,
+      seo?.h1 || null,
+      seo?.h2 || null,
       -400,
     ],
   );
