@@ -161,13 +161,13 @@ async function notify(record, notifyEmail, bcc) {
   if (!recipients.length) return { ok: false, reason: 'no_email' };
   const blocks = (record.results || []).map((r) => {
     const head = `${r.name || '—'} (${r.email || '—'})${r.phone ? ' · ' + r.phone : ''} | ${r.seats} | ${r.totalPrice} ₽`;
-    const qr = r.payDirect && r.paymentUrl ? r.paymentUrl : null;
-    const widget = r.widgetOrderUrl || null;
+    const qr = r.payDirect ? r.paymentUrl : null;
+    const widget = r.widgetOrderUrl || (!r.payDirect ? r.paymentUrl : null);
     return [
       head,
       `  ${fmtExpires(r)}`,
-      qr ? `  QR СБП: ${qr}` : '  QR СБП: НЕ ПОЛУЧЕН',
-      ...(widget ? [`  виджет заказа (не оплата): ${widget}`] : []),
+      widget ? `  ОПЛАТА (виджет, открыть сразу): ${widget}` : '  виджет заказа: нет',
+      qr ? `  QR СБП: ${qr}` : '  QR СБП: пока нет, платить через виджет',
     ].join('\n');
   });
   const errLines = (record.errors || []).map((e) => `${e.email || e.name}: ${e.error}`);
@@ -179,7 +179,7 @@ async function notify(record, notifyEmail, bcc) {
     '',
     '⚠️ Hold Яндекса ~15 минут. Просроченная ссылка = «Места уже заняты».',
     '',
-    'QR СБП (оплатить сразу):',
+    'Ссылки на оплату (виджет — им уже платили; QR СБП если сняли):',
     ...blocks,
     ...(errLines.length ? ['', 'Не удалось:', ...errLines.map((l) => '  ' + l)] : []),
     '',

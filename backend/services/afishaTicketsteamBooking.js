@@ -606,7 +606,7 @@ export async function openTicketsteamSession({ sessionKey, clientKey, referer = 
 
     return {
       orderId: String(orderId),
-      paymentUrl: paymentUrl || null,
+      paymentUrl: paymentUrl || widgetOrderUrl,
       widgetOrderUrl,
       payDirect: !!paymentUrl,
       seats: seatsLabel,
