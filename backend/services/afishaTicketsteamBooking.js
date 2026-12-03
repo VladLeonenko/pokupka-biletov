@@ -134,15 +134,47 @@ export function isSaleOpen(session) {
   return false;
 }
 
-/** Пары соседних мест (ряд + place ±1), дешёвые сначала. */
-export function findAdjacentPairs(hallplan, { skipSeatIds = new Set(), pairCount = 1 } = {}) {
+/** Потолок цены одного билета, ₽. 0 / пусто = без потолка. Дефолт 25 000 — дороже не перепродают. */
+export function maxTicketRub() {
+  const raw = process.env.WOWCUP_MAX_TICKET_RUB;
+  if (raw == null || raw === '') return 25000;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n <= 0) return Infinity;
+  return n;
+}
+
+function ticketRub(seat) {
+  return (seat?.priceInfo?.total?.value || 0) / 100;
+}
+
+function seatIdOf(seat, levelId) {
+  return String(seat.sourceSeatId || `${levelId}:${seat.seat?.row}:${seat.seat?.place}`);
+}
+
+function collectNumberedSeats(hallplan, { skipSeatIds, maxRub }) {
+  const out = [];
+  for (const level of hallplan?.levels || []) {
+    for (const seat of level.seats || []) {
+      if (!seat?.seat || seat.admission) continue;
+      if (ticketRub(seat) > maxRub) continue;
+      const id = seatIdOf(seat, level.id);
+      if (skipSeatIds.has(id)) continue;
+      out.push({ level, seat, id });
+    }
+  }
+  return out;
+}
+
+/** Пары соседних мест (ряд + place ±1), дешёвые сначала, не дороже maxTicketRub. */
+export function findAdjacentPairs(hallplan, { skipSeatIds = new Set(), pairCount = 1, maxTicketRub: maxRub = maxTicketRub() } = {}) {
   const levels = hallplan?.levels || [];
   const candidates = [];
   for (const level of levels) {
     const byRow = new Map();
     for (const seat of level.seats || []) {
       if (!seat?.seat || seat.admission) continue;
-      const id = String(seat.sourceSeatId || `${level.id}:${seat.seat.row}:${seat.seat.place}`);
+      if (ticketRub(seat) > maxRub) continue;
+      const id = seatIdOf(seat, level.id);
       if (skipSeatIds.has(id)) continue;
       const row = String(seat.seat.row);
       if (!byRow.has(row)) byRow.set(row, []);
@@ -177,6 +209,36 @@ export function findAdjacentPairs(hallplan, { skipSeatIds = new Set(), pairCount
     if (pairs.length >= pairCount) break;
   }
   return pairs;
+}
+
+/** Два самых дешёвых места одного сектора, даже если не соседи. */
+export function findCheapestSeatBundles(hallplan, { skipSeatIds = new Set(), pairCount = 1, maxTicketRub: maxRub = maxTicketRub() } = {}) {
+  const byLevel = new Map();
+  for (const item of collectNumberedSeats(hallplan, { skipSeatIds, maxRub })) {
+    if (!byLevel.has(item.level.id)) byLevel.set(item.level.id, []);
+    byLevel.get(item.level.id).push(item);
+  }
+  const groups = [...byLevel.values()].map((items) => {
+    items.sort((a, b) => ticketRub(a.seat) - ticketRub(b.seat));
+    return items;
+  }).sort((a, b) => ticketRub(a[0].seat) - ticketRub(b[0].seat));
+  const bundles = [];
+  for (const group of groups) {
+    for (let i = 0; i + 1 < group.length; i += 2) {
+      const a = group[i];
+      const b = group[i + 1];
+      bundles.push({
+        levelId: a.level.id,
+        levelName: a.level.name,
+        row: `${a.seat.seat.row}+${b.seat.seat.row}`,
+        seats: [a.seat, b.seat],
+        totalPriceKopecks: (a.seat.priceInfo?.total?.value || 0) + (b.seat.priceInfo?.total?.value || 0),
+        admission: false,
+      });
+      if (bundles.length >= pairCount) return bundles;
+    }
+  }
+  return bundles;
 }
 
 /** Admission: N билетов одной категории (если схема без place). */
@@ -335,17 +397,24 @@ export async function openTicketsteamSession({ sessionKey, clientKey, referer = 
     );
   }
 
+  function hallSeatCount(h) {
+    return (h?.levels || []).reduce((n, l) => n + (l.seats?.length || 0), 0);
+  }
+
   async function getHallplan() {
-    if (hallplanFromNet?.levels) return hallplanFromNet;
-    const meta = await api('GET', `/api/tickets/v4/sessions/${sessionKey}/hallplan?clientKey=${clientKey}`);
+    // Первый ответ виджета часто скелет с levels и пустыми seats.
+    // Боевая схема — CDN из v4 hallplan status=completed.
+    const meta = await api('GET', `/api/tickets/v4/sessions/${encodeURIComponent(sessionKey)}/hallplan?clientKey=${clientKey}`);
     if (meta.json?.status === 'completed' && meta.json.url) {
       const cdn = await page.evaluate(async (url) => {
         const res = await fetch(url);
         return res.json();
       }, meta.json.url);
-      hallplanFromNet = cdn?.result?.hallplan || cdn?.hallplan || cdn;
-      return hallplanFromNet;
+      const fresh = cdn?.result?.hallplan || cdn?.hallplan || cdn;
+      if (hallSeatCount(fresh) >= hallSeatCount(hallplanFromNet)) hallplanFromNet = fresh;
     }
+    if (hallSeatCount(hallplanFromNet) > 0) return hallplanFromNet;
+    if (hallplanFromNet?.levels) return hallplanFromNet;
     throw new Error(`hallplan: ${JSON.stringify(meta.json).slice(0, 300)}`);
   }
 
@@ -545,7 +614,7 @@ export async function openTicketsteamSession({ sessionKey, clientKey, referer = 
 
     const seatsLabel = pair.admission || pair.row === 'admission'
       ? `${pair.levelName} × ${pair.seats.length}`
-      : `${pair.levelName}, ряд ${pair.row}, места ${pair.seats.map((s) => s.seat.place).join('-')}`;
+      : `${pair.levelName}, ${pair.seats.map((s) => `ряд ${s.seat.row} место ${s.seat.place}`).join(' + ')}`;
 
     return {
       orderId: String(orderId),
@@ -597,12 +666,23 @@ export async function bookPairsViaTicketsteam({
   const errors = [];
   try {
     const hallplan = await session.getHallplan();
-    let pairs = findAdjacentPairs(hallplan, { skipSeatIds, pairCount: n });
+    const cap = maxTicketRub();
+    const freeSeats = (hallplan?.levels || []).reduce((n, l) => n + (l.seats?.length || 0), 0);
+    let pairs = findAdjacentPairs(hallplan, { skipSeatIds, pairCount: n, maxTicketRub: cap });
     if (!pairs.length) {
-      pairs = findAdmissionBundles(hallplan, { count: 2, bundleCount: n });
+      pairs = findCheapestSeatBundles(hallplan, { skipSeatIds, pairCount: n, maxTicketRub: cap });
     }
     if (!pairs.length) {
-      return { results, errors: [{ error: 'нет свободных пар/admission на схеме' }] };
+      pairs = findAdmissionBundles(hallplan, { count: 2, bundleCount: n })
+        .filter((p) => p.seats.every((s) => ticketRub(s) <= cap));
+    }
+    if (!pairs.length) {
+      return {
+        results,
+        errors: [{
+          error: `нет пар до ${Number.isFinite(cap) ? cap : '∞'}₽ (мест в схеме ${freeSeats}, available API мог быть больше)`,
+        }],
+      };
     }
 
     for (let i = 0; i < pairs.length; i++) {

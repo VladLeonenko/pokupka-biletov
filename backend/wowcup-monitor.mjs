@@ -309,6 +309,7 @@ console.log(
 console.log(`  уже бронь:  ${bookedPairs} активных, ~${staleHolds || 0} сгоревших неоплаченных (не в цели)`);
 console.log(`  interval:   ${args.interval}мс / resolve every ${RESOLVE_EVERY_MS}мс`);
 console.log(`  emptyBook:  cooldown ${EMPTY_BOOK_COOLDOWN_MS}мс → max ${EMPTY_BOOK_COOLDOWN_MAX_MS}мс; rateLimit ${RATE_LIMIT_COOLDOWN_MS}мс`);
+console.log(`  price cap:  ${process.env.WOWCUP_MAX_TICKET_RUB || 25000}₽ за билет`);
 console.log(`  results:    ${resultsFile}`);
 if (!isMailConfigured()) console.warn('⚠️  Почта не настроена — ссылки только в JSON.');
 
