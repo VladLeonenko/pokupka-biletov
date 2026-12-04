@@ -1145,7 +1145,7 @@ async function getCachedMinPrice(repertoireId) {
   try {
     const { payload } = await getPublicOffersForRepertoire(repertoireId, { cacheOnly: true });
     // Прошедшие сеансы из кэша дают фейковый «от» (напр. 12325 после 20.11).
-    const snap = computeOffersSnapshot(payload, { futureOnly: true });
+    const snap = computeOffersSnapshot(payload, { futureOnly: true, requireSeats: true });
     return snap.minPrice;
   } catch {
     return null;

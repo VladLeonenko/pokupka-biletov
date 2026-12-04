@@ -56,6 +56,10 @@ export function computeOffersSnapshot(offersPayload, alert = {}) {
   if (zone) {
     rows = rows.filter((r) => String(r.Sector ?? '').toLowerCase().includes(zone));
   }
+  if (alert.requireSeats) {
+    // Пустой SeatList:[] (часто OwnOffer-заглушки) не должен давать фейковый «от» в meta.
+    rows = rows.filter((r) => seatCountForOfferRow(r) > 0);
+  }
 
   const maxPrice =
     alert.max_price_rub != null && Number.isFinite(Number(alert.max_price_rub))
