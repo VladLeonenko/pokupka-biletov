@@ -1823,7 +1823,7 @@ export function TicketCheckoutPage() {
         description={
           catalogSeo?.description ||
           (ctx?.heroLead?.trim() || ctx?.descriptionSnippet?.trim())?.slice(0, 160) ||
-          'Выберите лучшие места на схеме зала, оформите заказ онлайн и получите электронный билет сразу после оплаты.'
+          'Выберите места на схеме зала, оформите заказ онлайн и получите электронный билет сразу после оплаты.'
         }
         keywords={catalogSeo?.keywords}
         image={ogImage}

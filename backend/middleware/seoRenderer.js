@@ -36,6 +36,7 @@ import { computeOffersSnapshot } from '../services/ticketPriceAlerts.js';
 import { getPublicOffersForRepertoire } from '../services/getbiletOffersPublic.js';
 import {
   resolveTicketSeo,
+  hydrateManualTicketSeo,
   composeAutoTicketDescription,
   composeAutoTicketTitle,
 } from '../lib/seo-ticket-meta-catalog.js';
@@ -834,13 +835,22 @@ async function generateSeoTags(url) {
           resolveTicketSeo(routeSlug || repertoireId, seoOpts) ||
           resolveTicketSeo(repertoireId, seoOpts) ||
           resolveTicketSeo(firstSeg, seoOpts);
-        /** DB seo_*_manual (прогон baseline / Wordstat) — выше static catalog,
-         *  кроме ads HOT LP с preferOverDb (иначе stale даты в description). */
-        const dbSeo = repertoireId ? await loadEventSeoManual(repertoireId) : null;
-        const catalogWins = Boolean(catalogSeo?.preferOverDb);
+        /** DB seo_*_manual: плейсхолдеры {{when}}/{{price}} → live;
+         *  stale hardcoded дата/цена отбрасывается (иначе «20 ноября» на декабрьском сеансе). */
+        const dbSeoRaw = repertoireId ? await loadEventSeoManual(repertoireId) : null;
         const beginDateTime = beginFromCtx || catalogSeo?.facts?.beginDateTime || null;
         const venueLabel =
           venueFromCtx || catalogSeo?.facts?.venue || null;
+        const hydrateOpts = {
+          minPrice,
+          venueLabel,
+          beginDateTime,
+          defaults: catalogSeo?.facts
+            ? { venue: catalogSeo.facts.venue, beginDateTime: catalogSeo.facts.beginDateTime }
+            : undefined,
+        };
+        const dbSeo = hydrateManualTicketSeo(dbSeoRaw, hydrateOpts);
+        const catalogWins = Boolean(catalogSeo?.preferOverDb);
         const venueAddress = (ctx && ctx.venueAddress) || null;
         const canonicalPath = publicSlug
           ? `/ticket/${publicSlug}`
@@ -853,7 +863,7 @@ async function generateSeoTags(url) {
         const displayTitle =
           (ctx && ctx.title) || catalogSeo?.h1 || dbSeo?.h1 || 'Мероприятие';
         const genreLabel = (ctx && (ctx.genreLabel || ctx.categoryLabel)) || null;
-        // Priority: ads catalog (preferOverDb) → DB manual → static TICKET_SEO → auto
+        // Priority: ads catalog (preferOverDb) → hydrated DB → static TICKET_SEO → auto(live)
         const title =
           (catalogWins ? catalogSeo?.title : null) ||
           dbSeo?.title ||

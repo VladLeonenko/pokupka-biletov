@@ -326,17 +326,18 @@ export const TICKET_SEO = {
     },
   },
   'kabala-svyatosh': {
-    title: 'Купить билеты на «Кабала святош»',
+    title: 'Купить билеты на «Кабала святош»{{price}}',
     description:
-      'Купить билеты на спектакль «Кабала святош» — {{venue}}. ' +
+      'Купить билеты на «Кабала святош»{{price}} — {{when}}, {{venue}}. ' +
       'Схема зала, выбор мест онлайн, оплата, электронный билет.',
     h1: 'Билеты на «Кабала святош»',
     keywords:
       'купить билеты кабала святош, кабала святош билеты, кабала святош мхт билеты, спектакль кабала святош билеты, кабала святош купить билет',
-        aliases: ['686cd69c58f79d0030278b9d'],
+    aliases: ['686cd69c58f79d0030278b9d'],
+    preferOverDb: true,
     defaults: {
       venue: 'МХТ им. А. П. Чехова, Москва',
-      beginDateTime: '2026-11-20T19:00:00+03:00',
+      beginDateTime: '2026-12-19T19:00:00+03:00',
     },
   },
   gamlet: {
@@ -518,6 +519,77 @@ function clipMeta(s, max) {
   const sp = cut.lastIndexOf(' ');
   const out = (sp > Math.floor(max * 0.6) ? cut.slice(0, sp) : cut).trim();
   return cleanupMeta(out);
+}
+
+const SEO_MONTHS_RE =
+  /январ[ья]|феврал[ья]|март[а]?|апрел[ья]|ма[йя]|июн[ья]|июл[ья]|август[а]?|сентябр[ья]|октябр[ья]|ноябр[ья]|декабр[ья]/i;
+
+/**
+ * Заполняет {{price}} / {{when}} / … живыми фактами сеанса.
+ * @param {string | null | undefined} text
+ * @param {{ minPrice?: number | null; venueLabel?: string | null; beginDateTime?: string | null; defaults?: { venue?: string; beginDateTime?: string } }} [opts]
+ */
+export function fillSeoTemplate(text, opts = {}) {
+  const facts = buildTicketSeoFacts(opts);
+  return cleanupMeta(
+    String(text || '')
+      .replace(/\{\{price\}\}/g, facts.price)
+      .replace(/\{\{priceNum\}\}/g, facts.priceNum)
+      .replace(/\{\{venue\}\}/g, facts.venue)
+      .replace(/\{\{date\}\}/g, facts.date)
+      .replace(/\{\{time\}\}/g, facts.time)
+      .replace(/\{\{when\}\}/g, facts.when)
+      .replace(/\{\{dateShort\}\}/g, facts.dateShort),
+  );
+}
+
+/**
+ * Статический Wordstat-текст без плейсхолдеров часто залипает на прошедшей дате/цене.
+ * @param {string | null | undefined} text
+ * @param {{ minPrice?: number | null; venueLabel?: string | null; beginDateTime?: string | null; defaults?: { venue?: string; beginDateTime?: string } }} [opts]
+ */
+export function isTicketSeoTextStale(text, opts = {}) {
+  const raw = String(text || '').trim();
+  if (!raw) return false;
+  if (/\{\{(price|priceNum|when|date|dateShort|time|venue)\}\}/.test(raw)) return false;
+  const facts = buildTicketSeoFacts(opts);
+  if (facts.date) {
+    const dayMonth = facts.date.replace(/\s+\d{4}\s*$/, '').trim(); // «19 декабря»
+    if (dayMonth && !raw.includes(dayMonth)) {
+      if (SEO_MONTHS_RE.test(raw)) return true;
+    }
+  }
+  if (facts.minPrice != null) {
+    const compact = raw.replace(/[\s\u00a0]/g, '');
+    const priceCompact = String(facts.minPrice);
+    const hasRubPrice = /\d[\d\s\u00a0]{2,}\s*₽/.test(raw);
+    if (hasRubPrice && !compact.includes(priceCompact)) return true;
+  }
+  return false;
+}
+
+/**
+ * DB seo_*_manual + live дата/цена. Если текст stale — null (caller → catalog/auto).
+ * @param {{ title?: string, description?: string, keywords?: string, h1?: string, h2?: string } | null | undefined} manual
+ * @param {{ minPrice?: number | null; venueLabel?: string | null; beginDateTime?: string | null; defaults?: { venue?: string; beginDateTime?: string } }} [opts]
+ */
+export function hydrateManualTicketSeo(manual, opts = {}) {
+  if (!manual) return null;
+  const staleDesc = isTicketSeoTextStale(manual.description, opts);
+  const staleTitle = isTicketSeoTextStale(manual.title, opts);
+  if (staleDesc && staleTitle) return null;
+  const out = {};
+  if (manual.title && !staleTitle) {
+    out.title = clipMeta(fillSeoTemplate(manual.title, opts), 70);
+  }
+  if (manual.description && !staleDesc) {
+    out.description = clipMeta(fillSeoTemplate(manual.description, opts), 160);
+  }
+  if (manual.h1) out.h1 = clipMeta(fillSeoTemplate(manual.h1, opts), 80);
+  if (manual.keywords) out.keywords = String(manual.keywords).trim();
+  if (manual.h2) out.h2 = clipMeta(fillSeoTemplate(manual.h2, opts), 120);
+  if (!out.title && !out.description && !out.h1) return null;
+  return out;
 }
 
 /**
