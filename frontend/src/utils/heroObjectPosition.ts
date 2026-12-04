@@ -53,6 +53,9 @@ const HERO_FOCUS: ReadonlyArray<readonly [string, string]> = [
   ['/uploads/images/cg2a2567-1777473796909.jpg', 'center top'],
   ['/uploads/images/bolshoi-turandot.jpg', 'center top'],
   ['/posters/chaika-bolshoi.webp', 'center 23%'],
+  // Кабала: wide из card — лица сверху; на 100vh cover не уезжать в пояса
+  ['/uploads/images/28-kabala-wide.webp', 'center 28%'],
+  ['28-kabala-wide', 'center 28%'],
 ];
 
 export function resolveHeroObjectPosition(src: string | null | undefined): string {
