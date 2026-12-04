@@ -40,6 +40,18 @@ export function computeOffersSnapshot(offersPayload, alert = {}) {
   if (sessionDt) {
     rows = rows.filter((r) => String(r.EventDateTime ?? '') === sessionDt);
   }
+  if (alert.futureOnly) {
+    const nowMs = Date.now() - 3 * 60 * 60 * 1000; // допуск −3ч (MSK/лаг кэша)
+    rows = rows.filter((r) => {
+      const raw = String(r.EventDateTime ?? '').trim();
+      if (!raw) return true;
+      let iso = raw;
+      if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(iso)) iso = `${iso}:00+03:00`;
+      else if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(iso)) iso = `${iso}+03:00`;
+      const t = Date.parse(iso);
+      return Number.isFinite(t) ? t >= nowMs : true;
+    });
+  }
   const zone = alert.zone_filter?.trim().toLowerCase();
   if (zone) {
     rows = rows.filter((r) => String(r.Sector ?? '').toLowerCase().includes(zone));

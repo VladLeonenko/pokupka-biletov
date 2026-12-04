@@ -1144,7 +1144,8 @@ async function loadEventSeoManual(repertoireId) {
 async function getCachedMinPrice(repertoireId) {
   try {
     const { payload } = await getPublicOffersForRepertoire(repertoireId, { cacheOnly: true });
-    const snap = computeOffersSnapshot(payload);
+    // Прошедшие сеансы из кэша дают фейковый «от» (напр. 12325 после 20.11).
+    const snap = computeOffersSnapshot(payload, { futureOnly: true });
     return snap.minPrice;
   } catch {
     return null;
