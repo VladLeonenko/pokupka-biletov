@@ -42,7 +42,8 @@ let contactBlacklist = loadBlacklist();
 
 
 function parseArgs(argv) {
-  const args = { sessions: [], interval: 1500, appKey: MXAT_APP_KEY, concurrency: 5, maxTries: 3, contactsFile: 'sniper-contacts.json', excludeMonth: 'сентябр', spectacle: 'Кабала святош' };
+  // Днём — раз в 30с (Афиша режет чаще). Ночь режется отдельно (см. isNightMsk).
+  const args = { sessions: [], interval: 30000, appKey: MXAT_APP_KEY, concurrency: 2, maxTries: 3, contactsFile: 'sniper-contacts.json', excludeMonth: 'сентябр', spectacle: 'Кабала святош' };
   for (let i = 2; i < argv.length; i++) {
     const a = argv[i], n = argv[i + 1];
     if (a === '--url') args.url = n, i++;
@@ -62,8 +63,44 @@ function parseArgs(argv) {
     else if (a === '--parter-rows') args.parterRows = String(n).split('-').map((x) => Number(x.trim())), i++;
     else if (a === '--only-parter') args.onlyParter = true;
     else if (a === '--contacts-slice') args.contactsSlice = String(n).split(':').map((x) => Number(x.trim())), i++;
+    else if (a === '--poll-phase') args.pollPhase = Number(n) === 1 ? 1 : 0, i++;
   }
   return args;
+}
+
+const FAST_POLL_MS = 2000;
+const FAST_POLL_FROM_SEC = 11 * 3600 + 58 * 60;
+const FAST_POLL_TO_SEC = 12 * 3600 + 10 * 60;
+/** Ночь МСК: выкладки нет — не трогаем API. */
+const NIGHT_FROM_SEC = 23 * 3600;
+const NIGHT_TO_SEC = 9 * 3600;
+const NIGHT_SLEEP_MS = 10 * 60 * 1000;
+const RATE_LIMIT_BACKOFF_MS = 120_000;
+
+function mskSecondsOfDay(now = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Moscow',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(now);
+  const n = (type) => Number(parts.find((p) => p.type === type)?.value || 0);
+  return n('hour') * 3600 + n('minute') * 60 + n('second');
+}
+
+function isNightMsk(now = new Date()) {
+  const sec = mskSecondsOfDay(now);
+  return sec >= NIGHT_FROM_SEC || sec < NIGHT_TO_SEC;
+}
+
+/** С 11:58 до 12:10 — чаще (старт продаж), иначе null → обычный дневной interval. */
+function fastPollWait(phase) {
+  const sec = mskSecondsOfDay();
+  if (sec < FAST_POLL_FROM_SEC || sec >= FAST_POLL_TO_SEC) return null;
+  const offset = phase === 1 ? FAST_POLL_MS / 2 : 0;
+  const mod = (Date.now() - offset) % FAST_POLL_MS;
+  return mod === 0 ? FAST_POLL_MS : FAST_POLL_MS - mod;
 }
 
 function loadContacts(file) {
@@ -278,7 +315,7 @@ try {
 } catch {}
 console.log('\nЦели:');
 for (const sid of targetSessions) console.log(`  ${sid} → ${sessionTargets.get(sid)} пар (забронировано: ${bookedPairs.get(sid) || 0})`);
-console.log(`\nМониторинг старт. Интервал: ${args.interval}мс. Приоритет мест: МХТ (Партер→Амфитеатр→Бельэтаж→Ложи→Балкон). Работает 24/7.\n`);
+console.log(`\nМониторинг старт. День: ${args.interval}мс, ночь 23:00–09:00 МСК — сон. Concurrency ${args.concurrency}. Приоритет: МХТ.\n`);
 
 // Место: 1 бронь + 1 перебронь, дальше skip навсегда (и после рестарта тоже).
 const bookedSeatIdsBySession = new Map();
@@ -305,9 +342,6 @@ const lastNoPairAt = new Map();
 const lastHuntLog = new Map();
 const lastCaptchaAlert = new Map();
 const lastClosedLog = new Map();
-// Все силы на 29 января, пока там есть подходящие пары. Потом 30-е, потом 11-е.
-const HOT_ORDER = ['137673163', '137673221', '137620322'];
-const bestExhausted = new Set();
 const seatPreference = MHT_KABALA_PREFERENCE
   .filter((p) => !args.onlyParter || (String(p.level).includes('партер') && !String(p.level).includes('ложа')))
   .map((p) => (
@@ -316,25 +350,32 @@ const seatPreference = MHT_KABALA_PREFERENCE
       ? { ...p, rows: args.parterRows }
       : p
   ));
-let coldCursor = 0;
-let lastColdAt = 0;
 let lastRenewAt = 0;
 
-console.log(`Старт продаж: все силы на 29 января, пока есть подходящие пары. Потом 30 января, потом 11-е.${args.parterRows ? ` Партер ряды ${args.parterRows.join('-')}.` : ''}`);
-let hotOpenLast = false;
+console.log(`Мониторинг лучших мест по всем переданным датам, края не берём.${args.parterRows ? ` Партер ряды ${args.parterRows.join('-')}.` : ''} Быстрый опрос 11:58–12:10 (${FAST_POLL_MS}мс), фаза ${args.pollPhase === 1 ? 1 : 0}.`);
+let rateLimitUntil = 0;
+let lastNightLog = 0;
 while (true) {
-  const known = new Set(targetSessions.map(String));
-  const hotIds = HOT_ORDER.filter((id) => known.has(id));
-  const coldIds = targetSessions.filter((s) => !HOT_ORDER.includes(String(s)));
-  const quotaLeft = (id) => (sessionTargets.get(id) || 0) - (bookedPairs.get(id) || 0) > 0;
-  const suitable = hotIds.find((id) => quotaLeft(id) && !bestExhausted.has(id));
-  const turn = suitable ? [suitable] : hotIds.filter((id) => quotaLeft(id)).slice(0, 1);
-  if (!hotOpenLast && coldIds.length && Date.now() - lastColdAt > 20_000) {
-    turn.push(String(coldIds[coldCursor % coldIds.length]));
-    coldCursor += 1;
-    lastColdAt = Date.now();
+  if (isNightMsk()) {
+    if (Date.now() - lastNightLog > 30 * 60_000) {
+      lastNightLog = Date.now();
+      const t = new Date().toLocaleTimeString('ru-RU', { timeZone: 'Europe/Moscow', hour12: false });
+      console.log(`[${t}] 🌙 ночь МСК (23:00–09:00) — API не трогаем, сон ${NIGHT_SLEEP_MS / 60000} мин`);
+    }
+    await new Promise((r) => setTimeout(r, NIGHT_SLEEP_MS));
+    continue;
   }
+  if (Date.now() < rateLimitUntil) {
+    const left = Math.ceil((rateLimitUntil - Date.now()) / 1000);
+    const t = new Date().toLocaleTimeString('ru-RU', { timeZone: 'Europe/Moscow', hour12: false });
+    console.log(`[${t}] ⏸ backoff лимита Афиши ещё ${left}с`);
+    await new Promise((r) => setTimeout(r, Math.min(30_000, rateLimitUntil - Date.now())));
+    continue;
+  }
+  const quotaLeft = (id) => (sessionTargets.get(id) || 0) - (bookedPairs.get(id) || 0) > 0;
+  const turn = targetSessions.filter((id) => quotaLeft(id));
   let hotWork = false;
+  let hitRateLimit = false;
   for (const sid of turn) {
     const target = sessionTargets.get(sid);
     const booked = bookedPairs.get(sid) || 0;
@@ -342,9 +383,9 @@ while (true) {
 
     const a = await getSessionAvailability(sid, args.appKey);
     const t = new Date().toLocaleTimeString('ru-RU', { timeZone: 'Europe/Moscow', hour12: false });
-    const isHot = HOT_ORDER.includes(String(sid));
+    const isHot = true;
     if (remaining <= 0) continue;
-    const huntingBest = isHot && !bestExhausted.has(String(sid));
+    const huntingBest = true;
 
     if (a.availableCount > 0) {
       if (Date.now() - (lastHuntLog.get(sid) || 0) > 60_000) {
@@ -372,10 +413,6 @@ while (true) {
         preferOnly: huntingBest,
         skipSeatIds: seatSet,
       });
-      if (huntingBest && !results.length && !errors.length) {
-        bestExhausted.add(String(sid));
-        console.log(`[${t}] ${sid}: лучшие места разобраны, дата уступает следующим`);
-      }
       if (results.length || errors.length) {
         bookedPairs.set(sid, booked + results.length);
         for (const r of results) {
@@ -423,23 +460,29 @@ while (true) {
         lastNoPairAt.set(sid, Date.now());
       }
     } else if (a.captchaBlocked) {
-      if (isHot) hotWork = true;
+      hitRateLimit = true;
       if (Date.now() - (lastCaptchaAlert.get(sid) || 0) > 180000) {
         lastCaptchaAlert.set(sid, Date.now());
         console.log(`[${t}] 🔴 ${sid}: КАПЧА/429 (${a.error}) | осталось ${remaining} пар`);
       }
-      if (isHot) break;
+      break; // не жжём остальные сессии тем же IP
     } else if (Date.now() - (lastClosedLog.get(sid) || 0) > 60_000) {
       lastClosedLog.set(sid, Date.now());
       console.log(`[${t}] ${sid}: закрыто (${a.availableCount} мест)${a.error ? ' — ' + a.error : ''} | осталось ${remaining} пар`);
     }
   }
-  hotOpenLast = hotWork;
-  // Продление активных броней (раз в ~30 минут), чтобы окно оплаты не истекало.
+  if (hitRateLimit) {
+    rateLimitUntil = Date.now() + RATE_LIMIT_BACKOFF_MS;
+    await new Promise((r) => setTimeout(r, RATE_LIMIT_BACKOFF_MS));
+    continue;
+  }
+  // Продление активных броней — только днём, чтобы не кормить 429 ночью/в backoff.
   if (Date.now() - lastRenewAt > RENEW_EVERY_MS) {
     lastRenewAt = Date.now();
     await renewReservations(args.appKey);
   }
-  // монитор работает 24/7: до-бронирует по мере выкладки новых мест, пока цель не достигнута
-  await new Promise((r) => setTimeout(r, hotWork ? 50 : Math.max(args.interval, 2000)));
+  // День: args.interval (30с). Окно старта продаж 11:58–12:10 — чаще.
+  const fastWait = hotWork ? null : fastPollWait(args.pollPhase === 1 ? 1 : 0);
+  const closedWait = fastWait == null ? Math.max(args.interval, 30_000) : fastWait;
+  await new Promise((r) => setTimeout(r, hotWork ? 200 : closedWait));
 }

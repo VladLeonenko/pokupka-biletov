@@ -229,11 +229,34 @@ async function solveCaptchaImage(image, token) {
   return null;
 }
 
+/** Глобальный кулдаун: не долбим /captcha, пока Афиша отвечает «недоступна». */
+let captchaCooldownUntil = 0;
+const CAPTCHA_FAIL_COOLDOWN_MS = 90_000;
+
+function sleep(ms) {
+  return new Promise((r) => setTimeout(r, ms));
+}
+
+export function isAfishaRateLimitedMessage(msg) {
+  return /429|TooManyRequests|лимит|капч|captcha|недоступн/i.test(String(msg || ''));
+}
+
 /** Флоу капчи: GET /captcha → решить (авто/вручную) → POST /captcha. */
 async function solveCaptchaFlow(appKey, opts) {
+  const now = Date.now();
+  if (now < captchaCooldownUntil) {
+    const left = Math.ceil((captchaCooldownUntil - now) / 1000);
+    console.log(`[captcha] кулдаун ещё ${left}с — пропускаю GET /captcha`);
+    return false;
+  }
   const get = await rawRequest('GET', '/captcha', undefined, appKey, opts);
   if (!get.ok || !get.json?.token) {
-    console.log(`[captcha] GET /captcha не дал токен: ${get.json?.error?.description || get.status}`);
+    const desc = get.json?.error?.description || String(get.status);
+    console.log(`[captcha] GET /captcha не дал токен: ${desc}`);
+    if (isAfishaRateLimitedMessage(desc) || /недоступн|не удалось получить/i.test(desc)) {
+      captchaCooldownUntil = Date.now() + CAPTCHA_FAIL_COOLDOWN_MS;
+      console.log(`[captcha] пауза ${CAPTCHA_FAIL_COOLDOWN_MS / 1000}с перед следующей попыткой`);
+    }
     return false;
   }
   const { image, token } = get.json;
@@ -248,8 +271,10 @@ async function solveCaptchaFlow(appKey, opts) {
   const post = await rawRequest('POST', '/captcha', { token, captchaResult: answer }, appKey, opts);
   if (!post.ok) {
     console.log(`[captcha] POST /captcha не прошёл: ${post.json?.error?.description || post.status}`);
+    captchaCooldownUntil = Date.now() + CAPTCHA_FAIL_COOLDOWN_MS;
     return false;
   }
+  captchaCooldownUntil = 0;
   console.log('[captcha] Капча верифицирована, кука установлена.');
   return true;
 }
@@ -257,11 +282,15 @@ async function solveCaptchaFlow(appKey, opts) {
 export async function api(method, path, body, appKey, opts) {
   let res = await rawRequest(method, path, body, appKey, opts);
   let captchaTries = 0;
-  while (res.status === 429 && captchaTries < 3) {
+  while (res.status === 429 && captchaTries < 2) {
     captchaTries++;
     console.warn(`[captcha] 429 на ${path} — решаю капчу (попытка ${captchaTries})...`);
     const solved = await solveCaptchaFlow(appKey, opts);
-    if (!solved) break;
+    if (!solved) {
+      // Не спамим hall/captcha: даём IP остыть.
+      await sleep(Math.min(30_000, 5_000 * captchaTries));
+      break;
+    }
     res = await rawRequest(method, path, body, appKey, opts);
   }
   if (!res.ok) {
@@ -357,9 +386,9 @@ export async function getSessionAvailability(sessionId, appKey = MXAT_APP_KEY) {
     };
   } catch (e) {
     // «нет доступных мест» / «не в продаже» → продажи ещё не открыты.
-    // 429/captcha — это НЕ «закрыто», а антибот-блок: отдельно помечаем.
+    // 429/captcha/лимит — это НЕ «закрыто», а антибот-блок: отдельно помечаем.
     const msg = e instanceof Error ? e.message : String(e);
-    const captchaBlocked = /429|капч|captcha/i.test(msg);
+    const captchaBlocked = isAfishaRateLimitedMessage(msg);
     return { sessionId, hasAvailablePlaces: false, availableCount: 0, error: msg, captchaBlocked, time: null };
   }
 }
