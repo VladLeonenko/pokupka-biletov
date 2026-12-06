@@ -80,10 +80,43 @@ function seatKey(p) {
   return `${p.row}-${p.place}`;
 }
 
+function parseNumList(raw) {
+  if (raw == null || raw === '') return null;
+  const nums = String(raw).split(/[,;|\s]+/).map(Number).filter((n) => Number.isFinite(n));
+  return nums.length ? new Set(nums) : null;
+}
+
+/** Окно мест продажи. Ряды 1 и 6, места 4–20, центр 12.5 → пара 12–13 первая. */
+export function seatWindow(opts = {}) {
+  const rows = opts.rows instanceof Set
+    ? opts.rows
+    : parseNumList(opts.rows ?? process.env.VAKHTANGOV_ROWS ?? '1,6');
+  const placeMin = Number(opts.placeMin ?? process.env.VAKHTANGOV_PLACE_MIN ?? 4);
+  const placeMax = Number(opts.placeMax ?? process.env.VAKHTANGOV_PLACE_MAX ?? 20);
+  const min = Number.isFinite(placeMin) ? placeMin : 4;
+  const max = Number.isFinite(placeMax) ? placeMax : 20;
+  const centerRaw = Number(opts.center ?? process.env.VAKHTANGOV_CENTER ?? ((min + max) / 2));
+  return {
+    rows,
+    placeMin: min,
+    placeMax: max,
+    center: Number.isFinite(centerRaw) ? centerRaw : (min + max) / 2,
+  };
+}
+
+function inSeatWindow(p, win) {
+  const row = Number(p.row);
+  const place = Number(p.place);
+  if (win.rows && !win.rows.has(row)) return false;
+  if (place < win.placeMin || place > win.placeMax) return false;
+  return true;
+}
+
 /**
- * Соседние пары в секторе(ах). sectionRe — RegExp или строка; null = любой сектор.
+ * Соседние пары в секторе. Сначала центр окна, потом к краям.
+ * При равной дистанции ряд 1 раньше ряда 6.
  * @param {any[]} places
- * @param {{ excludeSeatKeys?: Set<string>|string[], sectionRe?: RegExp|string|null }} [opts]
+ * @param {{ excludeSeatKeys?: Set<string>|string[], sectionRe?: RegExp|string|null, rows?: string|Set<number>, placeMin?: number, placeMax?: number, center?: number }} [opts]
  */
 function findSectionPairs(places, opts = {}) {
   const exclude = opts.excludeSeatKeys instanceof Set
@@ -93,43 +126,60 @@ function findSectionPairs(places, opts = {}) {
   if (typeof sectionRe === 'string' && sectionRe.trim()) {
     sectionRe = new RegExp(sectionRe.trim(), 'i');
   }
+  const win = seatWindow(opts);
   const free = (places || []).filter((p) => {
     if (Number(p.state) !== 0) return false;
     if (exclude.has(seatKey(p))) return false;
     if (sectionRe && !sectionRe.test(p.section?.name || '')) return false;
+    if (!inSeatWindow(p, win)) return false;
     return true;
   });
-  free.sort(
-    (a, b) => Number(a.row) - Number(b.row) || Number(a.place) - Number(b.place) || a.price - b.price,
-  );
+  const groups = new Map();
+  for (const p of free) {
+    const key = `${p.section?.id ?? ''}:${p.row}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(p);
+  }
+  const candidates = [];
+  for (const seats of groups.values()) {
+    seats.sort((a, b) => Number(a.place) - Number(b.place));
+    for (let i = 0; i < seats.length - 1; i++) {
+      const a = seats[i];
+      const b = seats[i + 1];
+      if (Number(b.place) - Number(a.place) !== 1) continue;
+      const mid = (Number(a.place) + Number(b.place)) / 2;
+      const row = Number(a.row);
+      candidates.push({
+        pair: [a, b],
+        dist: Math.abs(mid - win.center),
+        rowRank: row === 1 ? 0 : row,
+        mid,
+      });
+    }
+  }
+  candidates.sort((a, b) => a.dist - b.dist || a.rowRank - b.rowRank || a.mid - b.mid);
   const pairs = [];
   const used = new Set();
-  for (let i = 0; i < free.length - 1; i++) {
-    if (used.has(free[i].id)) continue;
-    const a = free[i];
-    const b = free[i + 1];
-    if (
-      a.row === b.row &&
-      Number(b.place) - Number(a.place) === 1 &&
-      a.section?.id === b.section?.id
-    ) {
-      pairs.push([a, b]);
-      used.add(a.id);
-      used.add(b.id);
-      i++;
-    }
+  for (const c of candidates) {
+    const [a, b] = c.pair;
+    if (used.has(a.id) || used.has(b.id)) continue;
+    used.add(a.id);
+    used.add(b.id);
+    pairs.push(c.pair);
   }
   return pairs;
 }
 
-/** Партер → fallback по списку секторов (VAKHTANGOV_SECTIONS). */
+/** Партер, окно рядов/мест. Чужие сектора не берём, если заданы ряды. */
 function findParterPairs(places, opts = {}) {
   const prefer = String(opts.sectionsPrefer || process.env.VAKHTANGOV_SECTIONS || 'партер')
     .split(/[,;|]+/)
     .map((s) => s.trim())
     .filter(Boolean);
-  const allowAny = opts.allowAnySection === true
-    || process.env.VAKHTANGOV_ALLOW_ANY_SECTION === '1';
+  const win = seatWindow(opts);
+  const allowAny = !win.rows && (
+    opts.allowAnySection === true || process.env.VAKHTANGOV_ALLOW_ANY_SECTION === '1'
+  );
   for (const name of prefer) {
     const pairs = findSectionPairs(places, { ...opts, sectionRe: name });
     if (pairs.length) return pairs;
@@ -243,7 +293,13 @@ export async function bookVakhtangovParterPairs(performance, opts = {}) {
       return r.json();
     }, perf.id);
 
-    const pairs = findParterPairs(map.places || [], { excludeSeatKeys });
+    const pairs = findParterPairs(map.places || [], {
+      excludeSeatKeys,
+      rows: opts.rows,
+      placeMin: opts.placeMin,
+      placeMax: opts.placeMax,
+      center: opts.center,
+    });
     if (!pairs.length) {
       const freeBySection = {};
       for (const p of map.places || []) {

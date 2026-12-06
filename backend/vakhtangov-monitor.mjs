@@ -1,7 +1,7 @@
 /**
- * Вахтангов sniper — Онегин / Маскарад / Король Лир.
- * Цели подтягиваются из ticketland_afisha по title (не хардкод дат).
- * Сектора: VAKHTANGOV_SECTIONS (default партер), fallback — VAKHTANGOV_ALLOW_ANY_SECTION=1.
+ * Вахтангов sniper — продажа 07.12.2026, основная сцена.
+ * Только эти даты: Онегин 12.02 (первый), Маскарад 11.02, Онегин 15.02, Лир 23.02.
+ * Партер, ряды 1 и 6, места 4–20, пары от центра (12–13) к краям.
  * Контакты: sniper-contacts.json. Почта — только при успехе.
  */
 import fs from 'node:fs';
@@ -29,20 +29,21 @@ const BCC = process.env.VAKHTANGOV_BCC || 'yaguda_io@mail.ru';
 const INTERVAL_MS = Number(process.env.VAKHTANGOV_INTERVAL_MS || 5000);
 const HOT_INTERVAL_MS = Number(process.env.VAKHTANGOV_HOT_INTERVAL_MS || 800);
 const AUTO_BOOK = process.env.VAKHTANGOV_AUTO_BOOK !== '0';
-const MAX_PAIRS = Number(process.env.VAKHTANGOV_MAX_PAIRS || 1);
-const REBOOK_AFTER_MS = Number(process.env.VAKHTANGOV_REBOOK_AFTER_MS || 20 * 60 * 1000);
-/** Сколько успешных повторов после первой брони (1 = всего 2 успеха на сеанс). */
-const MAX_REBOOKS = Math.max(0, Number(process.env.VAKHTANGOV_MAX_REBOOKS ?? 1));
+const MAX_PAIRS = Number(process.env.VAKHTANGOV_MAX_PAIRS || 2);
+const REBOOK_AFTER_MS = Number(process.env.VAKHTANGOV_REBOOK_AFTER_MS || 8_000);
+/** Сколько заказов на один спектакль. 4 × 2 пары = 8 пар, дальше стоп. */
+const MAX_ORDERS = Math.max(1, Number(process.env.VAKHTANGOV_MAX_ORDERS ?? 4));
 const LOG_MAX = 2 * 1024 * 1024;
 
 /**
- * Паттерны спектаклей. Даты НЕ хардкодим — берём всё, что есть в ленте под titleRe.
- * stages: пусто = все сцены; иначе whitelist (main/new/studia/…).
+ * Четыре сеанса, три названия. priority 0 бронируется первым в каждом круге.
+ * 12.02 Онегин — основной акцент.
  */
-const SHOW_MATCHERS = [
-  { show: 'onegin', titleRe: /онегин/i, labelPrefix: 'Онегин', stages: ['main'] },
-  { show: 'maskarade', titleRe: /маскарад/i, labelPrefix: 'Маскарад', stages: ['main'] },
-  { show: 'king_lear', titleRe: /король\s*лир|(^|\s)лир(\s|$)/i, labelPrefix: 'Король Лир', stages: ['main'] },
+const SALE_TARGETS = [
+  { show: 'onegin', titleRe: /онегин/i, stage: 'main', datetime: '2027-02-12-19-00-00', label: 'Онегин 12.02 19:00', priority: 0 },
+  { show: 'maskarade', titleRe: /маскарад/i, stage: 'main', datetime: '2027-02-11-19-00-00', label: 'Маскарад 11.02 19:00', priority: 1 },
+  { show: 'onegin', titleRe: /онегин/i, stage: 'main', datetime: '2027-02-15-19-00-00', label: 'Онегин 15.02 19:00', priority: 2 },
+  { show: 'king_lear', titleRe: /лир/i, stage: 'main', datetime: '2027-02-23-19-00-00', label: 'Король Лир 23.02 19:00', priority: 3 },
 ];
 
 /** Доп. даты через env: VAKHTANGOV_EXTRA_TARGETS=main:2026-12-22-19-00-00:Лир,... */
@@ -75,40 +76,21 @@ function datetimeToMs(datetime) {
   return Date.parse(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6] || '00'}+03:00`) || 0;
 }
 
-/** Собрать живые цели из афиши по title + опциональный хардкод EXTRA. */
+/** Только SALE_TARGETS, если название в ленте совпало. */
 function discoverTargets(afisha) {
   const out = [];
-  const seen = new Set();
-  const now = Date.now() - 3 * 3600_000; // ещё ловим «сегодня вечером»
-  for (const matcher of SHOW_MATCHERS) {
-    const stageFilter = matcher.stages?.length ? new Set(matcher.stages) : null;
-    for (const [stage, events] of Object.entries(afisha || {})) {
-      if (!events || typeof events !== 'object') continue;
-      if (stageFilter && !stageFilter.has(stage)) continue;
-      for (const [datetime, info] of Object.entries(events)) {
-        const title = String(info?.title || '');
-        if (!matcher.titleRe.test(title)) continue;
-        if (datetimeToMs(datetime) && datetimeToMs(datetime) < now) continue;
-        const key = `${stage}|${datetime}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        out.push({
-          show: matcher.show,
-          titleHint: matcher.labelPrefix,
-          stage,
-          datetime,
-          label: formatLabel(matcher.labelPrefix, datetime),
-        });
-      }
-    }
+  for (const t of SALE_TARGETS) {
+    const info = afisha?.[t.stage]?.[t.datetime];
+    if (!info) continue;
+    const title = String(info.title || '');
+    if (!t.titleRe.test(title)) continue;
+    out.push({ ...t, titleHint: t.label });
   }
   for (const t of loadExtraTargets()) {
-    const key = `${t.stage}|${t.datetime}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push(t);
+    if (out.some((x) => x.stage === t.stage && x.datetime === t.datetime)) continue;
+    out.push({ ...t, priority: 9 });
   }
-  out.sort((a, b) => datetimeToMs(a.datetime) - datetimeToMs(b.datetime));
+  out.sort((a, b) => (a.priority ?? 9) - (b.priority ?? 9) || datetimeToMs(a.datetime) - datetimeToMs(b.datetime));
   return out;
 }
 
@@ -143,7 +125,7 @@ function loadState() {
       n.set(k, (n.get(k) || 0) + 1);
     }
     for (const [k, count] of n) {
-      if (count < 1 + MAX_REBOOKS) continue;
+      if (count < MAX_ORDERS) continue;
       const prev = holds.get(k) || {};
       holds.set(k, { ...prev, successCount: count, done: true, orderOk: true });
     }
@@ -205,10 +187,9 @@ function shouldBook(key) {
   if (!AUTO_BOOK || bookingInFlight.has(key)) return false;
   const h = holds.get(key);
   if (!h) return true;
-  // Уже исчерпали: 1-я бронь + MAX_REBOOKS повторов — больше не трогаем сеанс.
   if (h.done) return false;
   const successCount = Number(h.successCount || (h.orderOk || h.orderId ? 1 : 0));
-  if (successCount >= 1 + MAX_REBOOKS) return false;
+  if (successCount >= MAX_ORDERS) return false;
   if (Date.now() < (h.cooldownUntil || 0)) return false;
   // Повтор только после успешной брони и истечения cooldown.
   if (successCount >= 1 && !h.orderOk) return false;
@@ -239,33 +220,42 @@ async function tryBook(ev) {
     const prev = holds.get(key);
     const prevSuccess = Number(prev?.successCount || (prev?.orderOk ? 1 : 0));
     const isRebook = prevSuccess >= 1;
-    const excludeSeatKeys = isRebook ? (prev?.seats || []) : [];
+    const excludeSeatKeys = Array.isArray(prev?.seats) ? prev.seats : [];
     log(
       `${isRebook ? 'rebook' : 'book'} ${ev.label} path=${ev.path} pairs<=${MAX_PAIRS}` +
+        ` zone=партер р1,6 м4-20 center-out` +
         (excludeSeatKeys.length ? ` exclude=[${excludeSeatKeys.join(',')}]` : '') +
-        ` successWas=${prevSuccess}/${1 + MAX_REBOOKS}`,
+        ` successWas=${prevSuccess}/${MAX_ORDERS}`,
     );
     const result = await Promise.race([
       bookVakhtangovParterPairs(
         { path: ev.path, accessHash: ev.accessHash, label: ev.label },
-        { maxPairs: MAX_PAIRS, excludeSeatKeys },
+        {
+          maxPairs: MAX_PAIRS,
+          excludeSeatKeys,
+          contactIndex: prevSuccess,
+          rows: '1,6',
+          placeMin: 4,
+          placeMax: 20,
+          center: 12.5,
+        },
       ),
       new Promise((_, reject) => setTimeout(() => reject(new Error('book timeout 120s')), 120_000)),
     ]);
 
     if (result.ok && result.paymentUrl) {
       const successCount = prevSuccess + 1;
-      const done = successCount >= 1 + MAX_REBOOKS;
+      const done = successCount >= MAX_ORDERS;
+      const takenNow = (result.seats || []).map((s) => `${s.row}-${s.place}`);
       holds.set(key, {
         orderOk: true,
         successCount,
         rebookCount: Math.max(0, successCount - 1),
         done,
         bookedAt: Date.now(),
-        // после финальной брони cooldown не нужен — done стопит навсегда
         cooldownUntil: done ? 0 : Date.now() + REBOOK_AFTER_MS,
-        seats: (result.seats || []).map((s) => `${s.row}-${s.place}`),
-        prevSeats: excludeSeatKeys.length ? excludeSeatKeys : (prev?.seats || null),
+        seats: [...excludeSeatKeys, ...takenNow],
+        prevSeats: excludeSeatKeys.length ? excludeSeatKeys : null,
         paymentUrl: result.paymentUrl,
         orderId: result.orderId || null,
       });
@@ -302,7 +292,7 @@ async function tryBook(ev) {
       const text = [
         isRebook ? '🔁 Вахтангов — ПОВТОРНАЯ бронь (партер, пара)' : '✅ Вахтангов — бронь (партер, пара)',
         `Спектакль: ${ev.label}`,
-        `попытка: ${successCount}/${1 + MAX_REBOOKS}${done ? ' · дальше стоп' : ''}`,
+        `попытка: ${successCount}/${MAX_ORDERS}${done ? ' · дальше стоп' : ' · дальше к краям'}`,
         ...pairLines,
         `сумма: ${result.amount ?? '—'}₽`,
         result.orderId ? `orderId: ${result.orderId}` : null,
@@ -314,7 +304,7 @@ async function tryBook(ev) {
         .filter(Boolean)
         .join('\n');
       log(
-        `OK ${ev.label} #${successCount}/${1 + MAX_REBOOKS}${done ? ' DONE' : ''} seats=${seats.map((s) => `${s.row}-${s.place}`).join(',')} order=${result.orderId || '—'} pay=${result.paymentUrl}`,
+        `OK ${ev.label} #${successCount}/${MAX_ORDERS}${done ? ' DONE' : ''} seats=${seats.map((s) => `${s.row}-${s.place}`).join(',')} order=${result.orderId || '—'} pay=${result.paymentUrl}`,
       );
       if (result.orderId) {
         try {
@@ -381,11 +371,11 @@ async function tryBook(ev) {
 }
 
 log(
-  `start matchers=${SHOW_MATCHERS.map((m) => m.show).join('|')} interval=${INTERVAL_MS}/${HOT_INTERVAL_MS}` +
-  ` pairs=${MAX_PAIRS} rebooks=${MAX_REBOOKS} auto=${AUTO_BOOK}` +
-  ` sections=${process.env.VAKHTANGOV_SECTIONS || 'партер'} anySection=${process.env.VAKHTANGOV_ALLOW_ANY_SECTION === '1' ? 1 : 0}`,
+  `start sale=${SALE_TARGETS.map((t) => t.label).join(' | ')} interval=${INTERVAL_MS}/${HOT_INTERVAL_MS}` +
+  ` pairs/order=${MAX_PAIRS} orders/show=${MAX_ORDERS} gap=${REBOOK_AFTER_MS}ms auto=${AUTO_BOOK}` +
+  ` zone=партер rows=1,6 places=4-20 center=12.5`,
 );
-log('mail: only on successful book; targets←afisha title match; contacts←sniper-contacts.json');
+log('order: Онегин 12.02 первым, потом Маскарад 11.02, Онегин 15.02, Лир 23.02');
 
 let lastIdleLog = 0;
 let lastTargetsSig = '';
@@ -415,7 +405,7 @@ while (true) {
     if (!targets.length) {
       if (Date.now() - lastIdleLog > 10 * 60 * 1000) {
         lastIdleLog = Date.now();
-        log(`в ленте Ticketland нет Онегин/Маскарад/Лир (matchers active, ждём появление дат)`);
+        log(`в ленте нет целей продажи: ${SALE_TARGETS.map((t) => t.label).join(', ')}`);
       }
     } else {
       for (const ev of jobs) await tryBook(ev);
