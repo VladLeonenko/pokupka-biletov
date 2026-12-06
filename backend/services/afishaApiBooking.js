@@ -440,10 +440,6 @@ export async function bookOneOrder(hall, pairs, sessionId, appKey, contacts) {
   };
 }
 
-function sleep(ms) {
-  return new Promise((r) => setTimeout(r, ms));
-}
-
 async function mapConcurrency(items, concurrency, worker) {
   const results = new Array(items.length);
   let cursor = 0;
