@@ -66,6 +66,29 @@ test('shortEventTitle режет длинные названия по — / ск
   assert.ok(s.includes('БеспринцЫпные') || s.includes('чтения'));
 });
 
+test('новогодние детские без слова «детский» — Детям, взрослые праздники — нет', () => {
+  assert.equal(classifyEventTitle('Кремлевская Елка «Волшебный сундук сказок»').categoryLabel, 'Детям');
+  assert.equal(classifyEventTitle('Домашняя ёлка (Бродячий театр)').categoryLabel, 'Детям');
+  assert.equal(classifyEventTitle('Золушка').categoryLabel, 'Детям');
+  assert.equal(classifyEventTitle('Буратино').categoryLabel, 'Детям');
+  assert.equal(classifyEventTitle('Щелкунчик').categoryLabel, 'Детям');
+  assert.equal(classifyEventTitle('Новогоднее представление «Лепота»').categoryLabel, 'Детям');
+  assert.equal(classifyEventTitle('Новогоднее приключение Маши и Вити').categoryLabel, 'Детям');
+  assert.equal(classifyEventTitle('Новогодний лабиринт').categoryLabel, 'Детям');
+  assert.notEqual(classifyEventTitle('Ваня Дмитриенко. Новогодний концерт').categoryLabel, 'Детям');
+  assert.notEqual(classifyEventTitle('Новогодний вечер с Юрием Башметом').categoryLabel, 'Детям');
+  assert.notEqual(classifyEventTitle('Новогодний бал княгини Шаховской').categoryLabel, 'Детям');
+  assert.notEqual(classifyEventTitle('Рассказы Шукшина').categoryLabel, 'Детям');
+  assert.equal(
+    classifyEventTitle('Рождественская история', { venue: 'Театр кукол Образцова' }).categoryLabel,
+    'Детям',
+  );
+  assert.notEqual(
+    classifyEventTitle('Рождественский бал', { venue: 'Геликон-опера' }).categoryLabel,
+    'Детям',
+  );
+});
+
 test('Шуфутинский: жанр «Спорт» в API не делает событие спортом', () => {
   const r = classifyEventTitle('Михаил Шуфутинский', { genre: 'Спорт' });
   assert.equal(r.kind, 'concert');

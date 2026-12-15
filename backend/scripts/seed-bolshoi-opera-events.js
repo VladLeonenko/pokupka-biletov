@@ -79,6 +79,17 @@ function mskLabel(y, m, d, hMsk, age = '6+') {
   return `${wd} ${d} ${MON_RU[m]} · ${hh}:${mm} · ${age}`;
 }
 
+/** Дата + московское время, чтобы два сеанса в один день не делили Id. */
+function sessionStamp(iso) {
+  const day = String(iso || '').slice(0, 10);
+  const t = Date.parse(iso);
+  if (!day || !Number.isFinite(t)) return day;
+  const msk = new Date(t + 3 * 60 * 60 * 1000);
+  const hh = String(msk.getUTCHours()).padStart(2, '0');
+  const mm = String(msk.getUTCMinutes()).padStart(2, '0');
+  return `${day}-${hh}${mm}`;
+}
+
 function rangeSessions(y, m, days, hMsk, prices, age = '6+') {
   return days.map((d) => ({
     iso: mskIso(y, m, d, hMsk),
@@ -93,17 +104,54 @@ function rangeSessions(y, m, days, hMsk, prices, age = '6+') {
  * Балконы: 12:00 — 85 / 65 тыс., 19:00 — 100 / 80 тыс.
  */
 const NY_BALLET_PRICES = {
-  /** 18–30.12 19:00 */
+  /** декабрь 19:00 и 27.12 18:00 */
   decEve: [250000, 220000, 200000, 100000, 80000, 2700000, 2300000, 400000],
-  /** 18–31.12 12:00 */
+  /** декабрь 12:00, включая спецпоказ 26.12 */
   decDay: [200000, 170000, 150000, 85000, 65000, 2400000, 2000000, 300000],
-  /** 31.12 18:00 — тот же вечерний прайс, балконы прежние (не слот 19:00). */
+  /** 31.12 18:00 — вечерний прайс, балконы выше слота 19:00. */
   dec31: [250000, 220000, 200000, 180000, 140000, 2700000, 2300000, 400000],
-  /** 2–10.01 19:00 */
+  /** январь 19:00 */
   janEve: [220000, 190000, 170000, 100000, 80000, 2400000, 2000000, 350000],
-  /** 2–10.01 12:00 */
+  /** январь 12:00 */
   janDay: [180000, 150000, 130000, 85000, 65000, 2000000, 1800000, 270000],
 };
+
+/** Официальный график ГАБТ 2026/27 + спецпоказ 26.12 (Афиша). Не каждый день. */
+const NUTCRACKER_SESSIONS = [
+  [2026, 12, 19, 12, 'decDay'],
+  [2026, 12, 23, 19, 'decEve'],
+  [2026, 12, 24, 19, 'decEve'],
+  [2026, 12, 25, 12, 'decDay'],
+  [2026, 12, 26, 12, 'decDay'],
+  [2026, 12, 27, 12, 'decDay'],
+  [2026, 12, 27, 18, 'decEve'],
+  [2026, 12, 29, 12, 'decDay'],
+  [2026, 12, 29, 19, 'decEve'],
+  [2026, 12, 30, 12, 'decDay'],
+  [2026, 12, 30, 19, 'decEve'],
+  [2026, 12, 31, 12, 'decDay'],
+  [2026, 12, 31, 18, 'dec31'],
+  [2027, 1, 4, 19, 'janEve'],
+  [2027, 1, 6, 12, 'janDay'],
+  [2027, 1, 6, 19, 'janEve'],
+  [2027, 1, 7, 12, 'janDay'],
+  [2027, 1, 7, 19, 'janEve'],
+  [2027, 1, 8, 19, 'janEve'],
+  [2027, 1, 9, 12, 'janDay'],
+  [2027, 1, 9, 19, 'janEve'],
+  [2027, 1, 10, 12, 'janDay'],
+  [2027, 1, 10, 19, 'janEve'],
+  [2027, 1, 12, 12, 'janDay'],
+  [2027, 1, 12, 19, 'janEve'],
+  [2027, 1, 13, 12, 'janDay'],
+  [2027, 1, 13, 19, 'janEve'],
+  [2027, 1, 14, 12, 'janDay'],
+  [2027, 1, 14, 19, 'janEve'],
+].map(([y, m, d, h, priceKey]) => ({
+  iso: mskIso(y, m, d, h),
+  label: mskLabel(y, m, d, h),
+  prices: NY_BALLET_PRICES[priceKey],
+}));
 
 /**
  * Историческая сцена: один id на спектакль, sessions[] — даты/цены.
@@ -243,23 +291,13 @@ const EVENTS = [
     title: 'Щелкунчик',
     venue: 'Большой театр — Историческая сцена',
     address: 'Театральная пл., 1, Москва',
-    cardSubtitle: 'Балет Чайковского · 18 декабря — 10 января · 6+',
+    cardSubtitle: 'Балет Чайковского · 19 декабря — 14 января · 6+',
     genre: 'Балет',
     age: '6+',
     fixedRetail: true,
     poster: '/uploads/images/bolshoi-novogodniy-balet-chaykovskogo-v2.jpg',
     banner: '/uploads/images/bolshoi-novogodniy-balet-chaykovskogo-banner-v2.jpg',
-    sessions: [
-      ...rangeSessions(2026, 12, [18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30], 19, NY_BALLET_PRICES.decEve),
-      ...rangeSessions(2026, 12, [18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31], 12, NY_BALLET_PRICES.decDay),
-      {
-        iso: mskIso(2026, 12, 31, 18),
-        label: mskLabel(2026, 12, 31, 18),
-        prices: NY_BALLET_PRICES.dec31,
-      },
-      ...rangeSessions(2027, 1, [2, 3, 4, 5, 6, 7, 8, 9, 10], 19, NY_BALLET_PRICES.janEve),
-      ...rangeSessions(2027, 1, [2, 3, 4, 5, 6, 7, 8, 9, 10], 12, NY_BALLET_PRICES.janDay),
-    ],
+    sessions: NUTCRACKER_SESSIONS,
   },
   {
     id: 'shopeniana-pakhita-2026-12-12',
@@ -563,7 +601,7 @@ const EVENT_COPY = {
     about: [
       'Когда за окном короткие дни и длинные праздники, Большой театр собирает зимнюю программу так, как умеет только он: на Исторической сцене звучит Чайковский, зал полон огней, а оркестр и кордебалет держат ту самую плотность, ради которой едут в Москву именно сюда. «Щелкунчик» — это праздничный вечер в классическом ключе: музыка, которую узнаёшь с первых тактов, хореография без суеты «сборного концерта» и ощущение большого театрального дома на Театральной площади.',
       'Спектакль рассчитан на семью — возраст 6+ — и при этом не превращается в упрощённую «ёлочку». Здесь важны и детский восторг от зала и декораций, и взрослый слух: живая партитура, дыхание кордебалета, ракурс партера или ложи, который вы сами выбираете на схеме. Это не Новая сцена и не гастрольный прокат: билет ведёт на Историческую сцену Большого, туда, куда обычно ищут «большой» новогодний вечер.',
-      'Играют с восемнадцатого декабря по десятое января. Днём — в двенадцать, вечером — в семь (тридцать первого декабря вечер начинается в шесть). Можно взять партер середины, амфитеатр, места в первом ряду лож и балконов, ложу целиком или VIP-ряд у сцены: цены зависят от даты и времени, на сайте они финальные, без скрытых доплат у кассы.',
+      'Играют с 19 декабря по 14 января, не каждый день: днём в 12:00, вечером в 19:00. 27 и 31 декабря вечерний показ начинается в 18:00. Можно взять партер середины, амфитеатр, места в первом ряду лож и балконов, ложу целиком или VIP-ряд у сцены: цены зависят от даты и времени, на сайте они финальные, без скрытых доплат у кассы.',
     ],
     forWhom: [
       'Семьям и тем, кто ищет именно «Щелкунчик» в Большом на каникулы — с оркестром и атмосферой Исторической сцены.',
@@ -795,13 +833,13 @@ function buildOffers(ev, sectors) {
   const fixedRetail = Boolean(ev.fixedRetail);
   for (const sess of sessionsOf(ev)) {
     const prices = expandPrices(sess.prices || ev.prices || []);
-    const day = String(sess.iso || '').slice(0, 10);
+    const stamp = sessionStamp(sess.iso);
     for (let i = 0; i < prices.length; i++) {
       const s = sectors[i];
       if (!s) continue;
       const price = prices[i];
       out.push({
-        Id: `${ev.id}-${day}-${s.key}`,
+        Id: `${ev.id}-${stamp}-${s.key}`,
         Sector: s.label,
         Row: '1',
         SeatList: s.seatList,
@@ -982,8 +1020,8 @@ async function expandHistoricalOffersFromStageMap() {
     }
     const next = [];
     for (const [dt, offs] of byDt) {
-      const day = String(dt).slice(0, 10);
-      next.push(...expandBolshoiOffersByRows(offs, byLabel, `${id}-${day}`));
+      const stamp = sessionStamp(dt);
+      next.push(...expandBolshoiOffersByRows(offs, byLabel, `${id}-${stamp}`));
     }
     payload.ResultData = next.length ? next : uniq;
     await ticketPool.query(

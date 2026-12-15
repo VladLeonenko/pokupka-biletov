@@ -3,7 +3,7 @@
  * Держим в паре с frontend/src/utils/eventTitleHeuristics.ts (classifyEventTitle).
  *
  * @param {string} title
- * @param {{ subtitle?: string, genre?: string }} [ctx]
+ * @param {{ subtitle?: string, genre?: string, venue?: string }} [ctx]
  * @returns {{ categoryLabel: string, descriptionBlurb: string, kind: 'sport' | 'football' | 'concert' | 'theater' | 'kids' | 'default' }}
  */
 export function classifyEventTitle(title, ctx = {}) {
@@ -78,8 +78,17 @@ export function classifyEventTitle(title, ctx = {}) {
     /гала/i.test(c) &&
     /балет|балета|ейфман|эйфман|ейфмана|ballet|teatr|театр\s+балета|хореограф/i.test(c);
 
+  /** Ёлки, Щелкунчик, Буратино — без слова «детский» в названии. Не новогодние концерты и балы. */
+  const kidsHoliday =
+    /(?<![а-яё])[её]лк[аеиоуы]|буратино|золушк|дюймовоч|колобок|теремок|чебурашк|карлсон|винни[-\s]?пух|маугли|щелкунчик|денискин|маша\s+и\s+(вит|медвед)|новогодн\S*\s+(представлен|приключен|лабиринт|[её]лк|сказ)/i.test(
+      t,
+    );
+  const venueKids = /кукол|детск|для дет/i.test(norm(ctx.venue));
   const kids =
-    /детск|кукол|сказк|мульт|семейн|для дет|kids\s|children/i.test(c) && !/детск\w*\s+футбол/i.test(c);
+    (/детск|кукол|сказк|сказок|мульт|семейн|для дет|kids\s|children/i.test(c) ||
+      kidsHoliday ||
+      venueKids) &&
+    !/детск\w*\s+футбол/i.test(c);
 
   const hockeyMarkers =
     /\bхоккей\b|\bhockey\b|\bkhl\b|кхл|чемпионат\s+кхл|шайб|gagarin\s+cup|\bхк\b/i.test(c);

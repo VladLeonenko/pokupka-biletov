@@ -26,6 +26,8 @@ function venueCanonForDirection(dir: CategoryDirection): string | null {
 }
 
 const MAX_PER_ROW = 10;
+/** Одна-две карточки в рубрике выглядят пусто. На главной такую рубрику не показываем. */
+const MIN_HOME_CATEGORY = 3;
 
 export type CategoryDirection = { label: string; q?: string; genre?: string };
 
@@ -157,6 +159,7 @@ export function TicketsCategoryCarousels({
         if (!genre && !q) return { dir: d, items: [] as NormalizedBiletEvent[] };
         const source = isSportDirection(d) && sportEvents ? sportEvents : events;
         const filtered = filterEventsClient(source, genre ? { genre } : { q: q! });
+        if (filtered.length < MIN_HOME_CATEGORY) return { dir: d, items: [] as NormalizedBiletEvent[] };
         const venueCanon = venueCanonForDirection(d);
         const ordered = venueCanon
           ? pinVenueAfishaEvents(venueCanon, sortCategoryEvents(filtered))

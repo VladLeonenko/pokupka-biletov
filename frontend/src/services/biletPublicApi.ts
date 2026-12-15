@@ -402,6 +402,7 @@ export function normalizeBiletEventsPayload(raw: unknown): NormalizedBiletEvent[
       classifyEventTitle(title, {
         subtitle: subtitle?.trim(),
         genre,
+        venue,
       });
     const subtitleEff = biletEventCardSubtitle(subtitle, descriptionBlurb);
     const ratingRaw = pickString(row, ['RatingScore', 'ratingScore', 'rating_score']);
@@ -1237,6 +1238,7 @@ export function attachInferredEventFields(ev: NormalizedBiletEvent): NormalizedB
   const { categoryLabel, kind, descriptionBlurb } = classifyEventTitle(ev.title, {
     subtitle: rawSub,
     genre: ev.genre,
+    venue: ev.venue,
   });
   const subtitle =
     rawSub && rawSub.length > 0
