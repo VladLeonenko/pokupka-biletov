@@ -18,8 +18,14 @@ import {
   resolveEventSessions,
   getSessionAvailability,
   bookSeatsViaApi,
+  bookOneOrder,
   renewPayment,
   getPayment,
+  getHallJson,
+  nspkUrlFromPayment,
+  isAfishaRateLimitedMessage,
+  pickAfishaProxy,
+  afishaCallOpts,
   MXAT_APP_KEY,
 } from './services/afishaApiBooking.js';
 import { sendTransactionalMail, isMailConfigured } from './services/mail/transporter.js';
@@ -64,18 +70,21 @@ function parseArgs(argv) {
     else if (a === '--only-parter') args.onlyParter = true;
     else if (a === '--contacts-slice') args.contactsSlice = String(n).split(':').map((x) => Number(x.trim())), i++;
     else if (a === '--poll-phase') args.pollPhase = Number(n) === 1 ? 1 : 0, i++;
+    else if (a === '--direct') args.direct = true;
   }
   return args;
 }
 
-const FAST_POLL_MS = 2000;
+/** Охота за сбросом чужих холдов: 6с, не 2с (ловим 429) и не 30с (не успеваем). */
+const HUNT_POLL_MS = 6000;
+const FAST_POLL_MS = HUNT_POLL_MS;
 const FAST_POLL_FROM_SEC = 11 * 3600 + 58 * 60;
-const FAST_POLL_TO_SEC = 12 * 3600 + 10 * 60;
+const FAST_POLL_TO_SEC = 13 * 3600 + 30 * 60;
 /** Ночь МСК: выкладки нет — не трогаем API. */
 const NIGHT_FROM_SEC = 23 * 3600;
 const NIGHT_TO_SEC = 9 * 3600;
 const NIGHT_SLEEP_MS = 10 * 60 * 1000;
-const RATE_LIMIT_BACKOFF_MS = 120_000;
+const RATE_LIMIT_BACKOFF_MS = 6_000;
 
 function mskSecondsOfDay(now = new Date()) {
   const parts = new Intl.DateTimeFormat('en-GB', {
@@ -94,7 +103,7 @@ function isNightMsk(now = new Date()) {
   return sec >= NIGHT_FROM_SEC || sec < NIGHT_TO_SEC;
 }
 
-/** С 11:58 до 12:10 — чаще (старт продаж), иначе null → обычный дневной interval. */
+/** С 11:58 до 13:30 МСК — опрос охоты (6с), иначе null → дневной interval. */
 function fastPollWait(phase) {
   const sec = mskSecondsOfDay();
   if (sec < FAST_POLL_FROM_SEC || sec >= FAST_POLL_TO_SEC) return null;
@@ -130,31 +139,33 @@ function formatRuDate(iso) {
   });
 }
 
+let saveChain = Promise.resolve();
+function mutateResults(mutator) {
+  saveChain = saveChain.then(() => {
+    fs.mkdirSync(path.dirname(RESULTS_FILE), { recursive: true });
+    let list = [];
+    try { list = JSON.parse(fs.readFileSync(RESULTS_FILE, 'utf-8')); } catch {}
+    mutator(list);
+    const tmp = `${RESULTS_FILE}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(list, null, 2));
+    fs.renameSync(tmp, RESULTS_FILE);
+  });
+  return saveChain;
+}
 function saveResults(record) {
-  fs.mkdirSync(path.dirname(RESULTS_FILE), { recursive: true });
-  let list = [];
-  try { list = JSON.parse(fs.readFileSync(RESULTS_FILE, 'utf-8')); } catch {}
-  list.push(record);
-  fs.writeFileSync(RESULTS_FILE, JSON.stringify(list, null, 2));
+  return mutateResults((list) => { list.push(record); });
 }
 
+const keptDespiteRemoteCancel = new Set();
 function markHoldCancelled(rec, r) {
-  r.status = 'cancelled';
+  // Чужой статус на Афише не повод снимать нашу бронь или открывать место заново.
   const sid = String(rec.sessionId);
-  const set = bookedSeatIdsBySession.get(sid);
-  let allowRebook = false;
-  for (const id of r.seatIds || []) {
-    const n = seatBookCount.get(`${sid}:${id}`) || 1;
-    if (n >= 2) {
-      if (!bookedSeatIdsBySession.has(sid)) bookedSeatIdsBySession.set(sid, new Set());
-      bookedSeatIdsBySession.get(sid).add(id);
-    } else {
-      allowRebook = true;
-      set?.delete(id);
-    }
-  }
-  if ((bookedPairs.get(sid) || 0) > 0) bookedPairs.set(sid, (bookedPairs.get(sid) || 1) - 1);
-  console.log(`[renew] ${r.orderId}: заказ отменён/истёк — ${allowRebook ? 'одна перебронь ещё разрешена' : 'лимит переброни (1) исчерпан, места больше не берём'}.`);
+  if (!bookedSeatIdsBySession.has(sid)) bookedSeatIdsBySession.set(sid, new Set());
+  for (const id of r.seatIds || []) bookedSeatIdsBySession.get(sid).add(id);
+  const key = String(r.orderId || '');
+  if (keptDespiteRemoteCancel.has(key)) return;
+  keptDespiteRemoteCancel.add(key);
+  console.log(`[renew] ${r.orderId}: на Афише отменён/истёк — локально не снимаем и не перебронируем.`);
 }
 
 // Продление броней. POST /payments повторно часто отвечает 400, хотя холд жив.
@@ -167,10 +178,11 @@ async function renewReservations(appKey) {
   let list = [];
   try { list = JSON.parse(fs.readFileSync(RESULTS_FILE, 'utf-8')); } catch { return; }
   if (!Array.isArray(list) || !list.length) return;
-  let changed = false;
+  const touched = new Set();
   for (const rec of list) {
     for (const r of rec.results || []) {
       if (!r.orderId) continue;
+      if (r.rebookPending) continue;
       if (r.status === 'success' || r.status === 'cancelled') continue;
       let payment = null;
       try {
@@ -182,34 +194,56 @@ async function renewReservations(appKey) {
         continue;
       }
       const st = String(payment?.status || '').toLowerCase();
+      if (isLivePayable(r)) {
+        if (st === 'success' || st === 'paid') {
+          r.status = 'success';
+          touched.add(String(r.orderId));
+          console.log(`[renew] ${r.orderId}: оплачен`);
+        } else {
+          const kept = nspkUrlFromPayment(payment);
+          if (kept) r.paymentUrl = kept;
+          if (payment?.qrCode) r.qrCode = payment.qrCode;
+          if (payment?.remainingTime != null) r.remainingTime = payment.remainingTime;
+          touched.add(String(r.orderId));
+        }
+        await new Promise((res) => setTimeout(res, 100));
+        continue;
+      }
       if (st === 'success' || st === 'paid') {
         r.status = 'success';
-        changed = true;
+        touched.add(String(r.orderId));
         console.log(`[renew] ${r.orderId}: оплачен`);
         continue;
       }
       if (st === 'cancelled' || st === 'canceled' || st === 'expired') {
         markHoldCancelled(rec, r);
-        changed = true;
         await new Promise((res) => setTimeout(res, 250));
         continue;
       }
-      if (payment?.payUrl) r.paymentUrl = payment.payUrl;
+      const got = nspkUrlFromPayment(payment);
+      if (got) r.paymentUrl = got;
       if (payment?.qrCode) r.qrCode = payment.qrCode;
       r.status = payment?.status || r.status;
       r.remainingTime = payment?.remainingTime;
-      changed = true;
+      touched.add(String(r.orderId));
       const remain = Number(payment?.remainingTime);
       if (Number.isFinite(remain) && remain > RENEW_WHEN_REMAIN_UNDER_S) {
         await new Promise((res) => setTimeout(res, 100));
         continue;
       }
+      // Повторный POST на inProcess не обновляет банковский таймер — только тот же QR.
+      if (/qr\.nspk\.ru/i.test(String(r.paymentUrl || ''))) {
+        await new Promise((res) => setTimeout(res, 100));
+        continue;
+      }
       try {
         const p = await renewPayment(r.orderId, appKey);
-        if (p?.payUrl) r.paymentUrl = p.payUrl;
+        const renewed = nspkUrlFromPayment(p);
+        if (renewed) r.paymentUrl = renewed;
         if (p?.status) r.status = p.status;
         if (p?.remainingTime != null) r.remainingTime = p.remainingTime;
         if (p?.qrCode) r.qrCode = p.qrCode;
+        touched.add(String(r.orderId));
         console.log(`[renew] ${r.orderId}: бронь продлена, окно оплаты ${r.remainingTime}с`);
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
@@ -218,33 +252,72 @@ async function renewReservations(appKey) {
       await new Promise((res) => setTimeout(res, 250));
     }
   }
-  if (changed) fs.writeFileSync(RESULTS_FILE, JSON.stringify(list, null, 2));
+  if (!touched.size) return;
+  const patches = new Map();
+  for (const rec of list) {
+    for (const r of rec.results || []) {
+      if (!touched.has(String(r.orderId || ''))) continue;
+      patches.set(String(r.orderId), {
+        status: r.status,
+        paymentUrl: r.paymentUrl,
+        remainingTime: r.remainingTime,
+        qrCode: r.qrCode,
+      });
+    }
+  }
+  await mutateResults((fresh) => {
+    for (const rec of fresh) {
+      for (const r of rec.results || []) {
+        const p = patches.get(String(r.orderId || ''));
+        if (!p) continue;
+        if (p.status != null) r.status = p.status;
+        if (p.paymentUrl) r.paymentUrl = p.paymentUrl;
+        if (p.remainingTime != null) r.remainingTime = p.remainingTime;
+        if (p.qrCode) r.qrCode = p.qrCode;
+      }
+    }
+  });
 }
 
 async function notifyEmail(record, notifyEmail, bcc) {
   const recipients = String(notifyEmail || '').split(/[,;]+/).map((s) => s.trim()).filter(Boolean);
   if (!recipients.length) return { ok: false, reason: 'no_email' };
-  const lines = record.results.map((r) => `${r.name || '—'} (${r.email || '—'})${r.phone ? ' · ' + r.phone : ''} | ${r.seats} | ${r.totalPrice} ₽ | ${r.paymentUrl}`);
-  const errLines = record.errors.map((e) => `${e.email || e.name}: ${e.error}`);
+  // Только qr.nspk.ru. afisha.ru/w/checkout — не оплата, через минуты «время истекло».
+  const payable = (record.results || []).filter((r) => /qr\.nspk\.ru/i.test(String(r.paymentUrl || '')));
+  if (!payable.length) return { ok: false, reason: 'no_qr_links' };
+  const holds = (record.results || []).filter((r) => !/qr\.nspk\.ru/i.test(String(r.paymentUrl || '')));
+  const lines = payable.map((r) => `${r.seats} | ${r.totalPrice} ₽ | ${r.name || '—'} (${r.email || '—'})${r.phone ? ' · ' + r.phone : ''}\n  ${r.paymentUrl}`);
+  const errLines = (record.errors || []).map((e) => `${e.email || e.name}: ${e.error}`);
+  const holdLines = holds.map((r) => `${r.seats} | ${r.name || '—'} | orderId ${r.orderId || '—'} (QR не открылся)`);
   const text = [
     `Сессия: ${record.sessionId}${record.date ? ` · ${formatRuDate(record.date)}` : ''}`,
-    `Забронировано: ${record.results.length} заказов`,
+    `Ссылки на оплату (СБП): ${payable.length}`,
     '',
-    'Ссылки на оплату:',
-    ...lines.map((l) => '  ' + l),
+    ...lines,
+    ...(holdLines.length ? ['', 'Холд без QR (не слать клиенту):', ...holdLines.map((l) => '  ' + l)] : []),
     ...(errLines.length ? ['', 'Не удалось:', ...errLines.map((l) => '  ' + l)] : []),
     '',
     'Сгенерировано снипером biletvsem.',
   ].join('\n');
   return sendTransactionalMail({
     to: recipients.join(', '),
-    subject: `🔥 Кабала святош: забронировано ${record.results.length} заказов`,
+    subject: `🔥 Кабала святош: ${payable.length} ссылок на оплату`,
     text,
     bcc,
   });
 }
 
+function loadAfishaProxies() {
+  try {
+    const cfg = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'bolshoi-sniper.json'), 'utf8'));
+    return (cfg.afishaProxies || []).filter((p) => typeof p === 'string' && /^socks5:\/\//.test(p) && !/USER:PASS|HOST:PORT/.test(p));
+  } catch {
+    return [];
+  }
+}
+
 const args = parseArgs(process.argv);
+const afishaProxies = args.direct ? [] : loadAfishaProxies();
 let contacts = loadContacts(args.contactsFile);
 if (Array.isArray(args.contactsSlice) && args.contactsSlice.length === 2) {
   const [from, to] = args.contactsSlice;
@@ -290,15 +363,13 @@ if (!targetSessions.length) {
 const defaultPairs = args.pairs ?? contacts.length;
 const sessionTargets = new Map();
 const sessionContacts = new Map();
-let contactCursor = 0;
 for (const raw of targetSessions) {
   const [id, cnt] = String(raw).split(':');
   if (!id) continue;
   const pairs = cnt ? Number(cnt) : defaultPairs;
   sessionTargets.set(id, pairs);
-  // каждой сессии — свой непересекающийся срез контактов (первые 20 пар → первые 20 контактов и т.д.)
-  sessionContacts.set(id, contacts.slice(contactCursor, contactCursor + pairs));
-  contactCursor += pairs;
+  // Один и тот же пул на каждую дату: 26.02 и 27.02 бронируются параллельно, не деля покупателей.
+  sessionContacts.set(id, contacts);
 }
 targetSessions = [...sessionTargets.keys()];
 
@@ -343,16 +414,175 @@ const lastHuntLog = new Map();
 const lastCaptchaAlert = new Map();
 const lastClosedLog = new Map();
 const seatPreference = MHT_KABALA_PREFERENCE
-  .filter((p) => !args.onlyParter || (String(p.level).includes('партер') && !String(p.level).includes('ложа')))
-  .map((p) => (
-    Array.isArray(args.parterRows) && args.parterRows.length === 2
-    && String(p.level).includes('партер') && !String(p.level).includes('ложа')
-      ? { ...p, rows: args.parterRows }
-      : p
-  ));
-let lastRenewAt = 0;
+  .filter((p) => p.level?.source === '^партер$')
+  .map((p) => ({ ...p, rows: null, seats: [3, 18] }));
+if (seatPreference.length !== 1) {
+  console.error('Охота: фильтр партера 3–18 не собрался, процесс остановлен.');
+  process.exit(1);
+}
+let lastRenewAt = Date.now() - RENEW_EVERY_MS + 90_000;
 
-console.log(`Мониторинг лучших мест по всем переданным датам, края не берём.${args.parterRows ? ` Партер ряды ${args.parterRows.join('-')}.` : ''} Быстрый опрос 11:58–12:10 (${FAST_POLL_MS}мс), фаза ${args.pollPhase === 1 ? 1 : 0}.`);
+function seatKey(sid, ids) {
+  return `${sid}:${[...ids].map(String).sort().join(',')}`;
+}
+function isLivePayable(r) {
+  const url = String(r.paymentUrl || '');
+  const st = String(r.status || '');
+  return /qr\.nspk\.ru/i.test(url) && /inProcess|paid|success/i.test(st);
+}
+function loadRebookTargets() {
+  let list = [];
+  try { list = JSON.parse(fs.readFileSync(RESULTS_FILE, 'utf-8')); } catch { return []; }
+  const live = new Set();
+  for (const rec of list) {
+    const sid = String(rec.sessionId);
+    for (const r of rec.results || []) {
+      if (!isLivePayable(r)) continue;
+      for (const id of r.seatIds || []) live.add(`${sid}:${id}`);
+    }
+  }
+  const byKey = new Map();
+  for (const rec of list) {
+    const sid = String(rec.sessionId);
+    if (!sessionTargets.has(sid)) continue;
+    for (const r of rec.results || []) {
+      if (!r.rebookPending) continue;
+      const ids = (r.seatIds || []).map(String);
+      if (ids.length < 2) continue;
+      if (ids.some((id) => live.has(`${sid}:${id}`))) continue;
+      byKey.set(seatKey(sid, ids), {
+        sessionId: sid,
+        seatIds: ids,
+        contact: { name: r.name || '', email: r.email || '', phone: r.phone || '' },
+        seats: r.seats || '',
+      });
+    }
+  }
+  return [...byKey.values()];
+}
+function pairForSeatIds(hall, seatIds) {
+  const want = new Set(seatIds.map(String));
+  const found = [];
+  for (const level of hall?.levels || []) {
+    for (const row of level.rows || []) {
+      for (const seat of row.seats || []) {
+        if (want.has(String(seat.id))) found.push({ level, row, seat });
+      }
+    }
+  }
+  if (found.length !== want.size) return { state: 'missing' };
+  if (!found.every((f) => f.seat.isAvailable)) return { state: 'held' };
+  const level = found[0].level;
+  const row = found[0].row;
+  if (found.some((f) => f.level.id !== level.id || f.row.number !== row.number)) return { state: 'split' };
+  const seats = found.map((f) => {
+    const st = level.seatTypes?.find((x) => x.id === f.seat.seatTypeId);
+    const price = Number(st?.ticketTypes?.[0]?.price || 0);
+    return { id: f.seat.id, number: f.seat.number, price };
+  });
+  return {
+    state: 'free',
+    pair: {
+      levelId: level.id,
+      levelName: level.name,
+      row: row.number,
+      seats,
+      totalPrice: seats.reduce((sum, s) => sum + s.price, 0),
+    },
+  };
+}
+async function loadHallSnapshot(sid) {
+  try {
+    const hall = await getHallJson(sid, args.appKey, afishaCallOpts(pickAfishaProxy(afishaProxies)));
+    const available = (hall.levels || []).flatMap((l) => (l.rows || []).flatMap((r) => r.seats || [])).filter((s) => s.isAvailable);
+    return {
+      hall,
+      availableCount: available.length,
+      minPrice: hall.session?.minPrice,
+      time: hall.session?.time,
+      captchaBlocked: false,
+    };
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    return { hall: null, availableCount: 0, error: msg, captchaBlocked: isAfishaRateLimitedMessage(msg), time: null };
+  }
+}
+async function mapPool(items, concurrency, worker) {
+  const results = new Array(items.length);
+  let cursor = 0;
+  async function pump() {
+    for (;;) {
+      const i = cursor++;
+      if (i >= items.length) return;
+      results[i] = await worker(items[i], i);
+    }
+  }
+  const n = Math.max(1, Math.min(concurrency, items.length || 1));
+  await Promise.all(Array.from({ length: items.length ? n : 0 }, pump));
+  return results;
+}
+const rebookTargets = loadRebookTargets();
+const lastRebookFail = new Map();
+async function tryRebookPending(sid, hall) {
+  const ready = [];
+  for (const t of rebookTargets) {
+    if (t.sessionId !== sid) continue;
+    const built = pairForSeatIds(hall, t.seatIds);
+    if (built.state === 'free') ready.push({ t, pair: built.pair });
+  }
+  if (!ready.length) return null;
+  const outcomes = await mapPool(ready, Math.min(3, args.concurrency || 3), async ({ t, pair }) => {
+    try {
+      const r = await bookOneOrder(hall, [pair], sid, args.appKey, t.contact, undefined);
+      return { ok: true, t, result: { ...r, name: t.contact.name, email: t.contact.email, phone: t.contact.phone } };
+    } catch (e) {
+      return { ok: false, t, error: e instanceof Error ? e.message : String(e) };
+    }
+  });
+  const won = outcomes.filter((o) => o.ok);
+  let rate = false;
+  for (const o of outcomes) {
+    if (o.ok) {
+      const idx = rebookTargets.indexOf(o.t);
+      if (idx >= 0) rebookTargets.splice(idx, 1);
+      let seatSet = bookedSeatIdsBySession.get(sid);
+      if (!seatSet) { seatSet = new Set(); bookedSeatIdsBySession.set(sid, seatSet); }
+      for (const id of o.result.seatIds || o.t.seatIds) seatSet.add(id);
+      console.log(`[rebook] ${o.result.seats} | ${o.result.paymentUrl}`);
+      continue;
+    }
+    if (isAfishaRateLimitedMessage(o.error)) rate = true;
+    const k = seatKey(sid, o.t.seatIds);
+    if (Date.now() - (lastRebookFail.get(k) || 0) > 60_000) {
+      lastRebookFail.set(k, Date.now());
+      console.log(`[rebook] ${o.t.seats}: ${String(o.error).slice(0, 140)}`);
+    }
+  }
+  if (won.length) {
+    bookedPairs.set(sid, (bookedPairs.get(sid) || 0) + won.length);
+    const wonKeys = new Set(won.map((o) => seatKey(sid, o.t.seatIds)));
+    await mutateResults((list) => {
+      for (const rec of list) {
+        if (String(rec.sessionId) !== sid) continue;
+        for (const r of rec.results || []) {
+          if (wonKeys.has(seatKey(sid, r.seatIds || []))) r.rebookPending = false;
+        }
+      }
+      list.push({
+        sessionId: sid,
+        date: hall.session?.time || null,
+        spectacle: args.spectacle,
+        bookedAt: new Date().toISOString(),
+        rebook: true,
+        results: won.map((o) => o.result),
+        errors: [],
+      });
+    });
+  }
+  return rate ? 'rate' : null;
+}
+
+console.log(`Охота: только партер 3–18 от центрального прохода (huntingBest). Бельэтаж, балкон, края и любая пара не берём. Опрос ${HUNT_POLL_MS / 1000}с до 13:30 МСК, после 429 пауза ${RATE_LIMIT_BACKOFF_MS / 1000}с. Мобильных прокси: ${afishaProxies.length}. Перебронь мёртвых пар в очереди: ${rebookTargets.length}.`);
 let rateLimitUntil = 0;
 let lastNightLog = 0;
 while (true) {
@@ -374,17 +604,17 @@ while (true) {
   }
   const quotaLeft = (id) => (sessionTargets.get(id) || 0) - (bookedPairs.get(id) || 0) > 0;
   const turn = targetSessions.filter((id) => quotaLeft(id));
-  let hotWork = false;
   let hitRateLimit = false;
-  for (const sid of turn) {
+  const ticks = await Promise.all(turn.map(async (sid) => {
     const target = sessionTargets.get(sid);
-    const booked = bookedPairs.get(sid) || 0;
-    const remaining = target - booked;
-
-    const a = await getSessionAvailability(sid, args.appKey);
+    const a = await loadHallSnapshot(sid);
     const t = new Date().toLocaleTimeString('ru-RU', { timeZone: 'Europe/Moscow', hour12: false });
-    const isHot = true;
-    if (remaining <= 0) continue;
+    if (a.hall && a.availableCount > 0) {
+      const rebookRate = await tryRebookPending(sid, a.hall);
+      if (rebookRate === 'rate') return 'rate';
+    }
+    let remaining = target - (bookedPairs.get(sid) || 0);
+    if (remaining <= 0) return;
     const huntingBest = true;
 
     if (a.availableCount > 0) {
@@ -399,22 +629,23 @@ while (true) {
       const sessionContactsList = pool.filter((c) => c?.email && !contactBlacklist.has(c.email));
       if (!sessionContactsList.length) {
         console.log(`[${t}] ${sid}: все контакты в чёрном списке, бронь пропущена`);
-        continue;
+        return;
       }
-      if (isHot) hotWork = true;
+      const burst = Math.min(remaining, sessionContactsList.length);
       const { results, errors } = await bookSeatsViaApi({
         sessionId: sid,
         appKey: args.appKey,
-        pairCount: remaining,
+        pairCount: burst,
         contacts: sessionContactsList,
         concurrency: args.concurrency,
         maxTries: args.maxTries,
         preference: seatPreference,
         preferOnly: huntingBest,
         skipSeatIds: seatSet,
+        proxies: afishaProxies,
       });
       if (results.length || errors.length) {
-        bookedPairs.set(sid, booked + results.length);
+        bookedPairs.set(sid, (bookedPairs.get(sid) || 0) + results.length);
         for (const r of results) {
           for (const id of r.seatIds || []) {
             const k = `${sid}:${id}`;
@@ -438,7 +669,7 @@ while (true) {
           }
         }
         const record = { sessionId: sid, date: a.time, label: formatRuDate(a.time), spectacle: args.spectacle, bookedAt: new Date().toISOString(), results, errors };
-        saveResults(record);
+        await saveResults(record);
         console.log(`\n✅ ${sid}: +${results.length} заказов (всего ${bookedPairs.get(sid)}/${target} пар), ошибок ${errors.length}.`);
         for (const r of results) console.log(`   ${r.name} (${r.email}) | ${r.seats} | ${r.totalPrice} ₽ | ${r.paymentUrl}`);
         for (const e of errors) {
@@ -456,33 +687,33 @@ while (true) {
         console.log(`📧 Письмо: ${mail.ok ? `отправлено (${mail.via})` : 'не отправлено — ' + (mail.reason || 'нет')}`);
         console.log('Ссылки сохранены в data/sniper-results.json\n');
       } else if (Date.now() - (lastNoPairAt.get(sid) || 0) > 60000) {
-        console.log(`[${t}] ${sid}: доступно ${a.availableCount} мест, но новых свободных пар нет — жду выкладки (осталось ${remaining} пар).`);
+        console.log(`[${t}] ${sid}: доступно ${a.availableCount} мест, партера 3–18 от прохода нет — жду сброс холдов (осталось ${remaining} пар).`);
         lastNoPairAt.set(sid, Date.now());
       }
     } else if (a.captchaBlocked) {
-      hitRateLimit = true;
+      if (!afishaProxies.length) hitRateLimit = true;
       if (Date.now() - (lastCaptchaAlert.get(sid) || 0) > 180000) {
         lastCaptchaAlert.set(sid, Date.now());
         console.log(`[${t}] 🔴 ${sid}: КАПЧА/429 (${a.error}) | осталось ${remaining} пар`);
       }
-      break; // не жжём остальные сессии тем же IP
+      if (!afishaProxies.length) return 'rate';
     } else if (Date.now() - (lastClosedLog.get(sid) || 0) > 60_000) {
       lastClosedLog.set(sid, Date.now());
       console.log(`[${t}] ${sid}: закрыто (${a.availableCount} мест)${a.error ? ' — ' + a.error : ''} | осталось ${remaining} пар`);
     }
-  }
+  }));
+  if (ticks.includes('rate')) hitRateLimit = true;
   if (hitRateLimit) {
     rateLimitUntil = Date.now() + RATE_LIMIT_BACKOFF_MS;
     await new Promise((r) => setTimeout(r, RATE_LIMIT_BACKOFF_MS));
     continue;
   }
-  // Продление активных броней — только днём, чтобы не кормить 429 ночью/в backoff.
-  if (Date.now() - lastRenewAt > RENEW_EVERY_MS) {
+  // До 13:30 МСК — 6с. Во время охоты renew не трогаем: жрёт 429 на мёртвых заказах.
+  const fastWait = fastPollWait(args.pollPhase === 1 ? 1 : 0);
+  if (fastWait == null && Date.now() - lastRenewAt > RENEW_EVERY_MS) {
     lastRenewAt = Date.now();
     await renewReservations(args.appKey);
   }
-  // День: args.interval (30с). Окно старта продаж 11:58–12:10 — чаще.
-  const fastWait = hotWork ? null : fastPollWait(args.pollPhase === 1 ? 1 : 0);
-  const closedWait = fastWait == null ? Math.max(args.interval, 30_000) : fastWait;
-  await new Promise((r) => setTimeout(r, hotWork ? 200 : closedWait));
+  const waitMs = fastWait == null ? Math.max(args.interval, 30_000) : HUNT_POLL_MS;
+  await new Promise((r) => setTimeout(r, waitMs));
 }

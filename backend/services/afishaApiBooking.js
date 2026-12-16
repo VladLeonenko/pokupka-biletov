@@ -46,12 +46,15 @@ function cookieHeader(jar = cookieJar) {
 /** Низкоуровневый запрос (без ретраев капчи). Возвращает { status, ok, json, text }. */
 async function rawRequest(method, path, body, appKey, opts = {}) {
   const jar = opts.jar || cookieJar;
+  // Виджет на mxat.ru → mapi.afisha.ru. Referer/Origin как с сайта МХТ, не afisha.ru.
   const headers = {
     'Content-Type': 'application/json',
     'Accept': 'application/json',
+    'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Safari/605.1.15',
     'X-Application-Key': appKey,
     'X-City-Id': CITY_ID,
-    'Referer': 'https://www.afisha.ru/',
+    'Origin': 'https://mxat.ru',
+    'Referer': 'https://mxat.ru/',
   };
   const ck = cookieHeader(jar);
   if (ck) headers['Cookie'] = ck;
@@ -106,7 +109,7 @@ function saveManualCaptchaState(token, image) {
 }
 
 /** Ждёт ручной ответ из data/captcha/answer.json (пишет админка). */
-async function waitForManualAnswer(token, timeoutMs = 180000) {
+async function waitForManualAnswer(token, timeoutMs = 8000) {
   const answerFile = path.join(CAPTCHA_DIR, 'answer.json');
   console.log(`[captcha] Жду ручное решение (до ${Math.round(timeoutMs / 1000)}с). Введите ответ в админке «Снайпер мест».`);
   const start = Date.now();
@@ -204,6 +207,10 @@ async function solveCaptchaImage(image, token) {
     const arr = await r.arrayBuffer();
     rasterBuf = Buffer.from(arr);
     ext = 'png';
+  } else if (raw.length > 80 && /^[A-Za-z0-9+/=\s]+$/.test(raw.slice(0, 64))) {
+    // Afisha отдаёт PNG как голый base64, без data: префикса.
+    rasterBuf = Buffer.from(raw.replace(/\s/g, ''), 'base64');
+    ext = 'png';
   }
 
   // SVG → пробуем вытащить текст из <text> (авто).
@@ -229,9 +236,20 @@ async function solveCaptchaImage(image, token) {
   return null;
 }
 
-/** Глобальный кулдаун: не долбим /captcha, пока Афиша отвечает «недоступна». */
-let captchaCooldownUntil = 0;
+/** Кулдаун капчи отдельно на каждый прокси. Один сгоревший выход не замораживает остальные. */
+const captchaCooldownUntil = new Map();
 const CAPTCHA_FAIL_COOLDOWN_MS = 90_000;
+/** Один solve на выход. Два зала на 429 не должны параллельно GET /captcha: второй токен сжигает первый. */
+const captchaInflight = new Map();
+
+function shareCookieJar(from, to) {
+  if (!from || !to || from === to) return;
+  for (const [k, v] of from) to.set(k, v);
+}
+
+function captchaKey(opts) {
+  return opts?.proxy || 'direct';
+}
 
 function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
@@ -242,10 +260,12 @@ export function isAfishaRateLimitedMessage(msg) {
 }
 
 /** Флоу капчи: GET /captcha → решить (авто/вручную) → POST /captcha. */
-async function solveCaptchaFlow(appKey, opts) {
+async function solveCaptchaFlowOnce(appKey, opts) {
+  const key = captchaKey(opts);
   const now = Date.now();
-  if (now < captchaCooldownUntil) {
-    const left = Math.ceil((captchaCooldownUntil - now) / 1000);
+  const until = captchaCooldownUntil.get(key) || 0;
+  if (now < until) {
+    const left = Math.ceil((until - now) / 1000);
     console.log(`[captcha] кулдаун ещё ${left}с — пропускаю GET /captcha`);
     return false;
   }
@@ -254,7 +274,7 @@ async function solveCaptchaFlow(appKey, opts) {
     const desc = get.json?.error?.description || String(get.status);
     console.log(`[captcha] GET /captcha не дал токен: ${desc}`);
     if (isAfishaRateLimitedMessage(desc) || /недоступн|не удалось получить/i.test(desc)) {
-      captchaCooldownUntil = Date.now() + CAPTCHA_FAIL_COOLDOWN_MS;
+      captchaCooldownUntil.set(key, Date.now() + CAPTCHA_FAIL_COOLDOWN_MS);
       console.log(`[captcha] пауза ${CAPTCHA_FAIL_COOLDOWN_MS / 1000}с перед следующей попыткой`);
     }
     return false;
@@ -271,18 +291,41 @@ async function solveCaptchaFlow(appKey, opts) {
   const post = await rawRequest('POST', '/captcha', { token, captchaResult: answer }, appKey, opts);
   if (!post.ok) {
     console.log(`[captcha] POST /captcha не прошёл: ${post.json?.error?.description || post.status}`);
-    captchaCooldownUntil = Date.now() + CAPTCHA_FAIL_COOLDOWN_MS;
+    captchaCooldownUntil.set(key, Date.now() + CAPTCHA_FAIL_COOLDOWN_MS);
     return false;
   }
-  captchaCooldownUntil = 0;
+  captchaCooldownUntil.delete(key);
+  if (!opts?.proxy && opts?.jar && opts.jar !== cookieJar) {
+    for (const [k, v] of opts.jar) cookieJar.set(k, v);
+  }
   console.log('[captcha] Капча верифицирована, кука установлена.');
   return true;
+}
+
+/** Два зала на одном выходе ждут один solve и оба ретраят hall с его кукой. */
+async function solveCaptchaFlow(appKey, opts) {
+  const key = captchaKey(opts);
+  const existing = captchaInflight.get(key);
+  if (existing) {
+    console.log('[captcha] уже решается на этом выходе — жду общий результат');
+    const ok = await existing.promise;
+    if (ok) shareCookieJar(existing.jar, opts?.jar);
+    return ok;
+  }
+  const entry = { jar: opts?.jar || cookieJar, promise: null };
+  entry.promise = solveCaptchaFlowOnce(appKey, opts);
+  captchaInflight.set(key, entry);
+  try {
+    return await entry.promise;
+  } finally {
+    if (captchaInflight.get(key) === entry) captchaInflight.delete(key);
+  }
 }
 
 export async function api(method, path, body, appKey, opts) {
   let res = await rawRequest(method, path, body, appKey, opts);
   let captchaTries = 0;
-  while (res.status === 429 && captchaTries < 2) {
+  while (res.status === 429 && captchaTries < 2 && !opts?.skipCaptcha) {
     captchaTries++;
     console.warn(`[captcha] 429 на ${path} — решаю капчу (попытка ${captchaTries})...`);
     const solved = await solveCaptchaFlow(appKey, opts);
@@ -301,8 +344,24 @@ export async function api(method, path, body, appKey, opts) {
 }
 
 /** Схема зала (та же, что отдаёт виджет). */
-export async function getHallJson(sessionId, appKey = MXAT_APP_KEY) {
-  return api('GET', `/hall/${sessionId}?withSubstrate=true`, undefined, appKey);
+let afishaProxyCursor = 0;
+
+/** Следующий мобильный прокси. Пустой список — прямой выход с машины. */
+export function pickAfishaProxy(list) {
+  if (!Array.isArray(list) || !list.length) return undefined;
+  const proxy = list[afishaProxyCursor % list.length];
+  afishaProxyCursor += 1;
+  return proxy;
+}
+
+/** Своя кука на запрос. На прокси не тащим куку датацентра — она к этому IP не относится. */
+export function afishaCallOpts(proxy) {
+  if (!proxy) return { jar: new Map(cookieJar) };
+  return { jar: new Map(), proxy };
+}
+
+export async function getHallJson(sessionId, appKey = MXAT_APP_KEY, opts) {
+  return api('GET', `/hall/${sessionId}?withSubstrate=true`, undefined, appKey, opts);
 }
 
 /** Payload билета для POST /carts/{id}/ticket (повторяет normalizeTicket из виджета). */
@@ -373,9 +432,9 @@ export async function resolveEventSessions(url, appKey = MXAT_APP_KEY) {
 }
 
 /** Проверка доступности сессии (для мониторинга старта продаж). */
-export async function getSessionAvailability(sessionId, appKey = MXAT_APP_KEY) {
+export async function getSessionAvailability(sessionId, appKey = MXAT_APP_KEY, opts) {
   try {
-    const hall = await getHallJson(sessionId, appKey);
+    const hall = await getHallJson(sessionId, appKey, opts);
     const available = hall.levels.flatMap((l) => l.rows.flatMap((r) => r.seats)).filter((s) => s.isAvailable);
     return {
       sessionId,
@@ -408,10 +467,66 @@ export async function getPayment(orderId, appKey = MXAT_APP_KEY) {
   return api('GET', `/payments/${orderId}`, undefined, appKey);
 }
 
+/** qr.nspk.ru из payUrl или из barcode-ссылки, если Афиша отдала QR не в payUrl. */
+export function nspkUrlFromPayment(payment) {
+  const pay = String(payment?.payUrl || '');
+  if (/qr\.nspk\.ru/i.test(pay)) return pay;
+  let qr = String(payment?.qrCode || '');
+  try { qr = decodeURIComponent(qr); } catch { /* как есть */ }
+  const m = qr.match(/https?:\/\/qr\.nspk\.ru\/[A-Za-z0-9]+/i);
+  return m ? m[0] : null;
+}
+
+const PAYMENT_RETRY_PAUSE_MS = 3000;
+
+/** Заказ по умолчанию на Card. Пустой POST /payments тогда отвечает «измените способ оплаты» и не отдаёт qr.nspk.ru. */
+async function selectSbpPayment(orderId, appKey, opts) {
+  await api('PATCH', `/orders/${orderId}/paymenttypes`, { paymentType: 'QrPay' }, appKey, opts);
+}
+
+async function withPaymentRetries(orderId, label, run) {
+  let lastErr = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt) await sleep(PAYMENT_RETRY_PAUSE_MS);
+    try {
+      return { value: await run(), error: null };
+    } catch (e) {
+      lastErr = e instanceof Error ? e.message : String(e);
+      if (!isAfishaRateLimitedMessage(lastErr) || attempt === 2) break;
+      console.log(`[hold] ${orderId}: лимит на ${label}, пауза 3с (${attempt + 1}/2)`);
+    }
+  }
+  return { value: null, error: lastErr };
+}
+
+/**
+ * Сначала QrPay (СБП), потом POST /payments.
+ * На 429 — ещё две попытки с паузой, без капчи, затем GET.
+ * Холд не снимаем: orderId остаётся, даже если QR так и не пришёл.
+ */
+async function createPaymentWithRetry(orderId, appKey, opts) {
+  const payOpts = { ...opts, skipCaptcha: true };
+  const payPath = `/payments/${orderId}`;
+  const selected = await withPaymentRetries(orderId, 'выбор СБП', () => selectSbpPayment(orderId, appKey, payOpts));
+  const created = await withPaymentRetries(orderId, 'оплату', () => api('POST', payPath, {
+    widgetCloseUrl: 'https://mxat.ru/',
+  }, appKey, payOpts));
+  let payment = created.value;
+  let lastErr = created.error || selected.error;
+  if (!nspkUrlFromPayment(payment)) {
+    try {
+      const got = await api('GET', payPath, undefined, appKey, payOpts);
+      if (got) payment = got;
+    } catch { /* холд уже есть */ }
+  }
+  if (nspkUrlFromPayment(payment)) lastErr = null;
+  return { payment, error: lastErr };
+}
+
 /**
  * Бронирует одну группу пар мест (один заказ) и возвращает ссылку на оплату.
  */
-export async function bookOneOrder(hall, pairs, sessionId, appKey, contacts) {
+export async function bookOneOrder(hall, pairs, sessionId, appKey, contacts, proxy) {
   const seats = [];
   for (const pair of pairs) {
     const level = hall.levels.find((l) => l.id === pair.levelId);
@@ -420,22 +535,43 @@ export async function bookOneOrder(hall, pairs, sessionId, appKey, contacts) {
       seats.push({ level, row, seat: row.seats.find((x) => x.id === s.id) });
     }
   }
-  const cart = await api('POST', '/carts', { sessionId: Number(sessionId) }, appKey);
+  // Своя кука на заказ. Общая банка при параллельных POST /carts склеивает корзины.
+  const opts = afishaCallOpts(proxy);
+  const cart = await api('POST', '/carts', { sessionId: Number(sessionId) }, appKey, opts);
   const tickets = seats.map(({ level, row, seat }) => buildTicket(level, row, seat));
-  await api('POST', `/carts/${cart.id}/ticket`, tickets, appKey);
-  const order = await api('POST', '/orders', { cartId: cart.id }, appKey);
-  const orderId = order.order.id;
-  if (contacts) await api('PATCH', `/orders/${orderId}/contacts`, contacts, appKey);
-  const payment = await api('POST', `/payments/${orderId}`, {}, appKey);
+  await api('POST', `/carts/${cart.id}/ticket`, tickets, appKey, opts);
+  const order = await api('POST', '/orders', { cartId: cart.id }, appKey, opts);
+  const orderId = order?.order?.id || order?.id;
+  if (!orderId) throw new Error('/orders: заказ без id');
+  let paymentError = null;
+  try {
+    if (contacts) {
+      await api('PATCH', `/orders/${orderId}/contacts`, {
+        name: contacts.name || '',
+        email: contacts.email || '',
+        phone: contacts.phone || '',
+      }, appKey, opts);
+    }
+  } catch (e) {
+    paymentError = e instanceof Error ? e.message : String(e);
+  }
+  const created = await createPaymentWithRetry(orderId, appKey, opts);
+  const payment = created.payment;
+  if (created.error) paymentError = created.error;
+  const paymentUrl = nspkUrlFromPayment(payment);
+  if (!paymentUrl) {
+    console.log(`[hold] ${orderId}: оплата не открылась (${String(paymentError || 'нет qr.nspk.ru').slice(0, 300)}), корзину не бросаю`);
+  }
 
   return {
     orderId,
     seats: pairs.map(formatSeatPair).join(' | '),
     totalPrice: pairs.reduce((sum, p) => sum + p.totalPrice, 0),
-    paymentUrl: payment.payUrl,
-    status: payment.status,
-    remainingTime: payment.remainingTime,
-    qrCode: payment.qrCode,
+    paymentUrl,
+    status: paymentUrl ? (payment?.status || 'inProcess') : 'hold',
+    remainingTime: payment?.remainingTime,
+    qrCode: payment?.qrCode,
+    paymentError: paymentUrl ? null : paymentError,
     seatIds: pairs.flatMap((p) => p.seats.map((s) => s.id)),
   };
 }
@@ -463,7 +599,7 @@ async function mapConcurrency(items, concurrency, worker) {
  * @param {{ sessionId, appKey?, pairCount?, contacts, concurrency?, maxTries?, preference?, preferOnly?, skipSeatIds? }} opts
  * @returns {Promise<{ results: Array, errors: Array }>}
  */
-export async function bookSeatsViaApi({ sessionId, appKey = MXAT_APP_KEY, pairCount, contacts = [], concurrency = 5, maxTries = 3, preference = null, preferOnly = false, skipSeatIds = null }) {
+export async function bookSeatsViaApi({ sessionId, appKey = MXAT_APP_KEY, pairCount, contacts = [], concurrency = 5, maxTries = 3, preference = null, preferOnly = false, skipSeatIds = null, proxies = null }) {
   if (!contacts.length) throw new Error('нужен хотя бы один контакт {name, email}');
   const count = pairCount ?? contacts.length;
   const rankPairs = (hall, opts) => {
@@ -479,7 +615,7 @@ export async function bookSeatsViaApi({ sessionId, appKey = MXAT_APP_KEY, pairCo
   const queue = Array.from({ length: count }, (_, i) => ({ contact: contacts[i % contacts.length], tries: 0 }));
 
   while (queue.length > 0) {
-    const hall = await getHallJson(sessionId, appKey).catch(() => null);
+    const hall = await getHallJson(sessionId, appKey, afishaCallOpts(pickAfishaProxy(proxies))).catch(() => null);
     if (!hall) { await sleep(800); continue; }
 
     const pairs = rankPairs(hall, { count: 2, limit: 200 })
@@ -491,7 +627,7 @@ export async function bookSeatsViaApi({ sessionId, appKey = MXAT_APP_KEY, pairCo
       const pair = pairs[i];
       if (!pair) return { ok: false, contact, error: 'no_pair' };
       try {
-        const r = await bookOneOrder(hall, [pair], sessionId, appKey, contact);
+        const r = await bookOneOrder(hall, [pair], sessionId, appKey, contact, pickAfishaProxy(proxies));
         return { ok: true, contact, pair, result: r };
       } catch (e) {
         return { ok: false, contact, error: e instanceof Error ? e.message : String(e) };
