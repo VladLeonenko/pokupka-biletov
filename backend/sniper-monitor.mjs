@@ -30,6 +30,7 @@ import {
 } from './services/afishaApiBooking.js';
 import { sendTransactionalMail, isMailConfigured } from './services/mail/transporter.js';
 import { registerPendingPayment } from './services/sniperPaymentTracker.js';
+import { notifyOps } from './services/sniperOpsNotify.js';
 import { MHT_KABALA_PREFERENCE } from './utils/findBestSeatsInHall.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -695,6 +696,19 @@ while (true) {
       if (Date.now() - (lastCaptchaAlert.get(sid) || 0) > 180000) {
         lastCaptchaAlert.set(sid, Date.now());
         console.log(`[${t}] 🔴 ${sid}: КАПЧА/429 (${a.error}) | осталось ${remaining} пар`);
+        void notifyOps({
+          subject: `Кабала: 429 / капча на сессии ${sid}`,
+          text: [
+            'Снайпер Кабалы поймал лимит Афиши (429/капча).',
+            `Сессия: ${sid}`,
+            `Время МСК: ${t}`,
+            `Ошибка: ${a.error || '—'}`,
+            `Осталось пар к брони: ${remaining}`,
+            'Письмо: vladislav.leonenko@bk.ru (+ ops).',
+          ].join('\n'),
+          dedupeKey: `kabala-429:${sid}`,
+          ttlMs: 30 * 60_000,
+        }).catch(() => {});
       }
       if (!afishaProxies.length) return 'rate';
     } else if (Date.now() - (lastClosedLog.get(sid) || 0) > 60_000) {
