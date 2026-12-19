@@ -1,13 +1,13 @@
-import { lazy, Suspense, useMemo } from 'react';
-import { AppLayout } from '@/components/layout/AppLayout';
+import { lazy, Suspense, useMemo, useState } from 'react';
+const AppLayout = lazy(() => import('@/components/layout/AppLayout').then(m => ({ default: m.AppLayout })));
 import { AppRoutes } from '@/routes/AppRoutes';
 import { ToastProvider } from '@/components/common/ToastProvider';
 import { AdminThemeSync, ThemeModeProvider } from '@/theme/ThemeModeProvider';
 const ChatWidget = lazy(() => import('@/components/chat/ChatWidget').then(m => ({ default: m.ChatWidget })));
 import { CookieConsentProvider } from '@/components/privacy/CookieConsentProvider';
 import { HeaderFooterInjector } from '@/components/public/HeaderFooterInjector';
-import { Header } from '@/components/public/Header';
-import { Footer } from '@/components/public/Footer';
+const Header = lazy(() => import('@/components/public/Header').then(m => ({ default: m.Header })));
+const Footer = lazy(() => import('@/components/public/Footer').then(m => ({ default: m.Footer })));
 import { TicketsHeader } from '@/components/tickets/TicketsHeader';
 import { TicketsFooter } from '@/components/tickets/TicketsFooter';
 import { applyTicketsTheme, restoreDefaultPublicTheme } from '@/utils/ticketsTheme';
@@ -30,6 +30,19 @@ import { RouteSeoDefaults } from '@/components/common/RouteSeoDefaults';
 import { TicketCartProvider } from '@/context/TicketCartContext';
 import { TicketCartStickyBar } from '@/components/tickets/TicketCartStickyBar';
 import { BolshoiPromoPopup as SitePromoPopup } from '@/components/tickets/BolshoiPromoPopup';
+
+function PublicChat() {
+  const { pathname } = useLocation();
+  const catalog = /^\/(events|search)\/*$/.test(pathname);
+  const [ready, setReady] = useState(!catalog);
+  useEffect(() => {
+    if (ready) return;
+    if (!catalog) { setReady(true); return; }
+    const timer = window.setTimeout(() => setReady(true), 1500);
+    return () => window.clearTimeout(timer);
+  }, [catalog, ready]);
+  return ready || !catalog ? <ChatWidget /> : null;
+}
 
 export default function App() {
   const location = useLocation();
@@ -116,9 +129,11 @@ export default function App() {
         <GlobalFormValidator />
         {/* <GlobalPreloader /> */} {/* Закомментировано - preloader не работает */}
         {shouldUseAdminLayout ? (
-          <AppLayout>
-            <AppRoutes />
-          </AppLayout>
+          <Suspense fallback={null}>
+            <AppLayout>
+              <AppRoutes />
+            </AppLayout>
+          </Suspense>
         ) : isAdminRoute && !isLoginPage ? (
           <AppRoutes />
         ) : (
@@ -134,14 +149,14 @@ export default function App() {
                 padding-top: 0 !important;
               }
             `}</style>
-            {useTicketsChrome ? <TicketsHeader /> : <Header />}
+            {useTicketsChrome ? <TicketsHeader /> : <Suspense fallback={null}><Header /></Suspense>}
             <ReferralCapture />
             {/* Скрытые промокоды на сайте */}
             <HiddenPromoCodeInjector />
             {/* Глобальная валидация форм с toast-уведомлениями */}
             <GlobalFormValidator />
             <AppRoutes />
-            {useTicketsChrome ? <TicketsFooter /> : <Footer />}
+            {useTicketsChrome ? <TicketsFooter /> : <Suspense fallback={null}><Footer /></Suspense>}
             {useTicketsChrome ? <TicketCartStickyBar /> : null}
             {/* HeaderFooterInjector для legacy HTML страниц (PublicPageView) */}
             <HeaderFooterInjector />
@@ -150,7 +165,7 @@ export default function App() {
             {/* Виджеты чата — lazy load, не блокируют первый рендер */}
             {forcedTicketsChrome ? null : (
               <Suspense fallback={null}>
-                <ChatWidget />
+                <PublicChat />
               </Suspense>
             )}
             {/* Cookie Consent Modal */}

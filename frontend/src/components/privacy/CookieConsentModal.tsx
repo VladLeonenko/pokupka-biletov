@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { CookieSettingsModal } from './CookieSettingsModal';
+import { lazy, Suspense, useState, useEffect } from 'react';
+const CookieSettingsModal = lazy(() => import('./CookieSettingsModal').then(m => ({ default: m.CookieSettingsModal })));
 import { useCookieConsent } from '@/hooks/useCookieConsent';
 import styles from './CookieConsentModal.module.css';
 
@@ -43,11 +43,13 @@ export function CookieConsentModal({ open, onClose }: CookieConsentModalProps) {
 
   if (showSettings) {
     return (
-      <CookieSettingsModal
-        open={showSettings}
-        onClose={handleCloseSettings}
-        onSave={handleSettingsSaved}
-      />
+      <Suspense fallback={<div role="status">Загрузка настроек…</div>}>
+        <CookieSettingsModal
+          open={showSettings}
+          onClose={handleCloseSettings}
+          onSave={handleSettingsSaved}
+        />
+      </Suspense>
     );
   }
 

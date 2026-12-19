@@ -1,16 +1,14 @@
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter, useNavigate } from 'react-router-dom';
 import { useEffect } from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { type QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import App from './App';
 import { AuthProvider } from '@/auth/AuthProvider';
 import { ErrorBoundary } from '@/components/common/ErrorBoundary';
 import { ScrollToTop } from '@/components/common/ScrollToTop';
 
-const queryClient = new QueryClient();
-
 /** Full SPA (admin + non–React-SSR public). Loaded only when money hydrate path is NOT used. */
-export function bootstrapSpaApp(rootElement: HTMLElement) {
+export function bootstrapSpaApp(rootElement: HTMLElement, queryClient: QueryClient) {
   const root = ReactDOM.createRoot(rootElement);
   root.render(
     <ErrorBoundary>

@@ -1,3 +1,5 @@
+import { EventsSearchPage } from '@/pages/public/EventsSearchPage';
+import { SearchPage } from '@/pages/public/SearchPage';
 import { Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom';
 import { lazy, Suspense } from 'react';
 import { useAuth } from '@/auth/AuthProvider';
@@ -33,9 +35,6 @@ const FunnelsListPage = lazy(() => import('@/pages/funnels/FunnelsListPage').the
 const FunnelViewPage = lazy(() => import('@/pages/funnels/FunnelViewPage').then(m => ({ default: m.FunnelViewPage })));
 const HomePage = lazy(() =>
   import('@/pages/public/HomePage').then((m) => ({ default: m.HomePage }))
-);
-const EventsSearchPage = lazy(() =>
-  import('@/pages/public/EventsSearchPage').then((m) => ({ default: m.EventsSearchPage }))
 );
 const EventsMapPage = lazy(() =>
   import('@/pages/public/EventsMapPage').then((m) => ({ default: m.EventsMapPage }))
@@ -73,7 +72,6 @@ const WishlistPage = lazy(() => import('@/pages/public/WishlistPage').then(m => 
 const BiletVsemCasePage = lazy(() =>
   import('@/pages/public/BiletVsemCasePage').then((m) => ({ default: m.BiletVsemCasePage })),
 );
-const SearchPage = lazy(() => import('@/pages/public/SearchPage').then(m => ({ default: m.SearchPage })));
 const AccountPage = lazy(() => import('@/pages/public/AccountPage').then(m => ({ default: m.AccountPage })));
 const AccountProjectsPage = lazy(() => import('@/pages/public/AccountProjectsPage').then(m => ({ default: m.AccountProjectsPage })));
 const UserFinancePlannerPage = lazy(() => import('@/pages/public/UserFinancePlannerPage').then(m => ({ default: m.UserFinancePlannerPage })));

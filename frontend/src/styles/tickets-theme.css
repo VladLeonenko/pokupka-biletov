@@ -1,7 +1,5 @@
 /* Витрина: Manrope (UI) + Geologica (заголовки), оранжевый акцент */
 
-@import url('https://fonts.googleapis.com/css2?family=Geologica:wght@500;600;700;800&family=Manrope:wght@500;600;700;800&display=swap');
-
 body[data-tickets='true'] {
   --neg-font: 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --neg-font-display: 'Geologica', 'Manrope', system-ui, sans-serif;

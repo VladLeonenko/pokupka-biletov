@@ -490,6 +490,8 @@ export async function seoRenderer(req, res, next) {
     }
 
     let html = fs.readFileSync(currentPath, 'utf-8');
+    const catalog = ['/events', '/search'].includes(normalizePublicPath(pathOnly));
+    html = html.replace(/<!--catalog-start:(.*?):catalog-end-->/, catalog ? '$1' : '');
     const seoCtx = await generateSeoTags(pathOnly);
     if (seoCtx && typeof seoCtx === 'object' && seoCtx.redirect) {
       const qs = req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '';
@@ -574,7 +576,6 @@ export async function seoRenderer(req, res, next) {
     if (!usedReactSsr) {
       html = injectSsrIntoHtml(html, ssrFragment);
       // Catalog and search keep the complete server content in #root.
-      const catalog = ['/events', '/search'].includes(normalizePublicPath(pathOnly));
       if (!catalog) {
         html = injectCrawlMirror(html, ssrFragment);
       }

@@ -1,20 +1,12 @@
+import { catalogQuery } from '@/services/catalogQuery';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import {
-  TextField,
-  MenuItem,
-  Chip,
-  InputAdornment,
-} from '@mui/material';
-import SearchIcon from '@mui/icons-material/Search';
 import { SeoMetaTags } from '@/components/common/SeoMetaTags';
 import { EventPosterCard } from '@/components/tickets/EventPosterCard';
 import {
-  BILET_EVENTS_LITE_LIMIT,
-  biletEventsLiteQueryKey,
+  biletEventShowKey,
   dedupeBiletEventsByShow,
-  fetchBiletEventsLite,
   fetchBiletVenues,
   isEventActual,
   normalizeBiletEventsPayload,
@@ -113,13 +105,7 @@ export function EventsSearchPage() {
 
   const cityId = useTicketsCityId();
 
-  const { data: raw, isLoading, isError, isFetching } = useQuery({
-    queryKey: biletEventsLiteQueryKey(cityId),
-    queryFn: () => fetchBiletEventsLite(BILET_EVENTS_LITE_LIMIT),
-    staleTime: 120_000,
-    gcTime: 30 * 60_000,
-    retry: 1,
-  });
+  const { data: raw, isLoading, isError, isFetching } = useQuery(catalogQuery(cityId));
 
   const { data: venuesRaw } = useQuery({
     queryKey: ['bilet-venues-public', cityId],
@@ -165,12 +151,15 @@ export function EventsSearchPage() {
     const all = buildVenueLandingList(venueOptions);
     // В футере страницы — топ по числу событий, иначе первые 24
     const counts = new Map<string, number>();
+    const names = new Map<string, number>();
     for (const ev of allEvents) {
       const name = ev.venue?.trim();
-      if (!name) continue;
+      if (name) names.set(name, (names.get(name) || 0) + 1);
+    }
+    for (const [name, count] of names) {
       const slug = venueSlugFromName(name);
       if (!slug) continue;
-      counts.set(slug, (counts.get(slug) || 0) + 1);
+      counts.set(slug, (counts.get(slug) || 0) + count);
     }
     return [...all]
       .sort((a, b) => (counts.get(b.slug) || 0) - (counts.get(a.slug) || 0) || a.label.localeCompare(b.label, 'ru'))
@@ -202,16 +191,27 @@ export function EventsSearchPage() {
     if (genreNorm === 'театр') return sortEventsByTheaterDemand(deduped);
     return deduped;
   }, [filtered, genreUrl]);
-  const uniqueCatalogTotal = useMemo(() => dedupeBiletEventsByShow(allEvents), [allEvents]);
+  const uniqueCatalogTotal = useMemo(() => new Set(allEvents.map(biletEventShowKey)).size, [allEvents]);
 
   // Сброс окна при смене фильтра
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
   }, [qUrl, venueUrl, genreUrl, stageUrl, citySlug, genreSlug, venueSlug]);
 
+  // Paint the first rows before mounting cards below the fold. The full page
+  // is appended without waiting for the user to scroll.
+  const [firstRowsOnly, setFirstRowsOnly] = useState(true);
+  useEffect(() => {
+    if (!firstRowsOnly || !uniqueFiltered.length) return;
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => setFirstRowsOnly(false));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [firstRowsOnly, uniqueFiltered.length]);
+
   const visibleEvents = useMemo(
-    () => uniqueFiltered.slice(0, visibleCount),
-    [uniqueFiltered, visibleCount],
+    () => uniqueFiltered.slice(0, firstRowsOnly ? 8 : visibleCount),
+    [uniqueFiltered, firstRowsOnly, visibleCount],
   );
   const hasMore = visibleCount < uniqueFiltered.length;
 
@@ -221,7 +221,7 @@ export function EventsSearchPage() {
 
   useEffect(() => {
     const el = loadMoreRef.current;
-    if (!el || !hasMore) return;
+    if (firstRowsOnly || !el || !hasMore) return;
     const io = new IntersectionObserver(
       ([entry]) => {
         if (entry?.isIntersecting) loadMore();
@@ -230,7 +230,7 @@ export function EventsSearchPage() {
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [hasMore, loadMore, visibleEvents.length]);
+  }, [firstRowsOnly, hasMore, loadMore, visibleEvents.length]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -307,6 +307,8 @@ export function EventsSearchPage() {
   const showInitialSkeleton = isLoading && !raw;
   const isVenueLanding = Boolean(venueSlug);
 
+  const mainStage = (MHT_CHEKHOV_MAIN_STAGE_ID_ALIASES as readonly string[]).includes(stageUrl);
+
   return (
     <>
       <SeoMetaTags
@@ -332,36 +334,21 @@ export function EventsSearchPage() {
         </header>
 
         <form className={styles.filters} onSubmit={handleSubmit}>
-          <TextField
-            fullWidth
-            size="small"
+          <input
+            className={styles.query}
+            type="search"
+            aria-label="Название, автор, площадка"
             placeholder="Название, автор, площадка…"
             value={qInput}
-            onChange={(e) => setQInput(e.target.value)}
-            InputProps={{
-              startAdornment: (
-                <InputAdornment position="start">
-                  <SearchIcon sx={{ color: 'rgba(0,0,0,0.35)' }} />
-                </InputAdornment>
-              ),
-            }}
-            sx={searchFieldSx}
+            onChange={e => setQInput(e.target.value)}
           />
-          <TextField
-            select
-            size="small"
-            label="Площадка"
-            value={venueInput}
-            onChange={(e) => setVenueInput(e.target.value)}
-            sx={{ ...fieldSx, flex: { xs: '1 1 100%', sm: '0 0 auto' }, minWidth: { xs: '100%', sm: 220 } }}
-          >
-            <MenuItem value="">Все площадки</MenuItem>
-            {venueOptions.map((name) => (
-              <MenuItem key={name} value={name}>
-                {name}
-              </MenuItem>
-            ))}
-          </TextField>
+          <label className={styles.venue}>
+            <span>Площадка</span>
+            <select value={venueInput} onChange={e => setVenueInput(e.target.value)}>
+              <option value="">Все площадки</option>
+              {venueOptions.map(name => <option key={name} value={name}>{name}</option>)}
+            </select>
+          </label>
           <button type="submit" className={styles.submit}>
             Найти
           </button>
@@ -369,34 +356,14 @@ export function EventsSearchPage() {
 
         <div className={styles.chips}>
           <span className={styles.chipsLabel}>Зал:</span>
-          <Chip
-            label="Основной зал МХТ"
-            size="small"
-            onClick={() =>
-              setStageFilter(
-                (MHT_CHEKHOV_MAIN_STAGE_ID_ALIASES as readonly string[]).includes(stageUrl)
-                  ? null
-                  : MHT_CHEKHOV_MAIN_STAGE_ID,
-              )
-            }
-            sx={{
-              bgcolor: (MHT_CHEKHOV_MAIN_STAGE_ID_ALIASES as readonly string[]).includes(stageUrl)
-                ? 'var(--neg-orange, #ff4e18)'
-                : 'rgba(0,0,0,0.06)',
-              color: (MHT_CHEKHOV_MAIN_STAGE_ID_ALIASES as readonly string[]).includes(stageUrl)
-                ? '#fff'
-                : '#111',
-              border: (MHT_CHEKHOV_MAIN_STAGE_ID_ALIASES as readonly string[]).includes(stageUrl)
-                ? 'none'
-                : '1px solid rgba(0,0,0,0.1)',
-              fontWeight: 700,
-              '&:hover': {
-                bgcolor: (MHT_CHEKHOV_MAIN_STAGE_ID_ALIASES as readonly string[]).includes(stageUrl)
-                  ? '#e64514'
-                  : 'rgba(0,0,0,0.09)',
-              },
-            }}
-          />
+          <button
+            type="button"
+            className={styles.chip}
+            aria-pressed={mainStage}
+            onClick={() => setStageFilter(mainStage ? null : MHT_CHEKHOV_MAIN_STAGE_ID)}
+          >
+            Основной зал МХТ
+          </button>
         </div>
 
         {genreUrl === 'Спорт' && (
@@ -409,21 +376,10 @@ export function EventsSearchPage() {
         <div className={styles.chips}>
           <span className={styles.chipsLabel}>Жанр:</span>
           {GENRE_CHIPS.map((g) => (
-            <Chip
-              key={g}
-              label={g}
-              size="small"
-              onClick={() => toggleGenre(g)}
-              sx={{
-                bgcolor: genreUrl === g ? 'var(--neg-orange, #ff4e18)' : 'rgba(0,0,0,0.06)',
-                color: genreUrl === g ? '#fff' : '#111',
-                border: genreUrl === g ? 'none' : '1px solid rgba(0,0,0,0.1)',
-                fontWeight: 700,
-                '&:hover': {
-                  bgcolor: genreUrl === g ? '#e64514' : 'rgba(0,0,0,0.09)',
-                },
-              }}
-            />
+            <button type="button" key={g} className={styles.chip}
+              aria-pressed={genreUrl === g} onClick={() => toggleGenre(g)}>
+              {g}
+            </button>
           ))}
         </div>
 
@@ -447,7 +403,7 @@ export function EventsSearchPage() {
 
         {!showInitialSkeleton && !isError && (
           <p className={styles.count}>
-            Найдено: {uniqueFiltered.length} из {uniqueCatalogTotal.length}
+            Найдено: {uniqueFiltered.length} из {uniqueCatalogTotal}
             {isFetching && uniqueFiltered.length === 0 ? ' · обновляем…' : ''}
           </p>
         )}
@@ -520,28 +476,3 @@ export function EventsSearchPage() {
     </>
   );
 }
-
-const fieldSx = {
-  minWidth: 0,
-  '& .MuiOutlinedInput-root': {
-    bgcolor: '#fff !important',
-    color: '#111',
-    borderRadius: '8px',
-    '& fieldset': { borderColor: 'rgba(0,0,0,0.2)' },
-    '&:hover fieldset': { borderColor: 'rgba(0,0,0,0.35)' },
-    '&.Mui-focused fieldset': {
-      borderColor: 'var(--neg-orange, #ff4e18)',
-      borderWidth: '1px',
-    },
-  },
-  '& .MuiInputLabel-root': { color: 'rgba(0,0,0,0.55)' },
-  '& .MuiInputBase-input': {
-    color: '#111',
-  },
-};
-
-const searchFieldSx = {
-  ...fieldSx,
-  flex: '1 1 260px',
-  minWidth: { xs: '100%', sm: 200 },
-};

@@ -52,6 +52,36 @@ try {
     .map(tag => tag.match(/href="([^"]+)"/)?.[1])
     .filter(Boolean);
 
+  // Only preload static dependencies needed for the SPA on catalog entry.
+  const manifestPath = path.join(projectRoot, 'dist/.vite/manifest.json');
+  if (fs.existsSync(manifestPath) && !html.includes('<!--catalog-start:')) {
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    const seen = new Set();
+    const hints = new Set();
+    function visit(key) {
+      if (seen.has(key)) return;
+      seen.add(key);
+      const chunk = manifest[key];
+      if (!chunk) throw new Error('Missing catalog dependency ' + key);
+      for (const file of [chunk.file, ...(chunk.css || [])]) {
+        if (html.includes('href="/' + file + '"') || file === mainScriptSrc.slice(1)) continue;
+        const rel = file.endsWith('.css') ? 'rel="preload" as="style"' : 'rel="modulepreload"';
+        hints.add(`<link ${rel} crossorigin href="/${file}">`);
+      }
+      for (const dep of chunk.imports || []) visit(dep);
+    }
+    const findChunk = name => Object.keys(manifest).find(key => manifest[key].name === name);
+    const data = manifest[findChunk('catalog-data')];
+    const env = loadEnv('production', projectRoot, 'VITE_');
+    const api = env.VITE_API_URL?.trim().replace(/\/+$/, '').replace(/\/api$/, '');
+    if (!env.VITE_GETBILET_PROTOCOL?.trim() && (!api || api === base)) {
+      hints.add('<link rel="preload" as="fetch" crossorigin href="/api/bilet/meta">');
+    }
+    hints.add(`<script async type="module" fetchpriority="high" crossorigin src="/${data.file}"></script>`);
+    visit(findChunk('bootstrapSpaApp'));
+    html = html.replace('</head>', `<!--catalog-start:${[...hints].join('')}:catalog-end--></head>`);
+  }
+
   // Оставляем стандартный <script type="module"> из Vite — динамический bootstrap ломал загрузку SPA.
   fs.writeFileSync(indexPath, html, 'utf-8');
   console.log('[fix-index-html] ✅ index.html saved (module script preserved)');

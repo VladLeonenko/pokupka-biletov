@@ -1,6 +1,8 @@
+import { spaQueryClient } from '@/services/catalogStartup';
 import '@/utils/silenceWarnings';
 import '@/styles/theme.css';
 import '@/styles/global.css';
+import '@/styles/tickets-theme.css';
 import { errorMonitoring } from './utils/errorMonitoring';
 import { installChunkLoadRecovery } from '@/utils/chunkLoadRecovery';
 import { ensureYmClientId } from '@/utils/ymClient';
@@ -73,13 +75,8 @@ try {
       hydrateTicketsApp(rootElement);
     });
   } else {
-    // Load the catalog chunk in parallel with the SPA, including direct search links.
-    if (/^\/(events|search)\/*$/.test(window.location.pathname)) {
-      void import('@/services/biletPublicApi').then(api => api.getBiletMeta()).catch(() => {});
-      void import('@/pages/public/EventsSearchPage').catch(() => {});
-    }
     void import('./bootstrapSpaApp').then(({ bootstrapSpaApp }) => {
-      bootstrapSpaApp(rootElement);
+      bootstrapSpaApp(rootElement, spaQueryClient);
     });
   }
 

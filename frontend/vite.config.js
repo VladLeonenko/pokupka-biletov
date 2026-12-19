@@ -91,26 +91,19 @@ export default defineConfig(function (_a) {
                 output: {
                     manualChunks: function (id) {
                         var n = id.split('\\').join('/');
+                        // Do not make the catalog request wait for React or the SPA.
+                        if (
+                          n.includes('@tanstack/query-core/') ||
+                          /\/services\/catalog(Startup|Query|Transport)\./.test(n) ||
+                          /\/utils\/(apiBase|ticketsCity)\./.test(n)
+                        ) return 'catalog-data';
                         if (n.includes('/components/common/ScrollToTop'))
                             return 'scroll-top';
-                        if (n.includes('/ssr/PublicTicketsShell') ||
-                            n.includes('/ssr/createEmotionCache') ||
-                            n.includes('/components/tickets/TicketsHeader') ||
-                            n.includes('/components/tickets/TicketsFooter') ||
-                            n.includes('/components/tickets/TicketCartStickyBar') ||
-                            n.includes('/components/common/ToastProvider') ||
-                            n.includes('/components/common/ErrorBoundary') ||
-                            n.includes('/components/privacy/CookieConsentProvider') ||
-                            n.includes('/context/TicketCartContext') ||
-                            n.includes('/theme/ThemeModeProvider') ||
-                            n.includes('/auth/AuthProvider') ||
-                            n.includes('/utils/ticketsTheme')) {
-                            return 'tickets-shell';
-                        }
+                        // Let Rollup split the shell by usage. Grouping its transitive imports
+                        // also bundled the admin-only components from the MUI barrel.
+                        if (n.includes('@emotion/') || /@mui\/material\/(Box|Button|Paper|Typography|IconButton|CssBaseline|Alert|Snackbar|CircularProgress|Container|styles)\//.test(n)) return 'mui-core';
                         if (!n.includes('node_modules'))
                             return;
-                        if (n.includes('@mui') || n.includes('@emotion'))
-                            return 'mui';
                         if (n.includes('react-dom') ||
                             n.includes('react-router') ||
                             n.includes('/react/')) {
