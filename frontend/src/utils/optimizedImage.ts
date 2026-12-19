@@ -19,7 +19,7 @@ export const IMAGE_OPT = {
 } as const;
 
 const ROLE_WIDTHS: Record<ImageRole, readonly number[]> = {
-  cover: [1280, 1600, 1920],
+  cover: [828, 1080, 1280, 1600, 1920],
   card: [640, 960, 1280],
 };
 

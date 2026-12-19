@@ -239,10 +239,14 @@ ${tags}
 </html>`;
 }
 
-/** Вставляет SEO сразу после charset — Telegram читает начало документа. */
+/** Сначала charset и viewport, чтобы адаптивный preload видел ширину устройства. */
 function injectSeoNearHeadStart(html, headInject) {
   if (!headInject) return html;
   const block = `\n${headInject}\n`;
+  const viewport = /<meta\b[^>]*\bname=["']viewport["'][^>]*>/i;
+  if (viewport.test(html)) {
+    return html.replace(viewport, (tag) => tag + block);
+  }
   if (/<meta\b[^>]*charset=/i.test(html)) {
     return html.replace(/(<meta\b[^>]*charset=[^>]*>)/i, `$1${block}`);
   }
@@ -340,7 +344,7 @@ function coverLcpPreload(src) {
   const raw = src != null ? String(src).trim() : '';
   if (!raw) return '';
   if (/\.(avif|webp)(\?|#|$)/i.test(raw)) {
-    return `<link rel="preload" as="image" href="${raw.replace(/"/g, '')}" fetchpriority="high" />`;
+    return `<link data-bv-cover rel="preload" as="image" href="${raw.replace(/"/g, '')}" fetchpriority="high" />`;
   }
   const widths = [1280, 1600, 1920];
   const parts = widths.map((w) => {
@@ -351,7 +355,7 @@ function coverLcpPreload(src) {
     params.set('q', '75');
     return `/api/images/optimize?${params.toString()} ${w}w`;
   });
-  return `<link rel="preload" as="image" imagesrcset="${parts.join(', ')}" imagesizes="100vw" type="image/webp" fetchpriority="high" />`;
+  return `<link data-bv-cover rel="preload" as="image" imagesrcset="${parts.join(', ')}" imagesizes="100vw" type="image/webp" fetchpriority="high" />`;
 }
 
 function normalizeSlugText(slug) {
@@ -556,15 +560,22 @@ export async function seoRenderer(req, res, next) {
     let usedReactSsr = false;
     if (isReactSsrTicketsPath(pathOnly)) {
       try {
-        const querySeed = await buildReactTicketsQuerySeed(pathOnly, ssrMeta);
+        const session = typeof query.eventDateTime === 'string' ? query.eventDateTime.trim() : '';
+        const querySeed = await buildReactTicketsQuerySeed(pathOnly, ssrMeta, session);
         const kind = pathOnly === '/' || pathOnly === '' ? 'home' : 'ticket';
         const reactResult = await renderReactTicketsSsr({
-          url: pathOnly,
+          url: kind === 'ticket' && session ? pathOnly + '?eventDateTime=' + encodeURIComponent(session) : pathOnly,
           kind,
           querySeed,
           baseUrl: base,
         });
         if (reactResult?.html) {
+          if (typeof reactResult.coverPreload === 'string') {
+            const fallbackLink = /<link data-bv-cover\b[^>]*>/i;
+            html = fallbackLink.test(html)
+              ? html.replace(fallbackLink, () => reactResult.coverPreload)
+              : html.replace(/<\/head>/i, () => reactResult.coverPreload + '</head>');
+          }
           html = injectReactTicketsSsrIntoHtml(html, reactResult, { kind });
           // NO crawl mirror on React-SSR paths: #bv-ssr-crawl was visible above #root and
           // removed on rAF → CLS ~1.45 (killed Perf despite FCP/LCP wins).
@@ -1348,7 +1359,7 @@ async function fetchRelatedEventsForSsr(excludeId, limit = 6) {
 }
 
 /** Seed React Query for Batch B hydrate (same keys as frontend). */
-async function buildReactTicketsQuerySeed(pathOnly, ssrMeta) {
+async function buildReactTicketsQuerySeed(pathOnly, ssrMeta, session = '') {
   const seed = {};
   const apiBase = process.env.API_INTERNAL_URL || 'http://127.0.0.1:3000';
   const cityId = process.env.VITE_GETBILET_CITY_ID || process.env.GETBILET_CITY_ID || '1';
@@ -1421,7 +1432,8 @@ async function buildReactTicketsQuerySeed(pathOnly, ssrMeta) {
   if (repertoireId) {
     try {
       const res = await fetch(
-        `${apiBase}/api/bilet/repertoire/${encodeURIComponent(repertoireId)}/page`,
+        `${apiBase}/api/bilet/repertoire/${encodeURIComponent(repertoireId)}/page` +
+          (session ? '?eventDateTime=' + encodeURIComponent(session) : ''),
         { headers: { Accept: 'application/json', 'Cache-Control': 'no-cache' } },
       );
       if (res.ok) {

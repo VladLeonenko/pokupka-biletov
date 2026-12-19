@@ -1,6 +1,8 @@
 import createEmotionServer from '@emotion/server/create-instance';
 import { QueryClient } from '@tanstack/react-query';
-import { renderToString } from 'react-dom/server';
+import { CoverPreload, type Cover } from './coverPreload';
+import { seedTicketsQueries, type Preloaded } from './seedTicketsQueryClient';
+import { renderToStaticMarkup, renderToString } from 'react-dom/server';
 import { StaticRouter } from 'react-router-dom/server';
 import { createEmotionCache } from '@/ssr/createEmotionCache';
 import {
@@ -22,12 +24,7 @@ import {
 export type TicketsSsrInput = {
   url: string;
   kind: ReactSsrKind;
-  querySeed?: {
-    resolveSlug?: { slug: string; data: unknown };
-    repertoirePage?: { repertoireId: string; data: unknown };
-    home?: { cityId: string; data: unknown };
-    vitrine?: unknown;
-  };
+  querySeed?: Preloaded['querySeed'];
   baseUrl?: string;
 };
 
@@ -36,6 +33,7 @@ export type TicketsSsrResult = {
   css: string;
   stateScript: string;
   rootAttr: string;
+  coverPreload: string;
 };
 
 function buildQueryClient(input: TicketsSsrInput): QueryClient {
@@ -44,22 +42,7 @@ function buildQueryClient(input: TicketsSsrInput): QueryClient {
       queries: { staleTime: 60_000, refetchOnWindowFocus: false, retry: false },
     },
   });
-  const seed = input.querySeed;
-  if (seed?.resolveSlug?.slug) {
-    qc.setQueryData(['bilet-resolve-slug', seed.resolveSlug.slug], seed.resolveSlug.data);
-  }
-  if (seed?.repertoirePage?.repertoireId) {
-    qc.setQueryData(
-      ['bilet-repertoire-page', seed.repertoirePage.repertoireId, 'markup-v2'],
-      seed.repertoirePage.data,
-    );
-  }
-  if (seed?.home) {
-    qc.setQueryData(['bilet-home-public', seed.home.cityId], seed.home.data);
-  }
-  if (seed?.vitrine != null) {
-    qc.setQueryData(['tickets-vitrine'], seed.vitrine);
-  }
+  seedTicketsQueries(qc, input.querySeed, input.url);
   return qc;
 }
 
@@ -75,11 +58,21 @@ export function renderTicketsPage(input: TicketsSsrInput): TicketsSsrResult {
   const kind = input.kind || reactSsrKindFromPath(location) || 'home';
   const routes = kind === 'ticket' ? ticketRoutes(TicketCheckoutPage) : homeRoutes(HomePage);
 
-  const html = renderToString(
-    <StaticRouter location={location}>
-      <PublicTicketsShell emotionCache={cache} queryClient={queryClient} routes={routes} />
-    </StaticRouter>,
-  );
+  let cover: Cover | undefined;
+  const collectCover = (value: Cover) => { cover ??= value; };
+  let html: string;
+  try {
+    html = renderToString(
+      <StaticRouter location={location}>
+        <CoverPreload.Provider value={collectCover}>
+          <PublicTicketsShell emotionCache={cache} queryClient={queryClient} routes={routes} />
+        </CoverPreload.Provider>
+      </StaticRouter>,
+    );
+  } finally {
+    // Per-request queries can set finite gcTime even on the server.
+    queryClient.clear();
+  }
 
   const emotionChunks = extractCriticalToChunks(html);
   const css = constructStyleTagsFromChunks(emotionChunks);
@@ -105,5 +98,10 @@ export function renderTicketsPage(input: TicketsSsrInput): TicketsSsrResult {
     css,
     stateScript,
     rootAttr,
+    coverPreload: cover ? renderToStaticMarkup(
+      <link rel="preload" as="image" fetchPriority="high"
+        href={cover.srcSet ? undefined : cover.src}
+        imageSrcSet={cover.srcSet} imageSizes={cover.srcSet ? cover.sizes : undefined} />
+    ) : '',
   };
 }

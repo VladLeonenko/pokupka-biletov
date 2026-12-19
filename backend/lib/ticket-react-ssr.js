@@ -12,20 +12,49 @@ const REPO_ROOT = path.resolve(__dirname, '../..');
 const SSR_BUNDLE = path.join(REPO_ROOT, 'frontend/dist-ssr/renderTickets.js');
 const FRONTEND_ASSETS = path.join(REPO_ROOT, 'frontend/dist/assets');
 
-/** CSS modules arrive via JS import after hydrate — FOUC → CLS. Preload them in <head>. */
+const MANIFEST = path.join(FRONTEND_ASSETS, '../.vite/manifest.json');
+let cssCache;
+
+// Only static imports belong to the initial page. Lazy maps and extras load on demand.
+function entryStyles(manifest, entry) {
+  const seen = new Set();
+  const hrefs = new Set();
+  function visit(key) {
+    if (seen.has(key)) return;
+    seen.add(key);
+    const chunk = manifest[key];
+    if (!chunk) return;
+    for (const dep of chunk.imports || []) visit(dep);
+    for (const file of chunk.css || []) {
+      if (/^assets\/[\w./-]+\.css$/.test(file)) hrefs.add('/' + file);
+    }
+  }
+  visit(entry);
+  return [...hrefs];
+}
+
 function criticalCssHrefsForKind(kind) {
   try {
-    const files = fs.readdirSync(FRONTEND_ASSETS).filter((f) => f.endsWith('.css'));
-    const prefixes =
-      kind === 'ticket'
-        ? ['ScrollToTop-', 'TicketCheckoutPage-', 'EventPosterCard-', 'TicketEventPosterImg-']
-        : ['ScrollToTop-', 'HomePage-', 'EventPosterCard-', 'TicketEventPosterImg-', 'Neglinka'];
-    const hrefs = [];
-    for (const prefix of prefixes) {
-      const hit = files.find((f) => f.startsWith(prefix));
-      if (hit) hrefs.push(`/assets/${hit}`);
+    const { mtimeMs } = fs.statSync(MANIFEST);
+    if (cssCache?.mtimeMs !== mtimeMs) {
+      const manifest = JSON.parse(fs.readFileSync(MANIFEST, 'utf8'));
+      cssCache = {
+        mtimeMs,
+        ticket: entryStyles(manifest, 'src/ssr/hydrateTicketApp.tsx'),
+        home: entryStyles(manifest, 'src/ssr/hydrateHomeApp.tsx'),
+      };
     }
-    return hrefs;
+    if (cssCache[kind]?.length) return cssCache[kind];
+  } catch {
+    // Older builds may not include a Vite manifest.
+  }
+  try {
+    const prefixes = kind === 'ticket'
+      ? ['ScrollToTop-', 'TicketCheckoutPage-', 'EventPosterCard-', 'TicketEventPosterImg-']
+      : ['ScrollToTop-', 'HomePage-', 'EventPosterCard-', 'TicketEventPosterImg-', 'Neglinka'];
+    return fs.readdirSync(FRONTEND_ASSETS)
+      .filter(file => file.endsWith('.css') && prefixes.some(prefix => file.startsWith(prefix)))
+      .map(file => '/assets/' + file);
   } catch {
     return [];
   }
@@ -75,7 +104,7 @@ async function loadRenderer() {
 }
 
 /**
- * @returns {Promise<{ html: string, css: string, stateScript: string, rootAttr: string }|null>}
+ * @returns {Promise<{ html: string, css: string, stateScript: string, rootAttr: string, coverPreload?: string }|null>}
  */
 export async function renderReactTicketsSsr(input) {
   const render = await loadRenderer();
@@ -97,6 +126,7 @@ export function injectReactTicketsSsrIntoHtml(html, result, opts = {}) {
   let out = html;
   const kind = opts.kind === 'ticket' ? 'ticket' : 'home';
   const cssLinks = criticalCssHrefsForKind(kind)
+    .filter(href => !out.includes(`href="${href}"`) && !out.includes(`href='${href}'`))
     .map((href) => `<link rel="stylesheet" href="${href}" />`)
     .join('\n    ');
   const headBits = [result.css, cssLinks].filter(Boolean).join('\n    ');

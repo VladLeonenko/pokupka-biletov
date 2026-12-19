@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { CoverPreload } from '@/ssr/coverPreload';
+import { useContext, useEffect, useState } from 'react';
 import { posterGradientFromId } from '@/utils/ticketsPlaceholders';
 import { toRoleWebpSrcSet } from '@/utils/optimizedImage';
 
@@ -43,6 +44,7 @@ export function TicketEventPosterImg({
   width,
   height,
 }: Props) {
+  const collect = useContext(CoverPreload);
   const primary = (src || '').trim();
   const fallback = (fallbackSrc || '').trim();
   const initial = primary || fallback || '';
@@ -70,6 +72,10 @@ export function TicketEventPosterImg({
   const sizesAttr =
     sizes ||
     (generated ? (role === 'cover' ? '100vw' : '(min-width: 1024px) 24vw, (min-width: 640px) 46vw, 92vw') : undefined);
+
+  if (role === 'cover' && fetchPriority === 'high') {
+    collect?.({ src: imgSrc, srcSet: srcSetOut, sizes: sizesAttr });
+  }
 
   const onImgError = () => {
     if (generated && !useRaw) {

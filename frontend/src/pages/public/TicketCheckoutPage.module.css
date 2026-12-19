@@ -154,6 +154,7 @@
 }
 
 .heroSelectBtn {
+  text-decoration: none;
   appearance: none;
   border: none;
   background: #ff4e18;

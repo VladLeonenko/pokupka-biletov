@@ -112,6 +112,7 @@ import {
   resolveHeroSublineForTicketPage,
 } from '@/utils/ticketHeroSubline';
 import { slugify } from '@/utils/slugify';
+import { repertoirePageKey } from '@/utils/repertoirePageKey';
 import { smoothScrollToElement } from '@/utils/smoothScroll';
 import { submitForm } from '@/services/cmsApi';
 import { reachMetrikaGoal } from '@/utils/yandexMetrika';
@@ -283,9 +284,9 @@ function formatSessionCard(dt: string): { time: string; dateLine: string } {
   const d = new Date(dt);
   if (Number.isNaN(d.getTime())) return { time: '—', dateLine: dt };
   return {
-    time: d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }),
+    time: d.toLocaleTimeString('ru-RU', { timeZone: 'Europe/Moscow', hour: '2-digit', minute: '2-digit' }),
     dateLine: d
-      .toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'long' })
+      .toLocaleDateString('ru-RU', { timeZone: 'Europe/Moscow', weekday: 'short', day: 'numeric', month: 'long' })
       .replace(/\.$/, ''),
   };
 }
@@ -418,8 +419,6 @@ export function TicketCheckoutPage() {
     setUserSessionKey(null);
   }, [repertoireId]);
 
-  const sessionFetchKey = userSessionKey ?? sessionHint ?? '__default__';
-
   const {
     data: pageBundle,
     isLoading: pageLoading,
@@ -428,7 +427,7 @@ export function TicketCheckoutPage() {
     isSuccess: pageSuccess,
     isFetching: pageFetching,
   } = useQuery({
-    queryKey: ['bilet-repertoire-page', repertoireId, 'markup-v2', sessionFetchKey],
+    queryKey: repertoirePageKey(repertoireId, userSessionKey ?? sessionHint),
     queryFn: () =>
       fetchRepertoirePageBundle(repertoireId, {
         eventDateTime: userSessionKey ?? sessionHint,
@@ -450,7 +449,8 @@ export function TicketCheckoutPage() {
   const ctxLoading = pageLoading || slugResolving;
   const ctxError = pageError;
   const raw = pageBundle?.offers;
-  const isLoading = pageLoading;
+  const waitingForOffers = !pageError && pageBundle?.offersMeta?.ssrOffersOmitted === true;
+  const isLoading = pageLoading || waitingForOffers;
   const isError = pageError;
   const error = pageErrorObj;
   const isSuccess = pageSuccess;
@@ -492,7 +492,7 @@ export function TicketCheckoutPage() {
     queryKey: ['bilet-stage-map', stageMapQueryId, repertoireId ?? '', pageOffersReady ? 'o' : 'n'],
     queryFn: () => fetchStageMap(stageMapQueryId!, repertoireId),
     enabled:
-      Boolean(stageMapQueryId) &&
+      !waitingForOffers && Boolean(stageMapQueryId) &&
       ((isFootballStadiumStageEarly && Boolean(repertoireId?.trim())) ||
         (!ctxLoading &&
           (svgDeferred ||
@@ -1443,7 +1443,7 @@ export function TicketCheckoutPage() {
   const [hallInView, setHallInView] = useState(false);
   const [hallIdleReady, setHallIdleReady] = useState(false);
   useEffect(() => {
-    if (!hallMapReady) {
+    if (!hallMapReady || sessionOffersPending) {
       setHallInView(false);
       return;
     }
@@ -1465,7 +1465,7 @@ export function TicketCheckoutPage() {
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [hallMapReady]);
+  }, [hallMapReady, sessionOffersPending]);
   useEffect(() => {
     if (!hallInView) {
       setHallIdleReady(false);
@@ -1647,24 +1647,23 @@ export function TicketCheckoutPage() {
     });
   }, []);
 
-  /** Hero CTA: схема зала, иначе список мест/цен — easeInOutCubic + offset sticky-nav. */
-  const scrollToSeatPick = useCallback(() => {
-    const target =
-      (showHallMapShell
-        ? hallMapRef.current || document.getElementById('ticket-hall-map')
-        : null) || document.getElementById('ticket-places-and-prices');
-    if (!target) return;
-    requestAnimationFrame(() => {
-      smoothScrollToElement(target, { offsetExtra: 16, minMs: 720, maxMs: 1500 });
-    });
-  }, [showHallMapShell]);
+  // Keep the requested performance while the seat map and live offers load.
+  const [seatPickKey, setSeatPickKey] = useState<string | null>(null);
+  const seatPickPending = seatPickKey === location.key;
 
-  /** Карточка «Купить билет» → `/ticket/…#hall` */
   useEffect(() => {
-    if (location.hash !== '#hall') return;
-    const t = window.setTimeout(() => scrollToSeatPick(), 280);
-    return () => window.clearTimeout(t);
-  }, [location.hash, location.pathname, scrollToSeatPick, showHallMapShell, repertoireId]);
+    setSeatPickKey(location.hash === '#hall' ? location.key : null);
+  }, [location.key, location.hash]);
+
+  useEffect(() => {
+    if (!seatPickPending || !repertoireId || ctxLoading || isLoading || !hallMapLoadSettled || sessionOffersPending) return;
+    const frame = requestAnimationFrame(() => {
+      const target = (showHallMapShell && hallMapRef.current) || document.getElementById('ticket-places-and-prices');
+      if (target) smoothScrollToElement(target, { offsetExtra: 16, minMs: 720, maxMs: 1500 });
+      setSeatPickKey(null);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [seatPickPending, repertoireId, ctxLoading, isLoading, hallMapLoadSettled, sessionOffersPending, showHallMapShell]);
 
   const ogImage = absoluteUrl(origin, coverUrl || posterSideUrl);
 
@@ -1952,9 +1951,26 @@ export function TicketCheckoutPage() {
                     : 'Оплата онлайн · Электронный билет · Поддержка'}
                 </p>
                 <div className={styles.heroCtaRow}>
-                  <button type="button" className={styles.heroSelectBtn} onClick={scrollToSeatPick}>
-                    Выбрать места
-                  </button>
+                  {/* Before hydration the browser keeps #hall and the current session.
+                      After hydration use the same pending state without adding history. */}
+                  <a
+                    href="#hall"
+                    role="button"
+                    className={styles.heroSelectBtn}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      setSeatPickKey(location.key);
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === ' ') {
+                        event.preventDefault();
+                        if (!event.repeat) event.currentTarget.click();
+                      }
+                    }}
+                    aria-busy={seatPickPending}
+                  >
+                    {seatPickPending ? 'Загрузка мест…' : 'Выбрать места'}
+                  </a>
                   <button
                     type="button"
                     className={styles.shareBtn}
