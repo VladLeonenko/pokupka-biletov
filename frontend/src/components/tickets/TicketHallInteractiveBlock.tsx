@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {Fallback,useExperiment} from './trial/experiment';
+import { lazy,Suspense,useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button, IconButton, Paper, Popper, Typography } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import {
@@ -187,7 +188,7 @@ type HallMapLabel = {
   rotate: number;
   plate: boolean;
 };
-type SectorSummary = {
+export type SectorSummary = {
   meta: SectorMeta;
   offers: HallOfferRow[];
   seatCount: number;
@@ -752,7 +753,10 @@ function pointMiddle(a: Point, b: Point): Point {
   return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
 }
 
+const Trial=lazy(()=>import('./trial/Trial'));
+
 type Props = {
+  trialSession?: string | null;
   hallSvgHtml: string;
   layoutJson: unknown;
   offers: HallOfferRow[];
@@ -811,6 +815,7 @@ type Props = {
  * layout_json.layoutMode: auto | grid | svgNative (auto: нативный SVG, если найдены круги).
  */
 export function TicketHallInteractiveBlock({
+  trialSession,
   hallSvgHtml,
   layoutJson,
   offers,
@@ -3039,7 +3044,16 @@ export function TicketHallInteractiveBlock({
     };
   }, [hallViewportBackground]);
 
-  return (
+  const stage = isMhtChekhovHall && !seatSelectionDisabled && !hallPreviewSectorCheckout ? 'mht'
+    : stageExternalId==='bolshoi-historical-stage' && hallPreviewSectorCheckout ? 'bolshoi' : null;
+  const geometry = layoutJson as {pbilet?:{hallWidth?:number};seats?:unknown[];sectorMode?:{source?:string}};
+  const supported = stage==='mht'
+    ? geometry?.pbilet?.hallWidth===231 && geometry.seats?.length===888 && nativePlacements.some(p=>!p.previewOnly&&p.offerId)
+    : stage==='bolshoi' && geometry?.sectorMode?.source==='bolshoi-historical-sellable-tz' &&
+      sectorSummaries.length===13 && sectorSummaries.some(s=>s.seatCount>0);
+  const eligible = Boolean(supported && variant==='page' && trialSession && onSelectionChange && !ownSeatsFocusNonce);
+  const experiment=useExperiment(stage,eligible);
+  const original=(
     <div className={rootClass} style={hallViewportStyle}>
       <div className={styles.toolbar}>
         <div className={styles.zoomBtns}>
@@ -4049,4 +4063,17 @@ export function TicketHallInteractiveBlock({
       ) : null}
     </div>
   );
+  if (!eligible || !stage || !onSelectionChange) return original;
+  return <div ref={experiment.marker} style={{width:'100%',minWidth:0}}>
+    {experiment.show ? <Fallback stage={stage} fallback={original}>
+      <Suspense fallback={original}>
+        <Trial key={trialSession} stage={stage} layout={layoutJson} placements={nativePlacements}
+          prices={activePriceKeys} sectors={sectorSummaries} selected={parentSelectedSeats??[]}
+          busy={!!reservePending} classic={experiment.classic}
+          choose={next=>{setSelectedSeatDetails(next);onSelectionChange(next)}}
+          category={(zone,n)=>setFieldZoneQty(zone.offers,n,zone.maxPrice!,zone.meta.label,
+            zone.meta.maxQuantity??undefined,{boxWhole:zone.meta.boxWhole})}/>
+      </Suspense>
+    </Fallback> : original}
+  </div>;
 }

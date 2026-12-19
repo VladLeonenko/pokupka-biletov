@@ -1,0 +1,31 @@
+.root{font:600 14px/1.45 Manrope,system-ui,sans-serif;color:#171717;padding:10px 14px 18px;scroll-margin-top:155px}
+.root button,.root summary,.root select,.root input{font:inherit;font-weight:750;background:#f3f4f6;color:inherit;border:0;padding:9px 12px;border-radius:12px;min-height:42px;cursor:pointer}
+.root button:hover{filter:brightness(.96)}
+.root button:disabled{opacity:.5}
+.root small{font-size:12px;color:#505967}
+.root summary small{float:right}
+.root input,.root select{font-size:16px;box-sizing:border-box;width:100%;margin-top:5px}
+.root label{display:block;font-size:13px}
+.root label input[type=number]{display:inline-block;width:80px}
+.fields,.tabs,.row{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:6px 0}
+.fields label:first-child{min-width:0;flex:1}
+.tabs button{flex:1;padding:6px 3px}
+.tabs button[aria-pressed=true]{background:#171717;color:white}
+.find{margin-bottom:10px}
+.columns{display:grid;grid-template-columns:minmax(0,1fr) min(34%,365px);gap:16px;align-items:start}
+.frame{height:clamp(420px,64dvh,740px);position:relative;border:1px solid #e1e4ea;border-radius:16px;overflow:hidden}
+.frame canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+.zoom,.home{position:absolute;box-shadow:0 2px 12px #242b4017;border-radius:12px}
+.frame button{background:white}
+.home{top:7px;left:7px}
+.zoom{display:grid;bottom:8px;right:8px;overflow:hidden}
+.zoom button{width:42px;border-radius:0;font-size:19px}
+.card{padding:12px;margin:8px 0;background:#eff5ff;border-radius:13px}
+.card strong{display:block;font:650 15px/1.4 Geologica,Manrope,sans-serif}
+.card img{width:100%;display:block;max-height:34dvh;object-fit:contain;background:#151515;border-radius:10px}
+.card summary{background:transparent;color:#194790;padding:10px 0}
+.card .add{width:100%;background:#ff4e18;color:white}
+.root .compare{width:100%;color:#194790;margin:0 0 8px}
+.list{display:grid;max-height:40vh;overflow:auto;gap:5px}
+.list button{text-align:left}
+@media(max-width:900px){.columns{display:block}.frame{height:clamp(290px,min(105vw,52dvh),540px)}.root{font-size:13px;padding:8px 10px 15px}.root small{font-size:11px}.tabs button{font-size:12px}}
