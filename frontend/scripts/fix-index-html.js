@@ -72,8 +72,24 @@ try {
     }
     const findChunk = name => Object.keys(manifest).find(key => manifest[key].name === name);
     // Shared header, footer and consent styles must already apply to SSR.
-    const shared = manifest[findChunk('ErrorBoundary')];
-    for (const file of shared?.css || []) {
+    function stylesFor(name) {
+      const styles = new Set();
+      const visited = new Set();
+      function collect(key) {
+        if (visited.has(key)) return;
+        visited.add(key);
+        const chunk = manifest[key];
+        if (!chunk) throw new Error('Missing SSR dependency of ' + name);
+        for (const file of chunk.css || []) styles.add(file);
+        for (const dep of chunk.imports || []) collect(dep);
+      }
+      collect(findChunk(name));
+      return styles;
+    }
+    const home = stylesFor('hydrateHomeApp');
+    const ticket = stylesFor('hydrateTicketApp');
+    for (const file of stylesFor('bootstrapSpaApp')) {
+      if (!home.has(file) || !ticket.has(file)) continue;
       if (!html.includes(`href="/${file}"`)) {
         html = html.replace('</head>', `<link rel="stylesheet" crossorigin href="/${file}"></head>`);
       }
@@ -88,7 +104,7 @@ try {
     // Start data before render-blocking stylesheets. Keep other hints at the end.
     html = html.replace(/<link rel="preconnect"/, `<!--catalog-start:${[...hints].join('')}:catalog-end--><link rel="preconnect"`);
     hints.clear();
-    visit(findChunk('bootstrapSpaApp'));
+    visit(findChunk('bootstrapCatalog'));
     html = html.replace('</head>', `<!--catalog-start:${[...hints].join('')}:catalog-end--></head>`);
   }
 

@@ -1,6 +1,6 @@
 import ReactDOM from 'react-dom/client';
-import { BrowserRouter, useNavigate } from 'react-router-dom';
-import { useEffect } from 'react';
+import { BrowserRouter } from 'react-router-dom';
+import { NavigationExporter } from './NavigationExporter';
 import { type QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import App from './App';
 import { AuthProvider } from '@/auth/AuthProvider';
@@ -28,16 +28,4 @@ export function bootstrapSpaApp(rootElement: HTMLElement, queryClient: QueryClie
       </QueryClientProvider>
     </ErrorBoundary>,
   );
-}
-
-function NavigationExporter() {
-  const navigate = useNavigate();
-  useEffect(() => {
-    (window as unknown as { __navigate?: (path: string) => void }).__navigate = (path: string) =>
-      navigate(path);
-    return () => {
-      delete (window as unknown as { __navigate?: (path: string) => void }).__navigate;
-    };
-  }, [navigate]);
-  return null;
 }

@@ -1,6 +1,5 @@
 import { Link } from 'react-router-dom';
-import FavoriteIcon from '@mui/icons-material/Favorite';
-import FavoriteBorderIcon from '@mui/icons-material/FavoriteBorder';
+import { IconHeart } from './TicketsChromeIcons';
 import { ticketCheckoutHref, type NormalizedBiletEvent } from '@/services/biletPublicApi';
 import { explainEventCardDates, formatEventPosterDateBadge } from '@/utils/eventDateLabels';
 import {
@@ -114,7 +113,7 @@ export function EventPosterCard({ event, variant = 'poster', priority = false }:
             toggleEvent(event);
           }}
         >
-          {liked ? <FavoriteIcon sx={{ fontSize: 18 }} /> : <FavoriteBorderIcon sx={{ fontSize: 18 }} />}
+          <IconHeart width={22} height={22} fill={liked ? 'currentColor' : 'none'} />
         </button>
       ) : null}
       <div className={styles.imageWrap}>

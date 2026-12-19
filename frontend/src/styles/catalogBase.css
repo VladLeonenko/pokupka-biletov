@@ -1,0 +1,11 @@
+/* Match the deferred CssBaseline before the first catalog paint. */
+body[data-catalog-entry] {
+  font-weight: 400;
+  box-sizing: border-box;
+}
+
+:where(body[data-catalog-entry]) *,
+:where(body[data-catalog-entry]) *::before,
+:where(body[data-catalog-entry]) *::after {
+  box-sizing: border-box;
+}

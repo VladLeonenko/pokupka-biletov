@@ -44,7 +44,7 @@ function PublicChat() {
   return ready || !catalog ? <ChatWidget /> : null;
 }
 
-export default function App() {
+export default function App({ catalogMounted = false }: { catalogMounted?: boolean }) {
   const location = useLocation();
   const { token, user } = useAuth();
   const normalizedPath = location.pathname.replace(/\/+$/, '') || '/';
@@ -122,7 +122,7 @@ export default function App() {
       <AdminThemeSync />
       <TicketCartProvider>
       <ToastProvider>
-        <RouteSeoDefaults />
+        {!catalogMounted && <RouteSeoDefaults />}
         {/* Глобальное отслеживание уведомлений и обновление фавиконки */}
         <FaviconNotificationTracker />
         {/* Глобальная валидация форм с toast-уведомлениями для всех страниц */}
@@ -149,13 +149,13 @@ export default function App() {
                 padding-top: 0 !important;
               }
             `}</style>
-            {useTicketsChrome ? <TicketsHeader /> : <Suspense fallback={null}><Header /></Suspense>}
+            {catalogMounted ? null : useTicketsChrome ? <TicketsHeader /> : <Suspense fallback={null}><Header /></Suspense>}
             <ReferralCapture />
             {/* Скрытые промокоды на сайте */}
             <HiddenPromoCodeInjector />
             {/* Глобальная валидация форм с toast-уведомлениями */}
             <GlobalFormValidator />
-            <AppRoutes />
+            {!catalogMounted && <AppRoutes />}
             {useTicketsChrome ? <TicketsFooter /> : <Suspense fallback={null}><Footer /></Suspense>}
             {useTicketsChrome ? <TicketCartStickyBar /> : null}
             {/* HeaderFooterInjector для legacy HTML страниц (PublicPageView) */}

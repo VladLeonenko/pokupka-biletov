@@ -74,6 +74,12 @@ try {
     void import('@/ssr/hydrateTicketsApp').then(({ hydrateTicketsApp }) => {
       hydrateTicketsApp(rootElement);
     });
+  } else if (/^\/(events|search)\/*$/.test(window.location.pathname)) {
+    void import('./bootstrapCatalog').then(({ bootstrapCatalog }) => {
+      bootstrapCatalog(rootElement, spaQueryClient);
+    }).catch(() => import('./bootstrapSpaApp').then(({ bootstrapSpaApp }) => {
+      bootstrapSpaApp(rootElement, spaQueryClient);
+    }));
   } else {
     void import('./bootstrapSpaApp').then(({ bootstrapSpaApp }) => {
       bootstrapSpaApp(rootElement, spaQueryClient);
