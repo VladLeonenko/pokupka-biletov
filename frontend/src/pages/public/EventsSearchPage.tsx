@@ -312,6 +312,7 @@ export function EventsSearchPage() {
       <SeoMetaTags
         title={seo.title}
         description={seo.description}
+        noindexFollow={/^\/events\/*$/.test(location.pathname) && searchParams.has('q')}
         url={`${origin}${location.pathname}`}
       />
 

@@ -11,6 +11,7 @@ interface SeoMetaTagsProps {
   ogTitle?: string;
   ogDescription?: string;
   noindex?: boolean;
+  noindexFollow?: boolean;
   /** Schema.org Article для статей блога (Perplexity, Google AI) */
   articleSchema?: { headline: string; datePublished?: string; dateModified?: string };
 }
@@ -28,6 +29,7 @@ export function SeoMetaTags({
   ogTitle,
   ogDescription,
   noindex = false,
+  noindexFollow = false,
   articleSchema,
 }: SeoMetaTagsProps) {
   useEffect(() => {
@@ -55,7 +57,7 @@ export function SeoMetaTags({
     };
 
     // robots
-    setMetaTag('robots', noindex ? 'noindex, nofollow' : 'index, follow');
+    setMetaTag('robots', noindex ? 'noindex, nofollow' : noindexFollow ? 'noindex, follow' : 'index, follow');
 
     // Description
     if (description) {
@@ -160,7 +162,7 @@ export function SeoMetaTags({
     } else if (script && !articleSchema) {
       script.remove();
     }
-  }, [title, description, keywords, image, url, type, ogTitle, ogDescription, noindex, articleSchema]);
+  }, [title, description, keywords, image, url, type, ogTitle, ogDescription, noindex, noindexFollow, articleSchema]);
 
   return null;
 }

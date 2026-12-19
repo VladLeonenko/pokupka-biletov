@@ -1,4 +1,4 @@
-import { Routes, Route, Navigate, useParams } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom';
 import { lazy, Suspense } from 'react';
 import { useAuth } from '@/auth/AuthProvider';
 import { CircularProgress, Box } from '@mui/material';
@@ -185,7 +185,9 @@ const PageFallback = () => (
 
 export function AppRoutes() {
   const { token, user } = useAuth();
-  return (
+  const { pathname } = useLocation();
+  const catalog = /^\/(events|search)\/*$/.test(pathname);
+  const routes = (
     <Suspense fallback={<PageFallback />}>
     <Routes>
       {/* Public routes - must come before admin routes */}
@@ -304,6 +306,8 @@ export function AppRoutes() {
     </Routes>
     </Suspense>
   );
+  // Keep the footer below the fold even during the /search → /events redirect.
+  return catalog ? <div style={{ minHeight: '100vh' }}>{routes}</div> : routes;
 }
 
 

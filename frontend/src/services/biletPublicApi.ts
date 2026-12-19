@@ -18,34 +18,43 @@ export type BiletMeta = {
   restV2?: boolean;
 };
 
-let metaCache: BiletMeta | null = null;
+let metaCache: Promise<BiletMeta> | null = null;
 
 /** Согласование с backend/.env без ручного VITE_GETBILET_PROTOCOL. */
-export async function getBiletMeta(): Promise<BiletMeta> {
-  if (metaCache) return metaCache;
+export function getBiletMeta(): Promise<BiletMeta> {
+  // Menu, catalog and venues can mount before the first response arrives.
+  if (!metaCache) {
+    const pending = loadBiletMeta();
+    metaCache = pending;
+    pending.catch(() => {
+      if (metaCache === pending) metaCache = null;
+    });
+  }
+  return metaCache;
+}
+
+async function loadBiletMeta(): Promise<BiletMeta> {
   const base = getApiBase();
   try {
     const res = await fetch(`${base}/api/bilet/meta`, { headers: { Accept: 'application/json' } });
     if (res.ok) {
       const j = (await res.json()) as Record<string, unknown>;
-      metaCache = {
+      return {
         protocol: typeof j.protocol === 'string' ? j.protocol : 'bil24_json',
         cityIdRequired: Boolean(j.cityIdRequired),
         restV2: Boolean(j.restV2),
       };
-      return metaCache;
     }
   } catch {
     /* старый бэкенд */
   }
   const v = import.meta.env.VITE_GETBILET_PROTOCOL?.trim().toLowerCase();
   const restV2 = v === 'rest_v2' || v === 'restv2';
-  metaCache = {
+  return {
     protocol: restV2 ? 'rest_v2' : 'bil24_json',
     cityIdRequired: !restV2,
     restV2,
   };
-  return metaCache;
 }
 
 export function clearBiletMetaCache() {

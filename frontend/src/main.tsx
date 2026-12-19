@@ -73,6 +73,11 @@ try {
       hydrateTicketsApp(rootElement);
     });
   } else {
+    // Load the catalog chunk in parallel with the SPA, including direct search links.
+    if (/^\/(events|search)\/*$/.test(window.location.pathname)) {
+      void import('@/services/biletPublicApi').then(api => api.getBiletMeta()).catch(() => {});
+      void import('@/pages/public/EventsSearchPage').catch(() => {});
+    }
     void import('./bootstrapSpaApp').then(({ bootstrapSpaApp }) => {
       bootstrapSpaApp(rootElement);
     });

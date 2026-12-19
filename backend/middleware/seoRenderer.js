@@ -573,7 +573,11 @@ export async function seoRenderer(req, res, next) {
     }
     if (!usedReactSsr) {
       html = injectSsrIntoHtml(html, ssrFragment);
-      html = injectCrawlMirror(html, ssrFragment);
+      // Catalog and search keep the complete server content in #root.
+      const catalog = ['/events', '/search'].includes(normalizePublicPath(pathOnly));
+      if (!catalog) {
+        html = injectCrawlMirror(html, ssrFragment);
+      }
       console.log('[SSR] ✓', pathOnly, ssrFragment ? '+ content' : '');
     }
 
