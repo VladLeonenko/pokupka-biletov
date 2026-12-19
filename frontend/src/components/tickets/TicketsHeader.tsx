@@ -1,11 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  BILET_EVENTS_LITE_LIMIT,
-  biletEventsLiteQueryKey,
-  fetchBiletEventsLite,
-} from '@/services/biletPublicApi';
+import { catalogQuery } from '@/services/catalogQuery';
 import { useTicketsCityId } from '@/hooks/useTicketsCityId';
 import {
   addDays,
@@ -64,11 +60,7 @@ export function TicketsHeader() {
   const cityId = useTicketsCityId();
 
   const prefetchEventsCatalog = useCallback(() => {
-    void queryClient.prefetchQuery({
-      queryKey: biletEventsLiteQueryKey(cityId),
-      queryFn: () => fetchBiletEventsLite(BILET_EVENTS_LITE_LIMIT),
-      staleTime: 120_000,
-    });
+    void queryClient.prefetchQuery(catalogQuery(cityId));
     // Параллельно греем chunk страницы каталога
     void import('@/pages/public/EventsSearchPage');
   }, [queryClient, cityId]);

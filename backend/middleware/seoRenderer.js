@@ -491,7 +491,7 @@ export async function seoRenderer(req, res, next) {
 
     let html = fs.readFileSync(currentPath, 'utf-8');
     const catalog = ['/events', '/search'].includes(normalizePublicPath(pathOnly));
-    html = html.replace(/<!--catalog-start:(.*?):catalog-end-->/, catalog ? '$1' : '');
+    html = html.replace(/<!--catalog-start:(.*?):catalog-end-->/g, catalog ? '$1' : '');
     const seoCtx = await generateSeoTags(pathOnly);
     if (seoCtx && typeof seoCtx === 'object' && seoCtx.redirect) {
       const qs = req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '';

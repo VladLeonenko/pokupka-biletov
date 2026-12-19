@@ -4,8 +4,8 @@ import { BILET_EVENTS_LITE_LIMIT, biletEventsLiteQueryKey, fetchBiletEventsLite 
 // the selection changes while /meta is in flight.
 export function catalogQuery(city: string) {
   return {
-    queryKey: biletEventsLiteQueryKey(city),
-    queryFn: () => fetchBiletEventsLite(BILET_EVENTS_LITE_LIMIT, city),
+    queryKey: [...biletEventsLiteQueryKey(city), 'catalog'] as const,
+    queryFn: () => fetchBiletEventsLite(BILET_EVENTS_LITE_LIMIT, city, 'catalog'),
     staleTime: 120_000,
     gcTime: 30 * 60_000,
     retry: 1,

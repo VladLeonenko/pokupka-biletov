@@ -1263,8 +1263,13 @@ router.get('/events-lite', async (req, res) => {
     const bypass = req.query.refresh === '1' || req.query.fresh === '1';
     const { data } = await getOrLoadEventsPayloadForPublic(req, { bypass });
     const actions = await attachPublicSlugs(compactActions(data?.actions, limit));
+    // The catalog never displays the homepage carousel copy. Keep the default
+    // response and shared source intact for home, maps and older clients.
+    const rows = req.query.view === 'catalog'
+      ? actions.map(({ HeroDescription, ...row }) => row)
+      : actions;
     return sendPublicJson(req, res, {
-      actions,
+      actions: rows,
       total: Array.isArray(data?.actions) ? data.actions.length : actions.length,
       compact: true,
     }, { cacheSeconds: 30, staleSeconds: 120 });

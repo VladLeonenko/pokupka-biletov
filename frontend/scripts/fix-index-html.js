@@ -71,6 +71,13 @@ try {
       for (const dep of chunk.imports || []) visit(dep);
     }
     const findChunk = name => Object.keys(manifest).find(key => manifest[key].name === name);
+    // Shared header, footer and consent styles must already apply to SSR.
+    const shared = manifest[findChunk('ErrorBoundary')];
+    for (const file of shared?.css || []) {
+      if (!html.includes(`href="/${file}"`)) {
+        html = html.replace('</head>', `<link rel="stylesheet" crossorigin href="/${file}"></head>`);
+      }
+    }
     const data = manifest[findChunk('catalog-data')];
     const env = loadEnv('production', projectRoot, 'VITE_');
     const api = env.VITE_API_URL?.trim().replace(/\/+$/, '').replace(/\/api$/, '');
@@ -78,6 +85,9 @@ try {
       hints.add('<link rel="preload" as="fetch" crossorigin href="/api/bilet/meta">');
     }
     hints.add(`<script async type="module" fetchpriority="high" crossorigin src="/${data.file}"></script>`);
+    // Start data before render-blocking stylesheets. Keep other hints at the end.
+    html = html.replace(/<link rel="preconnect"/, `<!--catalog-start:${[...hints].join('')}:catalog-end--><link rel="preconnect"`);
+    hints.clear();
     visit(findChunk('bootstrapSpaApp'));
     html = html.replace('</head>', `<!--catalog-start:${[...hints].join('')}:catalog-end--></head>`);
   }

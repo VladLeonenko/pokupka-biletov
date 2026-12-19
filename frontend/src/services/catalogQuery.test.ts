@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/query-core';
 import { afterEach, expect, it, vi } from 'vitest';
 import { catalogQuery } from './catalogQuery';
-import { clearBiletMetaCache, dedupeBiletEventsByShow } from './biletPublicApi';
+import { biletEventsLiteQueryKey, clearBiletMetaCache, dedupeBiletEventsByShow, fetchBiletEventsLite } from './biletPublicApi';
 
 afterEach(() => {
   clearBiletMetaCache();
@@ -18,6 +18,7 @@ it('shares the warm request with the page and isolates cities during a slow meta
     if (url.endsWith('/meta')) return meta;
     const params = new URL(url, 'http://fixture.invalid').searchParams;
     expect(params.get('limit')).toBe('2000');
+    expect(params.get('view')).toBe('catalog');
     const city = params.get('cityId');
     calls.push(city!);
     return Response.json({ city });
@@ -39,9 +40,12 @@ it('does not send a city to REST v2', async () => {
   vi.stubEnv('VITE_GETBILET_PROTOCOL', 'rest_v2');
   const fetch = vi.fn(async (_url: string) => Response.json({ actions: [] }));
   vi.stubGlobal('fetch', fetch);
+  expect(catalogQuery('10').queryKey).not.toEqual(biletEventsLiteQueryKey('10'));
   await catalogQuery('10').queryFn();
   expect(fetch).toHaveBeenCalledTimes(1);
-  expect(fetch.mock.calls[0][0]).toMatch(/events-lite\?limit=2000$/);
+  expect(fetch.mock.calls[0][0]).toMatch(/events-lite\?limit=2000&view=catalog$/);
+  await fetchBiletEventsLite();
+  expect(fetch.mock.calls[1][0]).toMatch(/events-lite\?limit=2000$/);
 });
 
 it('keeps the earliest session per show without reordering the source', () => {

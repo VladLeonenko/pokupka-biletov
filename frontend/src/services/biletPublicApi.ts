@@ -241,6 +241,9 @@ function extractArray(raw: unknown): unknown[] {
 export function normalizeBiletEventsPayload(raw: unknown): NormalizedBiletEvent[] {
   const arr = extractArray(raw);
   const out: NormalizedBiletEvent[] = [];
+  // Multiple shows often start at the same time. Scope the cache to this payload
+  // so a timezone or calendar change cannot reuse a previous visit's labels.
+  const dates = new Map<string, ReturnType<typeof deriveBiletEventDateParts>>();
 
   for (const item of arr) {
     if (!item || typeof item !== 'object') continue;
@@ -335,7 +338,12 @@ export function normalizeBiletEventsPayload(raw: unknown): NormalizedBiletEvent[
       premiereField === true || titleLower.includes('премьер') || titleLower.includes('premiere');
 
     if (!id && !title) continue;
-    const derived = deriveBiletEventDateParts(isoRaw, dateLabel);
+    const dateKey = JSON.stringify([isoRaw, dateLabel]);
+    let derived = dates.get(dateKey);
+    if (!derived) {
+      derived = deriveBiletEventDateParts(isoRaw, dateLabel);
+      dates.set(dateKey, derived);
+    }
     const displayDate = pickString(row, ['displayDate']) ?? derived.displayDate;
     const weekday = pickString(row, ['weekday']) ?? derived.weekday;
     const timeLabel = pickString(row, ['timeLabel']) ?? derived.timeLabel;

@@ -81,11 +81,12 @@ export function biletEventsLiteQueryKey(cityIdValue: string) {
   return ['bilet-events-lite-public', cityIdValue] as const;
 }
 
-export async function fetchBiletEventsLite(limit = BILET_EVENTS_LITE_LIMIT, city = getTicketsCityId()): Promise<unknown> {
+export async function fetchBiletEventsLite(limit = BILET_EVENTS_LITE_LIMIT, city = getTicketsCityId(), view?: 'catalog'): Promise<unknown> {
   const base = getApiBase();
   const meta = await resolveBiletMetaForFetch();
   const params = new URLSearchParams();
   params.set('limit', String(Math.max(1, Math.min(limit, 2500))));
+  if (view) params.set('view', view);
   if (meta.cityIdRequired) {
     params.set('cityId', city);
   }
