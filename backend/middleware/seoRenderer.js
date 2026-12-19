@@ -490,7 +490,9 @@ export async function seoRenderer(req, res, next) {
     }
 
     let html = fs.readFileSync(currentPath, 'utf-8');
-    const catalog = ['/events', '/search'].includes(normalizePublicPath(pathOnly));
+    const entryPath = normalizePublicPath(pathOnly);
+    const catalog = ['/events', '/search'].includes(entryPath) ||
+      /^\/events\/genre\/(teatr|koncert|sport)$/.test(entryPath);
     html = html.replace(/<!--catalog-start:(.*?):catalog-end-->/g, catalog ? '$1' : '');
     const seoCtx = await generateSeoTags(pathOnly);
     if (seoCtx && typeof seoCtx === 'object' && seoCtx.redirect) {

@@ -532,3 +532,15 @@ a.venueBlock:focus-visible {
 .compact .body {
   padding: 12px 12px 14px;
 }
+
+/* In a single-column genre list show the event, dates and venue immediately.
+   Keep the poster, favourite and hall links available without a second render. */
+@media (max-width: 559px) {
+  .listing .body {
+    order: -1;
+  }
+
+  .listing .bodyLink {
+    padding-right: 40px;
+  }
+}

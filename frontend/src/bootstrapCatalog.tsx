@@ -1,6 +1,6 @@
 import { Component, lazy, Suspense, useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, useLocation } from 'react-router-dom';
+import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClientProvider, useIsFetching, type QueryClient } from '@tanstack/react-query';
 import { AuthProvider } from '@/auth/AuthProvider';
 import { RouteSeoDefaults } from '@/components/common/RouteSeoDefaults';
@@ -10,6 +10,7 @@ import { EventsSearchPage } from '@/pages/public/EventsSearchPage';
 import { searchDestination } from '@/pages/public/SearchPage';
 import { applyTicketsTheme } from '@/utils/ticketsTheme';
 import { NavigationExporter } from './NavigationExporter';
+import { isCatalogPage } from '@/services/catalogStartup';
 import './styles/catalogBase.css';
 
 const Shell = lazy(async () => {
@@ -34,7 +35,7 @@ class CatalogBoundary extends Component<{ children: ReactNode }, { failed: boole
 
 function CatalogRoot() {
   const { pathname } = useLocation();
-  const catalog = /^\/events\/*$/.test(pathname);
+  const catalog = isCatalogPage(pathname);
   const pending = useIsFetching({ queryKey: ['bilet-events-lite-public'] });
   const [ready, setReady] = useState(false);
 
@@ -60,7 +61,10 @@ function CatalogRoot() {
       {catalog && <>
         <RouteSeoDefaults />
         <TicketsHeader />
-        <EventsSearchPage />
+        <Routes>
+          <Route path="/events" element={<EventsSearchPage />} />
+          <Route path="/events/genre/:genreSlug" element={<EventsSearchPage />} />
+        </Routes>
       </>}
       {(ready || !catalog) && (
         <Suspense fallback={catalog ? null : <main style={{ minHeight: '100vh' }}>Загрузка…</main>}>

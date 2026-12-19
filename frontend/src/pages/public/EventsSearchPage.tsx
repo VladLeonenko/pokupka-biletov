@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { SeoMetaTags } from '@/components/common/SeoMetaTags';
+import { isCatalogPage } from '@/services/catalogStartup';
 import { EventPosterCard } from '@/components/tickets/EventPosterCard';
 import {
   biletEventShowKey,
@@ -69,9 +70,11 @@ export function EventsSearchPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const qUrl = searchParams.get('q') ?? '';
   const venueUrl = searchParams.get('venue') ?? '';
-  const genreUrl = searchParams.get('genre') ?? '';
+  // The landing filter must be present before the URL sync effect and first paint.
+  const genreUrl = (genreSlug && LANDING_GENRE_TO_FILTER[genreSlug]) || searchParams.get('genre') || '';
   const stageUrl = searchParams.get('stageId') ?? '';
 
+  const listing = Boolean(genreSlug && isCatalogPage(location.pathname));
   const [qInput, setQInput] = useState(qUrl);
   const [venueInput, setVenueInput] = useState(venueUrl);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
@@ -416,7 +419,12 @@ export function EventsSearchPage() {
           <>
             <div className={styles.grid}>
               {visibleEvents.map((ev, i) => (
-                <EventPosterCard key={ev.id} event={ev} priority={i < 4} />
+                <EventPosterCard
+                  key={ev.id}
+                  event={ev}
+                  variant={listing ? 'listing' : 'poster'}
+                  priority={i < (listing ? 1 : 4)}
+                />
               ))}
             </div>
             {hasMore ? (

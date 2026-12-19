@@ -1,4 +1,4 @@
-import { spaQueryClient } from '@/services/catalogStartup';
+import { isCatalogEntry, spaQueryClient } from '@/services/catalogStartup';
 import '@/utils/silenceWarnings';
 import '@/styles/theme.css';
 import '@/styles/global.css';
@@ -74,7 +74,7 @@ try {
     void import('@/ssr/hydrateTicketsApp').then(({ hydrateTicketsApp }) => {
       hydrateTicketsApp(rootElement);
     });
-  } else if (/^\/(events|search)\/*$/.test(window.location.pathname)) {
+  } else if (isCatalogEntry(window.location.pathname)) {
     void import('./bootstrapCatalog').then(({ bootstrapCatalog }) => {
       bootstrapCatalog(rootElement, spaQueryClient);
     }).catch(() => import('./bootstrapSpaApp').then(({ bootstrapSpaApp }) => {

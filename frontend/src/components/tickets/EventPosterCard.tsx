@@ -16,7 +16,7 @@ import styles from './EventPosterCard.module.css';
 
 type Props = {
   event: NormalizedBiletEvent;
-  variant?: 'poster' | 'compact';
+  variant?: 'poster' | 'compact' | 'listing';
   /** Первые карточки каталога — eager + high fetchpriority (LCP) */
   priority?: boolean;
 };
@@ -100,7 +100,7 @@ export function EventPosterCard({ event, variant = 'poster', priority = false }:
   const zone = ratingZone(event.ratingScore);
 
   return (
-    <div className={`${styles.wrap} ${variant === 'compact' ? styles.compact : ''}`}>
+    <div className={`${styles.wrap} ${variant === 'compact' ? styles.compact : variant === 'listing' ? styles.listing : ''}`}>
       {favId ? (
         <button
           type="button"
