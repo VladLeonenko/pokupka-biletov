@@ -1,11 +1,9 @@
 import { Navigate, useSearchParams } from 'react-router-dom';
 
-export function searchDestination(params: URLSearchParams) {
-  const q = params.get('q')?.trim();
-  return q ? `/events?q=${encodeURIComponent(q)}` : '/events';
-}
-
+/** Каталог PrimeCoder не используется на витрине билетов — поиск ведёт на афишу */
 export function SearchPage() {
-  const [params] = useSearchParams();
-  return <Navigate to={searchDestination(params)} replace />;
+  const [searchParams] = useSearchParams();
+  const q = searchParams.get('q');
+  const to = q?.trim() ? `/events?q=${encodeURIComponent(q.trim())}` : '/events';
+  return <Navigate to={to} replace />;
 }

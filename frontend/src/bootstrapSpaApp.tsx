@@ -1,4 +1,3 @@
-import { searchDestination } from '@/pages/public/SearchPage';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter, useNavigate } from 'react-router-dom';
 import { useEffect } from 'react';
@@ -10,12 +9,6 @@ import { ScrollToTop } from '@/components/common/ScrollToTop';
 
 /** Full SPA (admin + non–React-SSR public). Loaded only when money hydrate path is NOT used. */
 export function bootstrapSpaApp(rootElement: HTMLElement, queryClient: QueryClient) {
-  // Resolve direct search links before mounting the router and header twice.
-  // Client-side transitions still use the same destination via SearchPage.
-  if (/^\/search\/*$/.test(window.location.pathname)) {
-    const target = searchDestination(new URLSearchParams(window.location.search));
-    window.history.replaceState(window.history.state, '', target);
-  }
   const root = ReactDOM.createRoot(rootElement);
   root.render(
     <ErrorBoundary>
