@@ -1,7 +1,7 @@
 import { siteBaseUrl, siteBrand } from '../siteConfig.js';
 import { ticketInstant as instant } from '../utils/ticketInstant.js';
 
-const freshSources = new Set(['hit', 'force', 'bypass', 'no_table']);
+const freshSources = new Set(['hit', 'local_fixed', 'force', 'bypass', 'no_table']);
 const statuses = new Set(['EventScheduled', 'EventCancelled', 'EventPostponed', 'EventRescheduled']);
 
 // A dated Event must use the selected performance, never a series-wide minimum.

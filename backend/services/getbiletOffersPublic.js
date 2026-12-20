@@ -1,6 +1,7 @@
 /**
  * Публичные офферы: кэш GetBilet + ручные VIP + наценка (единая точка).
  */
+import { isNutcrackerCatalog } from '../lib/bolshoiFixedCatalog.js';
 import { getOfferListByRepertoireIdCached } from './getbiletOffersCache.js';
 import {
   applyGetbiletMarkupToOfferPayload,
@@ -34,6 +35,9 @@ export async function getPublicOffersForRepertoire(repertoireId, opts = {}) {
   const payload = sanitizePublicOffersPayload(marked);
   if (!markupRule) {
     console.warn('[getbilet] public offers without markup rule:', repertoireId);
+  }
+  if ((meta?.cache === 'manual_stale' || meta?.cache === 'manual_force') && !manual?.length && isNutcrackerCatalog(repertoireId, data)) {
+    return { payload, meta: { cache: 'local_fixed' }, markupRule };
   }
   return { payload, meta, markupRule };
 }
