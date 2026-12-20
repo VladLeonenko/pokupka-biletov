@@ -1,3 +1,4 @@
+import { NUTCRACKER_ID, PREORDER_TERMS } from '@/utils/nutcrackerPreorder';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Box, Button, CircularProgress, Dialog, DialogContent, IconButton, TextField, FormControlLabel, Checkbox } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
@@ -73,6 +74,7 @@ export function TicketPurchaseDialog({
   const [email, setEmail] = useState('');
   const [fanId, setFanId] = useState('');
   const [promo, setPromo] = useState('');
+  const prepaid = repertoireId === NUTCRACKER_ID;
   const [promoHint, setPromoHint] = useState<{ ok: boolean; text: string } | null>(null);
   const [promoFinalRub, setPromoFinalRub] = useState<number | null>(null);
   const [promoDiscountRub, setPromoDiscountRub] = useState<number | null>(null);
@@ -252,10 +254,11 @@ export function TicketPurchaseDialog({
           <li>Оплата</li>
         </ol>
         <p className={styles.stepsHint}>
-          После подтверждения — редирект в банк. Электронный билет придёт на email.
+          {prepaid ? PREORDER_TERMS : 'После подтверждения — редирект в банк. Электронный билет придёт на email.'}
         </p>
 
         <TicketHoldTimer
+          prepaidNutcracker={prepaid}
           hold={holdExpired ? null : hold}
           variant="dialog"
           onExpired={() => {
@@ -278,12 +281,12 @@ export function TicketPurchaseDialog({
           {requiresPassportManager ? (
             <div className={styles.fanIdBlock} role="note" style={{ marginTop: 12 }}>
               <p className={styles.fanIdBlockTitle}>Паспортные данные</p>
-              <p className={styles.fanIdBlockHint}>{PASSPORT_MANAGER_NOTICE}</p>
+              <p className={styles.fanIdBlockHint}>{prepaid ? 'Для именных билетов потребуются паспортные данные.' : PASSPORT_MANAGER_NOTICE}</p>
             </div>
           ) : null}
           <div className={styles.seatsRow}>
-            <span className={styles.seatsLabel}>Места</span>
-            {(seatLabels?.length ? seatLabels : seats).map((s, idx) => (
+            <span className={styles.seatsLabel}>{prepaid ? 'Количество билетов в предзаказе' : 'Места'}</span>
+            {prepaid ? seats.length : (seatLabels?.length ? seatLabels : seats).map((s, idx) => (
               <span key={`${s}-${idx}`} className={styles.seatChip}>
                 {s}
               </span>
@@ -446,8 +449,7 @@ export function TicketPurchaseDialog({
         ) : null}
 
         <p className={styles.legal}>
-          Далее откроется защищённая страница <strong>Т-Банка</strong>. До оплаты бронь только у нас и на почте; у оператора места закрепятся после оплаты. После успешной оплаты мы пришлём письмо с
-          подтверждением заказа и, при первой покупке, ссылку для входа в личный кабинет.
+          Далее откроется защищённая страница <strong>Т-Банка</strong>. {prepaid ? 'Предоплата не подтверждает выкуп билетов и не закрепляет места.' : 'До оплаты бронь только у нас и на почте; у оператора места закрепятся после оплаты. После успешной оплаты мы пришлём письмо с подтверждением заказа и, при первой покупке, ссылку для входа в личный кабинет.'}
         </p>
       </DialogContent>
 

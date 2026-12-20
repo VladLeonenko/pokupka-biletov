@@ -1,3 +1,4 @@
+import { PREORDER_TERMS } from '@/utils/nutcrackerPreorder';
 import {Fallback,useExperiment} from './trial/experiment';
 import { lazy,Suspense,useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button, IconButton, Paper, Popper, Typography } from '@mui/material';
@@ -792,6 +793,7 @@ type Props = {
   /** Фото вида с трибуны в модалке категории (Portalbilet-style) */
   categoryPreviewImageUrl?: string | null;
   /** Короткая дата сеанса в модалке, напр. «18.07» */
+  prepaidNutcracker?: boolean;
   sessionDateLabel?: string | null;
   /** Тост «Требуется Fan ID» поверх схемы */
   showFanIdNotice?: boolean;
@@ -835,6 +837,7 @@ export function TicketHallInteractiveBlock({
   hideSelectionBar = false,
   focusSectorNorm = null,
   categoryPreviewImageUrl = null,
+  prepaidNutcracker = false,
   sessionDateLabel = null,
   showFanIdNotice = false,
   ownSeatsFocusNonce = 0,
@@ -2485,16 +2488,18 @@ export function TicketHallInteractiveBlock({
    */
   const sectorPreorderNote = useCallback(
     (sector: SectorSummary) => {
+      if (prepaidNutcracker) return PREORDER_TERMS;
       if (!hallPreviewSectorCheckout) return null;
       if (sector.meta.boxWhole) {
         return 'Ложа целиком, места известны. Билеты пришлём после старта продаж.';
       }
       return 'Гарантируем места в секторе. Ряд и место пришлём с билетами.';
     },
-    [hallPreviewSectorCheckout],
+    [hallPreviewSectorCheckout, prepaidNutcracker],
   );
   const sectorAvailabilityLabel = useCallback(
     (sector: SectorSummary) => {
+      if (prepaidNutcracker) return 'Категория предзаказа';
       if (sector.seatCount <= 0) return 'Нет мест в наличии';
       if (!hallPreviewSectorCheckout) return `${sector.seatCount} свободных мест`;
       if (sector.meta.boxWhole) {
@@ -2505,7 +2510,7 @@ export function TicketHallInteractiveBlock({
       const limit = cap && cap > 0 ? Math.min(cap, sector.seatCount) : sector.seatCount;
       return `В секторе до ${limit} билетов`;
     },
-    [hallPreviewSectorCheckout],
+    [hallPreviewSectorCheckout, prepaidNutcracker],
   );
   const useCategoryQtyUi = pbiletCategoryCheckout || sectorQtyCheckout;
   const sectorQtyCap = useMemo(() => {
@@ -3206,7 +3211,7 @@ export function TicketHallInteractiveBlock({
                       }
                       tabIndex={0}
                       role="button"
-                      aria-label={`${sector.meta.label}: ${sector.seatCount > 0 ? `${sector.seatCount} мест` : 'нет мест в наличии'}`}
+                      aria-label={prepaidNutcracker ? `${sector.meta.label}: предзаказ` : `${sector.meta.label}: ${sector.seatCount > 0 ? `${sector.seatCount} мест` : 'нет мест в наличии'}`}
                       onPointerDown={(ev) => {
                         showSectorInfo(ev.currentTarget, sector);
                       }}
@@ -3622,7 +3627,7 @@ export function TicketHallInteractiveBlock({
                       )}
                     </div>
                     <p className={styles.categoryModalHint}>
-                      {selectedSectorSummary.meta.boxWhole
+                      {prepaidNutcracker ? 'Категория отражает ваше пожелание. Выбор на схеме не закрепляет места.' : selectedSectorSummary.meta.boxWhole
                         ? 'Места в ложе уже определены — бронируете её целиком. Выкупим билеты на старте продаж и отправим вам.'
                         : sectorQtyCheckout
                           ? hallPreviewSectorCheckout
@@ -3636,7 +3641,7 @@ export function TicketHallInteractiveBlock({
                       <div className={styles.categoryModalDate}>{sessionDateLabel}</div>
                     ) : null}
                     <p className={styles.categoryModalLead}>
-                      {selectedSectorSummary.meta.boxWhole
+                      {prepaidNutcracker ? PREORDER_TERMS : selectedSectorSummary.meta.boxWhole
                         ? 'Предзаказ на ложу целиком. Билеты пришлём после старта продаж.'
                         : hallPreviewSectorCheckout
                           ? 'Гарантируем места в этом секторе. Ряд и место подтвердим при отправке билетов.'
@@ -3760,7 +3765,7 @@ export function TicketHallInteractiveBlock({
                         onClick={() => onReserveFromMap()}
                         sx={{ mt: 2, borderRadius: 999, py: 1.2, fontWeight: 800 }}
                       >
-                        {reservePending
+                        {prepaidNutcracker ? (reservePending ? 'Оформление…' : 'Оформить предзаказ') : reservePending
                           ? 'Бронирование…'
                           : categoryModalSelectedCount > 0
                             ? selectedSectorSummary.meta.boxWhole
@@ -3939,8 +3944,7 @@ export function TicketHallInteractiveBlock({
               <span className={styles.zoneHintText}>
                 <strong>Сектора зала</strong>
                 <span>
-                  Партер, амфитеатр, бельэтаж, ярус или ложа. В секторе укажите число мест — ряд
-                  и место пришлём с билетами. Ложу берут целиком.
+                  {prepaidNutcracker ? PREORDER_TERMS : 'Партер, амфитеатр, бельэтаж, ярус или ложа. В секторе укажите число мест — ряд и место пришлём с билетами. Ложу берут целиком.'}
                 </span>
               </span>
               <button

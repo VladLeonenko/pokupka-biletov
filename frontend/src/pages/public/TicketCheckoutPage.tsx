@@ -1,3 +1,4 @@
+import { NUTCRACKER_ID, PREORDER_TERMS } from '@/utils/nutcrackerPreorder';
 import {
   lazy,
   Suspense,
@@ -415,6 +416,7 @@ export function TicketCheckoutPage() {
     return '';
   }, [routeKey, legacyRepertoireId, resolvedEventFromSlug, slugAliasRep]);
 
+  const prepaid = repertoireId === NUTCRACKER_ID;
   const titleHint =
     searchParams.get('title') ??
     resolvedEventFromSlug?.title ??
@@ -1621,6 +1623,7 @@ export function TicketCheckoutPage() {
   }, []);
 
   const hallSchemeSubtitle = useMemo(() => {
+    if (prepaid) return PREORDER_TERMS;
     if (parseHallPreviewSectorCheckout(layoutJsonForStage)) {
       return 'Партер, амфитеатр, бельэтаж, ярус или ложа. В секторе — число мест, ложу берут целиком. Билеты пришлём после старта продаж.';
     }
@@ -1648,6 +1651,7 @@ export function TicketCheckoutPage() {
     }
     return 'Кликните по свободному месту на схеме, затем нажмите «Забронировать» — бронь сохранится у нас ~13 мин для оплаты; у оператора места закрепятся после оплаты.';
   }, [
+    prepaid,
     layoutJsonForStage,
     noOffersAfterFetch,
     offersForMap.length,
@@ -1990,7 +1994,7 @@ export function TicketCheckoutPage() {
                   </div>
                 )}
                 <p className={styles.heroTrust} aria-label="Доверие">
-                  {minPriceHero != null
+                  {prepaid ? PREORDER_TERMS : minPriceHero != null
                     ? 'Места в наличии · Оплата онлайн · Электронный билет · Поддержка'
                     : staleSchedule
                       ? 'Цены и наличие мест требуют уточнения'
@@ -2017,7 +2021,7 @@ export function TicketCheckoutPage() {
                     }}
                     aria-busy={seatPickPending}
                   >
-                    {requestOnly ? 'Запросить билеты' : seatPickPending ? 'Загрузка мест…' : 'Выбрать места'}
+                    {prepaid ? 'Условия предзаказа' : requestOnly ? 'Запросить билеты' : seatPickPending ? 'Загрузка мест…' : 'Выбрать места'}
                   </a>
                   <button
                     type="button"
@@ -2195,6 +2199,7 @@ export function TicketCheckoutPage() {
                     <Suspense fallback={<HallMapLoadingPane />}>
                       {mountHallInteractive ? (
                         <TicketHallInteractiveBlock
+                          prepaidNutcracker={prepaid}
                           trialSession={hallMapSessionKey}
                           hallSvgHtml={hallSvg!}
                           layoutJson={layoutJsonForStage}
@@ -2416,7 +2421,7 @@ export function TicketCheckoutPage() {
                     : 'Запросить билеты'}
                 </Typography>
                 <Typography variant="body2" sx={{ color: 'rgba(28,27,25,0.68)', lineHeight: 1.65 }}>
-                  {offers.length > 0 && zonePreorderHall
+                  {prepaid ? 'В заявке можно указать пожелания. Выбор категории не закрепляет места.' : offers.length > 0 && zonePreorderHall
                     ? 'На схеме сектора, которые уже можно забронировать: партер, амфитеатр, бельэтаж, ярус или ложа. Нужен другой сектор, ложа целиком или больше мест — оставьте заявку, вернёмся с вариантом и ценой.'
                     : staleSchedule
                       ? 'Актуальное наличие пока не подтверждено. Оставьте заявку, чтобы уточнить цены и места.'
@@ -2828,6 +2833,7 @@ export function TicketCheckoutPage() {
                     <div className={styles.hallMapStage}>
                       <Suspense fallback={<HallMapLoadingPane />}>
                         <TicketHallInteractiveBlock
+                          prepaidNutcracker={prepaid}
                           variant="dialog"
                           hallSvgHtml={hallSvg!}
                           layoutJson={layoutJsonForStage}

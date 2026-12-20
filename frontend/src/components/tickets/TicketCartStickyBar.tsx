@@ -1,3 +1,4 @@
+import { NUTCRACKER_ID } from '@/utils/nutcrackerPreorder';
 import { lazy, Suspense, useCallback, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
@@ -101,7 +102,7 @@ export function TicketCartStickyBar() {
                   {selectionTitle}
                 </Typography>
                 {isTicketHoldActive(hold) ? (
-                  <TicketHoldTimer hold={hold} variant="bar" />
+                  <TicketHoldTimer prepaidNutcracker={cart.repertoireId === NUTCRACKER_ID} hold={hold} variant="bar" />
                 ) : null}
                 {reserveError ? (
                   <Typography variant="caption" color="error" component="div" sx={{ mt: 0.25 }}>

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { consult } from '../lib/ticketConsultant.js';
+import { consult, optionsFor } from '../lib/ticketConsultant.js';
 import { replyToClient } from '../lib/chatSalesReply.js';
 
 const event = { id: 'abc', slug: 'test', title: 'Тестовый концерт' };
@@ -212,59 +212,96 @@ test('date clarification and failed refresh retain the manager brief', async () 
   assert.equal(b.state.title, event.title);
 });
 
-test('Большой: уточнение спектакля, склонение, тариф категории и отсутствие обещания конкретных кресел', async () => {
-  const id = 'novogodniy-balet-chaykovskogo-2026-12';
-  const big = {
-    id,
-    title: 'Щелкунчик',
-    venue: 'Большой театр — Историческая сцена',
-    slug: 'schelkunchik-bolshoy',
-  };
-  const catalog = async () => [
+const big = {
+  id: 'novogodniy-balet-chaykovskogo-2026-12',
+  title: 'Щелкунчик',
+  venue: 'Большой театр — Историческая сцена',
+  slug: 'schelkunchik-bolshoy',
+};
+const prepaid = {
+  pageUrl: '/ticket/' + big.slug,
+  catalog: async () => [
     big,
     { ...big, id: 'other', venue: 'Другой театр', slug: 'nut' },
     { ...big, title: 'Кармен', id: 'carmen' },
-    { ...event, title: '14 декабря' },
-  ];
-  const fixed = {
-    ...row,
-    LocalOffer: true,
-    Id: id + '-1',
-    RepertoireId: id,
-    AgentPrice: 80000,
-    Sector: 'Балкон 3 яруса левая',
-  };
-  const inventory = async (key) => {
-    assert.equal(key, id);
-    return {
-      ...offers(fixed, { ...fixed, Id: id + '-2', Sector: 'Партер', AgentPrice: 250000 }),
-      meta: { cache: 'local_fixed' },
-    };
-  };
-  const page = { pageUrl: '/events', catalog, inventory };
-  const intro = await ask('Что есть в Большом театре?', {}, page);
+  ],
+  inventory: async () => {
+    throw Error('must not fetch');
+  },
+  support: () => 'Билет придёт после оплаты через 24 часа',
+};
+function verifyPreorder(answer) {
+  assert.match(answer.text, /предзаказы по предоплате/);
+  assert.match(answer.text, /только после успешного выкупа/);
+  assert.match(answer.text, /гарантировать билеты, сектор, ряд или места рядом нельзя/);
+  assert.doesNotMatch(
+    answer.text,
+    /₽|\d|партер|балкон|уточнит менеджер|закреп|пришлём|наличии|брон|в продаже|рядом будут/i,
+  );
+  assert.equal(answer.links, undefined);
+  assert.equal(answer.state.total, undefined);
+  assert.equal(answer.state.place, undefined);
+  assert.equal(answer.state.raw, undefined);
+}
+test('Большой: предоплата, в том числе из афиши и при переходе из вопроса о площадке', async () => {
+  const config = { ...prepaid, pageUrl: '/events', support: () => null };
+  const intro = await ask('Что есть в Большом театре?', {}, config);
   assert.equal(intro.state.step, 'venue');
-  const first = await ask('На Щелкунчика 22 декабря есть билеты?', intro.state, page);
-  assert.equal(first.state.eventId, id);
-  const two = await ask('Два места рядом, до 180 000 на двоих', first.state, page);
-  assert.equal(two.state.total, 160000);
-  assert.match(two.text, /Посадку рядом нужно уточнить/);
-  assert.doesNotMatch(two.text, /ряд 3|места 5/);
-  assert.match(two.links[0].href, /^\/ticket\/schelkunchik-bolshoy\?eventDateTime=/);
-  const parterre = await ask(
-    'Покажите партер на 22 декабря для двоих',
-    {},
-    { ...page, pageUrl: '/ticket/' + big.slug },
-  );
-  assert.equal(parterre.state.total, 500000);
-  const invalid = await ask(
-    'Два билета',
-    {},
-    {
-      ...page,
-      pageUrl: '/ticket/nut',
-      inventory: async () => ({ ...offers(fixed), meta: { cache: 'local_fixed' } }),
-    },
-  );
-  assert.equal(invalid.state.step, 'manager');
+  const first = await ask('На Щелкунчика 22 декабря есть билеты?', intro.state, config);
+  verifyPreorder(first);
+  const two = await ask('Два места рядом, до 180 000 на двоих', first.state, config);
+  verifyPreorder(two);
+  assert.equal(two.state.count, 2);
+  assert.equal(two.state.date, '2026-12-22');
+  assert.equal(two.state.budget, 180000);
+  assert.equal(two.state.together, true);
+  assert.equal((await ask('да', two.state, config)).state.step, 'manager');
+  verifyPreorder(await ask('Нужны два билета на Щелкунчика в Большом театре', {}, config));
+  assert.equal((await ask('Щелкунчик', {}, config)).state.step, 'clarifyVenue');
+});
+test('Предзаказ не обращается к остаткам и не получает обычный ответ об оплате', async () => {
+  let calls = 0;
+  for (const slug of [big.slug, big.id, 'shelkunchik-bolshoi', 'shelkunchik-bolshoi-teatr']) {
+    for (const text of [
+      'Подобрать билеты',
+      'Два места рядом',
+      'Сколько стоит партер?',
+      'Беру',
+      'Билеты точно будут?',
+      'Не пришёл билет',
+      'Я уже оплатил предзаказ',
+      'Есть балкон?',
+      'Проверить ещё раз',
+      'Когда пришлете билеты?',
+    ]) {
+      verifyPreorder(
+        await ask(
+          text,
+          {},
+          {
+            ...prepaid,
+            pageUrl: '/ticket/' + slug + '?eventDateTime=' + encodeURIComponent(raw),
+            inventory: async () => {
+              calls++;
+              return offers(row);
+            },
+          },
+        ),
+      );
+    }
+  }
+  assert.equal(calls, 0);
+  for (const cache of ['local_fixed', 'force', 'bypass'])
+    assert.deepEqual(optionsFor(big, { ...offers(row), meta: { cache } }, { count: 2 }, now), []);
+});
+test('Старое предложение аннулируется при следующей реплике, пожелания остаются', async () => {
+  const previous = { eventId: big.id, step: 'offer', place: 'Партер|1|1|2', total: 999, raw, count: 2 };
+  for (const text of ['Беру', 'Проверить ещё раз', 'Оплатил, где билеты?', 'Рядом?']) {
+    const result = await ask(text, previous, { ...prepaid, pageUrl: '/events' });
+    verifyPreorder(result);
+    assert.equal(result.state.count, 2);
+  }
+  const manager = await ask('Позвать менеджера', previous, prepaid);
+  assert.equal(manager.state.step, 'manager');
+  assert.equal(await ask('Беру', manager.state, prepaid), null);
 });

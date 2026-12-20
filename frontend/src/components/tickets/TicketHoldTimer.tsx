@@ -10,10 +10,11 @@ import styles from './TicketHoldTimer.module.css';
 type Props = {
   hold: TicketSeatHoldState | null;
   onExpired?: () => void;
+  prepaidNutcracker?: boolean;
   variant?: 'bar' | 'dialog';
 };
 
-export function TicketHoldTimer({ hold, onExpired, variant = 'bar' }: Props) {
+export function TicketHoldTimer({ hold, onExpired, prepaidNutcracker, variant = 'bar' }: Props) {
   const [remainingMs, setRemainingMs] = useState(() => ticketHoldRemainingMs(hold));
 
   useEffect(() => {
@@ -35,7 +36,7 @@ export function TicketHoldTimer({ hold, onExpired, variant = 'bar' }: Props) {
     if (variant === 'dialog') {
       return (
         <div className={`${styles.root} ${styles.expired}`} role="alert">
-          Время брони истекло — выберите места заново
+          {prepaidNutcracker ? 'Время оформления предзаказа истекло' : 'Время брони истекло — выберите места заново'}
         </div>
       );
     }
@@ -50,7 +51,7 @@ export function TicketHoldTimer({ hold, onExpired, variant = 'bar' }: Props) {
       role="status"
       aria-live="polite"
     >
-      <span className={styles.label}>Места сохранены для оплаты</span>
+      <span className={styles.label}>{prepaidNutcracker ? 'Время на оформление предзаказа' : 'Места сохранены для оплаты'}</span>
       <span className={styles.time}>{formatHoldCountdown(remainingMs)}</span>
     </div>
   );

@@ -138,10 +138,9 @@ function matches(text, events, hasContext) {
 
 export function optionsFor(event, result, state, now) {
   const { payload, meta, context } = result;
-  // This validated price list sells categories. Its seat identifiers are not assigned chairs.
-  const category = meta?.cache === 'local_fixed' && event.id === fixedId;
   if (
-    (!category && !['force', 'bypass', 'no_table'].includes(meta?.cache)) ||
+    event.id === fixedId ||
+    !['force', 'bypass', 'no_table'].includes(meta?.cache) ||
     payload?.Success === false ||
     !context ||
     /EventCancelled|EventPostponed/.test(context.eventStatus)
@@ -155,7 +154,8 @@ export function optionsFor(event, result, state, now) {
       row.IsSoldOut ||
       row.isSoldOut ||
       row.ManualOffer ||
-      (category ? row.LocalOffer !== true : row.LocalOffer || row.localOffer) ||
+      row.LocalOffer ||
+      row.localOffer ||
       /^manual-/.test(row.Id)
     )
       continue;
@@ -188,8 +188,7 @@ export function optionsFor(event, result, state, now) {
     if (state.zone && !normalize(sector).includes(state.zone)) continue;
     const line = String(row.Row || '').trim();
     const start = line && sector ? seats.findIndex((n, i) => seats[i + count - 1] === n + count - 1) : -1;
-    if (category && !sector) continue;
-    if (!category && state.together && count > 1 && start < 0) continue;
+    if (state.together && count > 1 && start < 0) continue;
     const picked = seats.slice(Math.max(0, start), Math.max(0, start) + count);
     choices.push({
       raw,
@@ -197,9 +196,8 @@ export function optionsFor(event, result, state, now) {
       unit,
       total: unit * count,
       sector,
-      category,
-      line: category ? '' : line,
-      seats: category ? [] : picked,
+      line,
+      seats: picked,
       adjacent: count === 1 || start >= 0,
     });
   }
@@ -209,12 +207,66 @@ export function optionsFor(event, result, state, now) {
 const pathFor = (event) => '/ticket/' + encodeURIComponent(event.slug);
 const linkFor = (event, item) => ({
   href: pathFor(event) + '?eventDateTime=' + encodeURIComponent(item.raw),
-  label: (item.category ? 'Выбрать категорию · ' : 'Выбрать места · ') + dayLabel(item.at),
+  label: 'Выбрать места · ' + dayLabel(item.at),
 });
 export const handoff = (state = {}, reason = 'Подключаю менеджера.') => ({
   text: reason + ' Вопрос передан менеджеру в этом чате. Повторять детали не нужно.',
   state: { ...state, step: 'manager' },
 });
+
+// The Nutcracker in the Bolshoi is a prepaid request. The storefront tariff
+// and its synthetic seat identifiers are never evidence of a successful purchase.
+const preorderSlugs = new Set([
+  fixedId,
+  'schelkunchik-bolshoy',
+  'shelkunchik-bolshoi',
+  'shelkunchik-bolshoi-teatr',
+]);
+const preorderTerms =
+  'На «Щелкунчика» в Большом театре мы принимаем предзаказы по предоплате. Места станут известны только после успешного выкупа. Заранее гарантировать билеты, сектор, ряд или места рядом нельзя.';
+
+function preorderReply(text, previous, page, now) {
+  // Retain wishes only. Discard any offer, total and assigned places from older chats.
+  const wishes = preferences(text, previous.eventId === fixedId ? previous : {}, now);
+  const { count, date, time, together, budget, totalBudget } = wishes;
+  const state = {
+    eventId: fixedId,
+    title: 'Щелкунчик · Большой театр',
+    page: page.slug,
+    count,
+    date,
+    time,
+    together,
+    budget,
+    totalBudget,
+    step: 'preorder',
+  };
+  if (
+    /менеджер|оператор|позвоните|перезвоните|оплатил|внесла? предоплату|списал|где билет|не приш|не получил|возврат|вернуть|отмен|мой заказ|статус|оформ|беру|берем|согласен|готов оплатить|как оплатить|условия предоплаты/.test(
+      text,
+    )
+  )
+    return handoff(state, preorderTerms);
+  if (/^(спасибо|не надо|передумал|нет|подумаю)[.! ]*$/.test(text))
+    return { text: 'Хорошо. Предзаказ в чате не оформлен.', state };
+  const next =
+    !date && !count
+      ? 'На какую дату и сколько билетов вы хотели бы заказать?'
+      : !date
+        ? 'Какая дата вас интересует?'
+        : !count
+          ? 'Сколько билетов вы хотели бы заказать?'
+          : 'Передать ваши пожелания менеджеру для обсуждения условий предзаказа?';
+  if (
+    previous.step === 'preorder' &&
+    previous.count &&
+    previous.date &&
+    /^(да|давайте|передайте|хорошо)[.! ]*$/.test(text)
+  )
+    return handoff(state, preorderTerms);
+  const followUp = previous.step === 'preorder' && !/оплат|гарант|мест|ряд|точно|билет|стоим|цена|выкуп|рядом|сектор/.test(text);
+  return { text: (followUp ? '' : preorderTerms + ' ') + next, state, suggestions: ['Позвать менеджера'] };
+}
 
 export async function consult({
   message,
@@ -227,6 +279,30 @@ export async function consult({
 }) {
   const text = message.toLowerCase().replace(/ё/g, 'е').trim();
   if (previous.step === 'manager') return null;
+  const page = pageInfo(pageUrl);
+  if (page.slug) page.slug = page.slug.toLowerCase();
+  const query = normalize(text);
+  const nutcracker = query.includes('щелкунчик');
+  const asksBolshoi = bolshoi.test(query);
+  if (
+    preorderSlugs.has(page.slug) ||
+    (previous.eventId === fixedId && !page.slug) ||
+    (nutcracker && (asksBolshoi || previous.step === 'venue'))
+  )
+    return preorderReply(text, previous, page, now);
+  const possibleShows = nutcracker && !page.slug && !previous.eventId && !asksBolshoi ? await catalog() : null;
+  if (possibleShows?.some(e => e.id === fixedId))
+    return {
+      text: 'Вы имеете в виду «Щелкунчика» в Большом театре или на другой площадке?',
+      state: { step: 'clarifyVenue' },
+      suggestions: ['Щелкунчик в Большом театре', 'Позвать менеджера'],
+    };
+  if (
+    previous.step === 'clarifyVenue' &&
+    !page.slug &&
+    (asksBolshoi || /^(да|верно|именно)[.! ]*$/.test(text))
+  )
+    return preorderReply(text, previous, page, now);
   if (/оператор|менеджер|живой человек|позвоните|перезвоните/.test(text)) return handoff(previous, 'Хорошо.');
   if (/^(да|ага|хорошо|ок)$/i.test(text) && previous.step === 'budget' && previous.date)
     return consult({ message: 'На любую дату', pageUrl, previous, catalog, inventory, support, now });
@@ -239,15 +315,13 @@ export async function consult({
     (previous.step === 'support' && !/купить|подобрать|выбрать/.test(text))
   )
     return handoff({}, 'Здесь нужна проверка заказа.');
-  const page = pageInfo(pageUrl);
   if (/как (?:оплатить|купить)|способ.*оплат/.test(text) && !previous.eventId && !page.slug)
     return {
       text: 'Откройте событие, выберите сеанс и места. Перед оплатой проверьте сумму и адрес почты для билетов. На какое мероприятие подобрать места?',
       links: [{ href: '/events', label: 'Открыть афишу' }],
       state: { step: 'event' },
     };
-  const events = await catalog();
-  const asksBolshoi = bolshoi.test(normalize(text));
+  const events = possibleShows || await catalog();
   const venueOnly = asksBolshoi || (previous.step === 'venue' && !page.slug);
   const scope = venueOnly ? events.filter(atBolshoi) : events;
   const onPage = events.find((x) => x.slug === page.slug || x.id === page.slug);
@@ -258,6 +332,8 @@ export async function consult({
   const found = matches(text, scope, Boolean(context));
   const event =
     found.length === 1 ? found[0] : found.length ? found.find((x) => x.id === context?.id) : context;
+  if (event?.id === fixedId || (event && atBolshoi(event) && normalize(event.title).includes('щелкунчик')))
+    return preorderReply(text, previous, page, now);
   const reset =
     (changedPage && previous.eventId && onPage?.id !== previous.eventId) ||
     (event && last && event.id !== last.id);
@@ -271,7 +347,9 @@ export async function consult({
       return {
         text:
           'На какой спектакль Большого театра хотите попасть?' +
-          (nut ? ' Могу проверить «Щелкунчика» на Исторической сцене.' : ''),
+          (nut
+            ? ' На «Щелкунчика» действует предзаказ по предоплате без гарантии выкупа и конкретных мест.'
+            : ''),
         suggestions: [...(nut ? ['Щелкунчик'] : []), 'Позвать менеджера'],
         state: { ...state, step: 'venue', eventId: undefined, title: undefined },
       };
@@ -425,17 +503,13 @@ export async function consult({
     previous.count === state.count &&
     previous.eventId === event.id &&
     (previous.total !== item.total || previous.raw !== item.raw || previous.place !== placeKey(item));
-  const detail = item.category
-    ? item.sector
-        .replace(/^Балкон (\d+) яруса левая$/i, 'Балкон $1-го яруса, левая сторона')
-        .replace(/^Балкон (\d+) яруса правая$/i, 'Балкон $1-го яруса, правая сторона')
-    : [
-        item.sector,
-        item.line && 'ряд ' + item.line,
-        (state.count === 1 ? 'место ' : 'места ') + item.seats.join(', '),
-      ]
-        .filter(Boolean)
-        .join(' · ');
+  const detail = [
+    item.sector,
+    item.line && 'ряд ' + item.line,
+    (state.count === 1 ? 'место ' : 'места ') + item.seats.join(', '),
+  ]
+    .filter(Boolean)
+    .join(' · ');
   const accepting = /^(да[.! ]*$|беру|берем|подходит|оформ|готов|как (?:купить|оплатить)|хочу купить)/.test(
     text,
   );
@@ -454,14 +528,8 @@ export async function consult({
       '\n' +
       (state.count > 1 ? state.count + ' × ' + money(item.unit) + ' = ' : '') +
       money(item.total) +
-      (item.category
-        ? '\nНа схеме выбирается категория. ' +
-          (state.together && state.count > 1
-            ? 'Посадку рядом нужно уточнить у менеджера.'
-            : 'Точный ряд и места уточнит менеджер.') +
-          ' Билеты не забронированы.'
-        : (item.adjacent ? '' : '\nМеста могут быть не рядом.') +
-          '\nОткройте сеанс и выберите места на схеме. Билеты не забронированы, цена и наличие могут измениться.'),
+      (item.adjacent ? '' : '\nМеста могут быть не рядом.') +
+      '\nОткройте сеанс и выберите места на схеме. Билеты не забронированы, цена и наличие могут измениться.',
     links: [linkFor(event, item)],
     suggestions: [
       'Проверить ещё раз',

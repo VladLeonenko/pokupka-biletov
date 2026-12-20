@@ -1,3 +1,4 @@
+import { isNutcrackerPage, NUTCRACKER_ID, PREORDER_TERMS } from '@/utils/nutcrackerPreorder';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { Box, Paper, IconButton, TextField, Typography, Link, Button } from '@mui/material';
 import SendIcon from '@mui/icons-material/Send';
@@ -35,6 +36,7 @@ interface ChatWidgetProps {
 }
 
 export function ChatWidget({ clientName, clientEmail, clientPhone }: ChatWidgetProps) {
+  const prepaid = isNutcrackerPage(window.location.pathname);
   const th = useMemo(() => getChatWidgetTheme(true), []);
   const [isOpen, setIsOpen] = useState(false);
   // The consent banner and the cart are fixed above the mobile launcher.
@@ -192,7 +194,7 @@ export function ChatWidget({ clientName, clientEmail, clientPhone }: ChatWidgetP
         <Box sx={{ bgcolor: th.headerBg, color: th.headerFg, p: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <Box>
             <Typography variant="h6" fontWeight="bold" lineHeight={1.2}>Билет Всем</Typography>
-            <Typography variant="caption" sx={{ opacity: 0.9 }}>Подбор билетов и помощь с заказом</Typography>
+            <Typography variant="caption" sx={{ opacity: 0.9 }}>{prepaid ? 'Предзаказ и помощь с заказом' : 'Подбор билетов и помощь с заказом'}</Typography>
           </Box>
           <IconButton size="small" onClick={() => setIsOpen(false)} sx={{ color: th.headerFg }} aria-label="Закрыть чат">
             <CloseIcon />
@@ -203,10 +205,10 @@ export function ChatWidget({ clientName, clientEmail, clientPhone }: ChatWidgetP
           {messages.length === 0 ? (
             <Box>
               <Typography variant="body2" sx={{ color: th.emptyHint, mb: 1.5 }}>
-                Я виртуальный консультант. Подберу билеты по дате и бюджету. Если вы уже на странице события, просто напишите, сколько мест нужно.
+                {prepaid ? PREORDER_TERMS : 'Я виртуальный консультант. Напишите название события или задайте вопрос о заказе.'}
               </Typography>
               <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-                {QUICK_QUESTIONS.map((q) => (
+                {(prepaid ? ['Как работает предзаказ?', 'Можно ли сесть рядом?', 'Я уже оплатил предзаказ', 'Позвать менеджера'] : QUICK_QUESTIONS).map((q) => (
                   <Button
                     key={q}
                     size="small"
@@ -223,7 +225,9 @@ export function ChatWidget({ clientName, clientEmail, clientPhone }: ChatWidgetP
           ) : (
             messages.map((msg, index) => {
               const mine = msg.sender_type === 'client';
-              const latestBot = msg.sender_type === 'bot' && index === messages.length-1 && !isLoading;
+              const oldQuote = msg.sender_type === 'bot' && msg.metadata?.sales?.eventId === NUTCRACKER_ID &&
+                ['offer', 'budget', 'count', 'alternative'].includes(msg.metadata.sales.step);
+              const latestBot = !oldQuote && msg.sender_type === 'bot' && index === messages.length-1 && !isLoading;
               const links: {href:string; label:string}[] = latestBot ? msg.metadata?.links || [] : [];
               const suggestions: string[] = latestBot ? msg.metadata?.suggestions || [] : [];
               return (
@@ -245,6 +249,7 @@ export function ChatWidget({ clientName, clientEmail, clientPhone }: ChatWidgetP
                     ) : (
                       <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', color: 'inherit' }}>{msg.message_text}</Typography>
                     )}
+                    {oldQuote && <Typography variant="body2" sx={{ mt: 1, fontWeight: 700 }}>Уточнение. Предыдущий ответ не подтверждает наличие билетов. {PREORDER_TERMS}</Typography>}
                     {links.filter(link => /^\/(?:ticket\/[^/?#]+(?:\?eventDateTime=[^#]*)?|events)$/.test(link.href)).map(link => (
                       <Button key={link.href} href={link.href} fullWidth variant="contained" size="small"
                         sx={{ mt: 1, textTransform:'none', bgcolor:th.sendBg, color:th.sendFg }}>{link.label}</Button>
