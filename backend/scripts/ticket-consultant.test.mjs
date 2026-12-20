@@ -250,7 +250,9 @@ test('Большой: предоплата, в том числе из афиши
   const first = await ask('На Щелкунчика 22 декабря есть билеты?', intro.state, config);
   verifyPreorder(first);
   const two = await ask('Два места рядом, до 180 000 на двоих', first.state, config);
-  verifyPreorder(two);
+  assert.match(two.text, /Места рядом можно указать как пожелание/);
+  assert.equal(two.links, undefined);
+  assert.equal(two.state.total, undefined);
   assert.equal(two.state.count, 2);
   assert.equal(two.state.date, '2026-12-22');
   assert.equal(two.state.budget, 180000);
@@ -304,4 +306,16 @@ test('Старое предложение аннулируется при сле
   const manager = await ask('Позвать менеджера', previous, prepaid);
   assert.equal(manager.state.step, 'manager');
   assert.equal(await ask('Беру', manager.state, prepaid), null);
+});
+
+test('Предоплата: старое описание не обещает выдачу после оплаты, другие события не меняются',async()=>{
+  const {preorderDescription}=await import('../lib/nutcrackerPreorder.js');
+  const text='Семьям с детьми от шести лет и гостям Москвы: даты и зоны видны сразу, а электронный билет приходит на почту после оплаты.';
+  const pack={totalChars:text.length,sections:[{paragraphs:[text]}]};
+  const updated=preorderDescription(big.id,pack);
+  assert.match(updated.sections[0].paragraphs[0],/гарантировать места рядом нельзя/);
+  assert.equal(updated.sections[0].paragraphs[0].length,updated.totalChars);
+  assert.equal(preorderDescription('other',pack),pack);
+  assert.equal(pack.sections[0].paragraphs[0],text);
+  assert.deepEqual(preorderDescription(big.id,updated),updated);
 });

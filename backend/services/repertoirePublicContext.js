@@ -1,3 +1,4 @@
+import { preorderDescription } from '../lib/nutcrackerPreorder.js';
 /**
  * Публичный контекст мероприятия по repertoire id: медиа из кэша/getbilet_events и схема зала.
  */
@@ -808,6 +809,7 @@ export async function getRepertoirePublicContext(repertoireId, opts = {}) {
     };
   }
 
+  if (includeSections) descPack = preorderDescription(repertoireId, descPack);
   const leadPlain =
     (descPack.heroLead != null && String(descPack.heroLead).trim()) ||
     '';
@@ -892,6 +894,7 @@ export async function getRepertoireDescriptionSections(repertoireId) {
       catalogHints,
     });
   }
+  descPack = preorderDescription(repertoireId, descPack);
   return {
     sections: descPack.sections ?? [],
     totalChars: descPack.totalChars ?? 0,

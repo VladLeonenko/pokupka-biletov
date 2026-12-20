@@ -1,3 +1,4 @@
+import {PREORDER_TERMS} from '@/utils/nutcrackerPreorder';
 import {useMemo,useState,useRef,useEffect,type ComponentProps} from 'react';
 import {MapCanvas} from './MapCanvas';
 import {historyZones} from './historical';
@@ -8,13 +9,14 @@ import type {HallSelectedSeat,SectorSummary} from '../TicketHallInteractiveBlock
 import css from './trial.module.css';
 
 type Props={
+  prepaidNutcracker?:boolean;
   stage:Stage; layout:unknown; placements:SvgNativePlacement[]; sectors:SectorSummary[];
   selected:HallSelectedSeat[];prices?:string[]|null;busy:boolean;classic:()=>void;
   choose:(seats:HallSelectedSeat[])=>void;category:(sector:SectorSummary,qty:number)=>void;
 };
 const priorities=[['price','Подешевле'],['center','К центру'],['stage','Ближе к сцене']];
 const identity=(g:Group)=>JSON.stringify([g.items.map(i=>i.id),g.qty,g.cost]);
-export default function Trial({stage,layout,placements,sectors,selected,prices,busy,classic,choose,category}:Props){
+export default function Trial({prepaidNutcracker,stage,layout,placements,sectors,selected,prices,busy,classic,choose,category}:Props){
   const big=stage==='bolshoi';
   const all=useMemo(()=>big?categoryItems(sectors,historyZones):seatItems(placements),[big,sectors,placements]);
   const selectedIds=all.filter(i=>selected.some(s=>big?s.sector===i.label:s.key===i.id)).map(i=>i.id);
@@ -96,7 +98,7 @@ export default function Trial({stage,layout,placements,sectors,selected,prices,b
         {card?<>{!item&&!offset&&(!separate||first!==separate)&&<small>{note}{!big&&count>1?' · без прохода между местами':''}</small>}{display(card)}</>:<p>Нет подходящего варианта. Измените фильтры или выберите вручную.</p>}
         {first&&second&&!item&&<><button className={css.compare} type="button" onClick={()=>{setCompare(!compare);if(!compare)record(stage,'new','compare')}}>{compare?'Скрыть сравнение':'Сравнить · '+rub(Math.abs(second.cost-first.cost))+' разницы'}</button>
           {compare&&<>{display(second)}<small>{first.cost===second.cost?'Цена одинакова.':(second.cost>first.cost?'Второй':'Первый')+' вариант дороже на '+rub(Math.abs(second.cost-first.cost))+' за всю группу.'}</small></>}</>}
-        {big&&<p><small>Предзаказ по категории. Ряд и место сообщим при отправке билетов. Ложа продаётся целиком, если это указано.</small></p>}
+        {big&&<p><small>{prepaidNutcracker ? PREORDER_TERMS : 'Предзаказ по категории. Ряд и место сообщим при отправке билетов. Ложа продаётся целиком, если это указано.'}</small></p>}
         <button type="button" onClick={classic}>Привычная схема</button>
       </div>
     </div>

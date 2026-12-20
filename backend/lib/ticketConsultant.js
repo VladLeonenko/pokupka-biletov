@@ -1,3 +1,4 @@
+import { nutcrackerId as fixedId } from './nutcrackerPreorder.js';
 import { ticketInstant } from '../utils/ticketInstant.js';
 import { filterPublicOffersPayload } from '../utils/filterPublicOffersPayload.js';
 
@@ -105,7 +106,6 @@ function pageInfo(pageUrl) {
   }
 }
 
-const fixedId = 'novogodniy-balet-chaykovskogo-2026-12';
 const bolshoi = /(?:^| )больш(?:ой|ого|ом|ому)(?: театр(?:а|е|у)?|$| на | есть | билеты)/;
 const atBolshoi = (event) => /большой театр/.test(normalize(event.venue));
 
@@ -264,8 +264,15 @@ function preorderReply(text, previous, page, now) {
     /^(да|давайте|передайте|хорошо)[.! ]*$/.test(text)
   )
     return handoff(state, preorderTerms);
-  const followUp = previous.step === 'preorder' && !/оплат|гарант|мест|ряд|точно|билет|стоим|цена|выкуп|рядом|сектор/.test(text);
-  return { text: (followUp ? '' : preorderTerms + ' ') + next, state, suggestions: ['Позвать менеджера'] };
+  let explanation = preorderTerms;
+  if (previous.step === 'preorder') {
+    explanation = /рядом|вместе|сосед/.test(text)
+      ? 'Места рядом можно указать как пожелание. Гарантировать их заранее нельзя.'
+      : /ряд|мест|сектор|партер|лож[уа]|балкон/.test(text)
+        ? 'До успешного выкупа мы не знаем, какие будут места. Предоплата не закрепляет конкретный ряд или сектор.'
+        : /оплат|гарант|точно|билет|стоим|цен|выкуп|налич/.test(text) ? preorderTerms : '';
+  }
+  return { text: [explanation, next].filter(Boolean).join(' '), state, suggestions: ['Позвать менеджера'] };
 }
 
 export async function consult({

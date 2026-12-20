@@ -4071,7 +4071,7 @@ export function TicketHallInteractiveBlock({
   return <div ref={experiment.marker} style={{width:'100%',minWidth:0}}>
     {experiment.show ? <Fallback stage={stage} fallback={original}>
       <Suspense fallback={original}>
-        <Trial key={trialSession} stage={stage} layout={layoutJson} placements={nativePlacements}
+        <Trial prepaidNutcracker={prepaidNutcracker} key={trialSession} stage={stage} layout={layoutJson} placements={nativePlacements}
           prices={activePriceKeys} sectors={sectorSummaries} selected={parentSelectedSeats??[]}
           busy={!!reservePending} classic={experiment.classic}
           choose={next=>{setSelectedSeatDetails(next);onSelectionChange(next)}}
