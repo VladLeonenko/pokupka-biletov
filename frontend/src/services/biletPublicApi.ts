@@ -1,3 +1,4 @@
+import { checkTicketReadLimit } from '@/utils/ticketReadLimit';
 import { isValid, parseISO } from 'date-fns';
 import { getApiBase } from '@/utils/apiBase';
 import { deriveBiletEventDateParts } from '@/utils/eventDateLabels';
@@ -535,6 +536,7 @@ export async function fetchBiletResolveSlug(slug: string): Promise<BiletResolved
   const res = await fetch(`${base}/api/bilet/resolve-slug/${encodeURIComponent(s)}`, {
     headers: { Accept: 'application/json' },
   });
+  checkTicketReadLimit(res);
   if (res.ok) {
     return (await res.json()) as BiletResolvedSlug;
   }
@@ -1031,6 +1033,7 @@ export async function fetchRepertoirePageBundle(
       cache: 'no-store',
     },
   );
+  checkTicketReadLimit(res);
   if (!res.ok) {
     const errText = await res.text().catch(() => '');
     throw new Error(errText || `HTTP ${res.status}`);
@@ -1063,6 +1066,7 @@ export async function fetchStageMap(
     `${base}/api/bilet/stage/${encodeURIComponent(stageId)}/map${q}`,
     { headers: { Accept: 'application/json' } },
   );
+  checkTicketReadLimit(res);
   if (res.status === 404) return null;
   if (!res.ok) {
     const errText = await res.text().catch(() => '');

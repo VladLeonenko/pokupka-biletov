@@ -112,6 +112,7 @@ import {
   resolveHeroSublineForTicketPage,
 } from '@/utils/ticketHeroSubline';
 import { slugify } from '@/utils/slugify';
+import { TicketReadLimit, ticketRetryDelay } from '@/utils/ticketReadLimit';
 import { followOfferRefresh, needsOfferConfirmation, refreshPending } from '@/utils/ticketOfferRefresh';
 import { repertoirePageKey } from '@/utils/repertoirePageKey';
 import { smoothScrollToElement } from '@/utils/smoothScroll';
@@ -369,7 +370,8 @@ export function TicketCheckoutPage() {
     navigate(`${to}${q}`, { replace: true });
   }, [routeKey, routeSlug, legacyRepertoireId, location.search, navigate]);
 
-  const { data: resolvedSlugApi, isFetched: slugResolveFetched } = useQuery({
+  const { data: resolvedSlugApi, isFetched: slugResolveFetched, failureReason: slugFailure, isFetching: slugFetching } = useQuery({
+    retryDelay: ticketRetryDelay,
     queryKey: ['bilet-resolve-slug', routeSlug],
     queryFn: () => fetchBiletResolveSlug(routeSlug),
     enabled: Boolean(routeSlug && !routeKeyIsId),
@@ -437,11 +439,12 @@ export function TicketCheckoutPage() {
     isLoading: pageLoading,
     isPlaceholderData: pagePlaceholder,
     isError: pageError,
-    error: pageErrorObj,
+    failureReason: pageFailure,
     isSuccess: pageSuccess,
     isFetching: pageFetching,
     refetch: refetchPage,
   } = useQuery({
+    retryDelay: ticketRetryDelay,
     queryKey: repertoirePageKey(repertoireId, userSessionKey ?? sessionHint),
     queryFn: () =>
       fetchRepertoirePageBundle(repertoireId, {
@@ -477,7 +480,7 @@ export function TicketCheckoutPage() {
     return () => window.clearTimeout(timer);
   }, [nextStart, eventStart, repertoireId, refetchPage]);
 
-  const followRefresh = !pagePlaceholder && !pageBundle?.offersMeta?.ssrOffersOmitted &&
+  const followRefresh = !(pageFailure instanceof TicketReadLimit) && !pagePlaceholder && !pageBundle?.offersMeta?.ssrOffersOmitted &&
     refreshPending(pageBundle?.offersMeta?.cache);
   useEffect(() => {
     if (!repertoireId || !followRefresh) return;
@@ -487,14 +490,14 @@ export function TicketCheckoutPage() {
   const slugResolving = Boolean(routeSlug && !routeKeyIsId && !slugResolveFetched);
   const ctx = pageBundle?.context;
   const ctxLoading = pageLoading || slugResolving;
-  const ctxError = pageError;
+  const ctxError = pageError && !(pageFailure instanceof TicketReadLimit);
   // Keep the calendar and retry loop, but don't list unconfirmed seats or prices.
   const staleSchedule = needsOfferConfirmation(pageBundle?.offersMeta?.cache);
   const raw = staleSchedule ? undefined : pageBundle?.offers;
   const waitingForOffers = !pageError && pageBundle?.offersMeta?.ssrOffersOmitted === true;
   const isLoading = pageLoading || waitingForOffers;
   const isError = pageError;
-  const error = pageErrorObj;
+
   const isSuccess = pageSuccess;
 
   const stageIdEff =
@@ -530,7 +533,9 @@ export function TicketCheckoutPage() {
     return stageIdEff;
   }, [repertoireId, stageIdEff, ctx?.stageMap?.layout_json]);
 
-  const { data: mapByStageId, isFetched: stageMapFetched } = useQuery({
+  const { data: mapByStageId, isFetched: stageMapFetched, failureReason: mapFailure, isFetching: mapFetching } = useQuery({
+    retry: (count, error) => count < (error instanceof TicketReadLimit ? 1 : 3),
+    retryDelay: ticketRetryDelay,
     queryKey: ['bilet-stage-map', stageMapQueryId, repertoireId ?? '', pageOffersReady ? 'o' : 'n'],
     queryFn: () => fetchStageMap(stageMapQueryId!, repertoireId),
     enabled:
@@ -542,6 +547,7 @@ export function TicketCheckoutPage() {
             !hasUsableHallSvgFromContext))),
     staleTime: isFootballStadiumStageEarly ? 30_000 : 120_000,
     refetchInterval: (query) => {
+      if (query.state.fetchFailureReason instanceof TicketReadLimit) return false;
       const layout = query.state.data?.layout_json;
       if (layout && typeof layout === 'object' && (layout as { sellableSeatsPending?: boolean }).sellableSeatsPending) {
         return 600;
@@ -549,6 +555,12 @@ export function TicketCheckoutPage() {
       return false;
     },
   });
+
+  const limitedRead = [
+    { error: slugFailure, pending: slugFetching },
+    { error: pageFailure, pending: pageFetching },
+    { error: mapFailure, pending: mapFetching },
+  ].find(read => read.error instanceof TicketReadLimit);
 
   const isFootballStadiumStage = useMemo(() => {
     if (isFootballStadiumStageEarly) return true;
@@ -1776,7 +1788,7 @@ export function TicketCheckoutPage() {
   }, []);
 
   useEffect(() => {
-    if (routeKeyIsId || !routeSlug || !slugResolveFetched) return;
+    if (slugFailure instanceof TicketReadLimit || routeKeyIsId || !routeSlug || !slugResolveFetched) return;
     if (legacyRepertoireId.trim() && (legacySlug?.trim() || '')) return;
     if (routeSlug === DEMO_REPERTOIRE_ID) return;
     if (repertoireId) return;
@@ -1794,6 +1806,7 @@ export function TicketCheckoutPage() {
     routeKeyIsId,
     routeSlug,
     slugResolveFetched,
+    slugFailure,
     legacyRepertoireId,
     legacySlug,
   ]);
@@ -2129,6 +2142,13 @@ export function TicketCheckoutPage() {
             </Typography>
           </Box>
 
+          {limitedRead && (
+            <Alert severity="info" sx={{ mb: 2 }}>
+              {limitedRead.pending
+                ? 'Слишком много запросов. Оставьте страницу открытой — мы автоматически повторим загрузку билетов.'
+                : 'Слишком много запросов. Попробуйте открыть страницу чуть позже.'}
+            </Alert>
+          )}
           {showHallMapShell ? (
             <Paper className={styles.primaryHallMap} elevation={0} ref={hallMapRef} id="ticket-hall-map">
               <Box className={styles.primaryHallMapHead}>
@@ -2381,13 +2401,13 @@ export function TicketCheckoutPage() {
               <CircularProgress />
             </Box>
           )}
-          {isError && (
+          {isError && !limitedRead && (
             <Alert severity="error">
-              {(error as Error)?.message || 'Не удалось загрузить предложения'}
+              Не удалось загрузить предложения. Попробуйте обновить страницу.
             </Alert>
           )}
 
-          {!isLoading && !isError && (offers.length === 0 || zonePreorderHall) && (
+          {!limitedRead && !isLoading && !isError && (offers.length === 0 || zonePreorderHall) && (
             <Paper id="ticket-request" className={styles.ticketRequestCard} elevation={0}>
               <div className={styles.ticketRequestCopy}>
                 <Typography variant="h6" component="h2" sx={{ fontWeight: 800, mb: 1 }}>

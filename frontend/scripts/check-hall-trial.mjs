@@ -47,16 +47,29 @@ for(const stage of ['mht','bolshoi']){
   const errors=[]
   page.on('pageerror',e=>{errors.push(e.message);console.log(e.message.slice(0,100))})
   await page.addInitScript(arm=>{localStorage.setItem('bv_hall_v1',arm);window.trial=[];window.ym=(_id,action,params)=>{if(action==='params'&&params.hall_v1)window.trial.push(params.hall_v1)}},arm==='preview'?'control':arm)
+  const throttled=arm==='control'?(big?'/page':'/map'):null
+  const attempts=[]
   await page.route('**/*',r=>{
     const req=r.request(),url=new URL(req.url()),p=url.pathname
     if(/reserve|payment|hold|checkout|orders/.test(p)&&p.startsWith('/api/'))errors.push(p.slice(0,55))
     if(url.origin!=='https://fixture.invalid'||req.method()!=='GET')return r.abort()
     if(req.isNavigationRequest())return r.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/stdin.css"><div id="root"></div><script type="module" src="/stdin.js"></script>'})
     if(files.has(p.slice(1)))return r.fulfill({contentType:p.endsWith('css')?'text/css':'text/javascript',body:files.get(p.slice(1))})
+    if(throttled&&p.endsWith(throttled)){
+      attempts.push(Date.now())
+      if(attempts.length===1)return r.fulfill({status:429,headers:{'Retry-After':'2'},json:{error:'raw-limit-error'}})
+    }
     return r.fulfill({json:p.includes('/resolve-slug/')?context:p.endsWith('/page')?data:p.endsWith('/map')?map:{sections:[],items:[],reviews:[]}})
   })
   await page.goto('https://fixture.invalid/ticket/fixture-show'+(arm==='preview'?'?hall_preview=new':''))
   const block=page.locator('#ticket-hall-map')
+  if(throttled){
+    await page.getByText(/автоматически повторим загрузку/).waitFor({timeout:6000})
+    assert(!(await page.locator('body').innerText()).includes('raw-limit-error'))
+    await page.waitForFunction(()=>!document.body.innerText.includes('автоматически повторим загрузку'),null,{timeout:6000})
+    assert.equal(attempts.length,2)
+    assert(attempts[1]-attempts[0]>=2000)
+  }
   await block.evaluate(e=>e.scrollIntoView({block:'start'}))
   await page.waitForTimeout(1200)
   const ui=block.locator('[data-hall-trial]')
