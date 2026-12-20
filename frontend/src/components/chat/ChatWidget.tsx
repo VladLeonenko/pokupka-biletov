@@ -7,14 +7,16 @@ import { sendClientMessage, getChatHistory, ChatMessage } from '@/services/chatA
 import { getChatWidgetTheme } from '@/utils/ticketWidgetTheme';
 
 const QUICK_QUESTIONS = [
+  'Подобрать билеты',
+  'Два места рядом',
   'Не пришёл билет',
   'Проблема с оплатой',
   'Хочу вернуть билет',
-  'Помощь с выбором мест',
+  'Позвать менеджера',
 ];
 
 function generateSessionId(): string {
-  return `session_${Date.now()}_${Math.random().toString(36).substring(2, 15)}`;
+  return Array.from(crypto.getRandomValues(new Uint8Array(24)), n => n.toString(16).padStart(2, '0')).join('');
 }
 
 function getSessionId(): string {
@@ -38,6 +40,7 @@ export function ChatWidget({ clientName, clientEmail, clientPhone }: ChatWidgetP
   const [chatId, setChatId] = useState<number | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputMessage, setInputMessage] = useState('');
+  const [sendFailed, setSendFailed] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [sessionId] = useState<string>(getSessionId);
@@ -52,7 +55,7 @@ export function ChatWidget({ clientName, clientEmail, clientPhone }: ChatWidgetP
       const id = parseInt(savedChatId, 10);
       if (Number.isFinite(id)) {
         setChatId(id);
-        getChatHistory(id).then((data) => setMessages(data.messages || [])).catch(() => {});
+        getChatHistory(id, sessionId).then((data) => setMessages(old => old.length ? old : data.messages)).catch(() => {});
       }
     }
   }, [sessionId]);
@@ -61,7 +64,7 @@ export function ChatWidget({ clientName, clientEmail, clientPhone }: ChatWidgetP
     if (!isOpen || !chatId) return;
     let cancelled = false;
     const tick = () => {
-      getChatHistory(chatId)
+      getChatHistory(chatId, sessionId)
         .then((data) => {
           if (cancelled) return;
           const server = data.messages || [];
@@ -78,7 +81,7 @@ export function ChatWidget({ clientName, clientEmail, clientPhone }: ChatWidgetP
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [isOpen, chatId]);
+  }, [isOpen, chatId, sessionId]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -97,7 +100,9 @@ export function ChatWidget({ clientName, clientEmail, clientPhone }: ChatWidgetP
     if (!messageText || isLoading) return;
     setInputMessage('');
     setIsLoading(true);
-    const pageUrl = `${window.location.pathname}${window.location.search || ''}`;
+    setSendFailed(false);
+    const hint = new URLSearchParams(location.search).get('eventDateTime');
+    const pageUrl = location.pathname + (hint ? '?eventDateTime=' + encodeURIComponent(hint) : '');
     try {
       const result = await sendClientMessage(
         sessionId,
@@ -113,9 +118,12 @@ export function ChatWidget({ clientName, clientEmail, clientPhone }: ChatWidgetP
         setChatId(result.chatId);
         sessionStorage.setItem(`chatId_${sessionId}`, String(result.chatId));
       }
-      setMessages((prev) => [...prev, result.message, ...(result.botResponse ? [result.botResponse] : [])]);
+      setMessages(prev => {
+        const incoming = result.botResponse ? [result.message, result.botResponse] : [result.message];
+        return [...new Map([...prev, ...incoming].map(m => [m.id, m])).values()].sort((a,b) => a.id - b.id);
+      });
     } catch (error) {
-      console.error('Error sending message:', error);
+      setSendFailed(true);
       setInputMessage(messageText);
     } finally {
       setIsLoading(false);
@@ -147,10 +155,10 @@ export function ChatWidget({ clientName, clientEmail, clientPhone }: ChatWidgetP
     <Box
       sx={{
         position: 'fixed',
-        bottom: 20,
-        right: 20,
+        bottom: { xs: 12, sm: 20 },
+        right: { xs: 12, sm: 20 },
         width: { xs: 'calc(100vw - 24px)', sm: 380 },
-        height: { xs: 'min(640px, calc(100vh - 24px))', sm: 640 },
+        height: { xs: 'min(640px, calc(100dvh - 24px))', sm: 640 },
         zIndex: 1000,
         display: 'flex',
         flexDirection: 'column',
@@ -160,8 +168,8 @@ export function ChatWidget({ clientName, clientEmail, clientPhone }: ChatWidgetP
       <Paper sx={{ display: 'flex', flexDirection: 'column', height: '100%', borderRadius: 2, overflow: 'hidden' }}>
         <Box sx={{ bgcolor: th.headerBg, color: th.headerFg, p: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <Box>
-            <Typography variant="h6" fontWeight="bold" lineHeight={1.2}>Поддержка билетов</Typography>
-            <Typography variant="caption" sx={{ opacity: 0.9 }}>Ответим в этом чате</Typography>
+            <Typography variant="h6" fontWeight="bold" lineHeight={1.2}>Билет Всем</Typography>
+            <Typography variant="caption" sx={{ opacity: 0.9 }}>Подбор билетов и помощь с заказом</Typography>
           </Box>
           <IconButton size="small" onClick={() => setIsOpen(false)} sx={{ color: th.headerFg }} aria-label="Закрыть чат">
             <CloseIcon />
@@ -172,7 +180,7 @@ export function ChatWidget({ clientName, clientEmail, clientPhone }: ChatWidgetP
           {messages.length === 0 ? (
             <Box>
               <Typography variant="body2" sx={{ color: th.emptyHint, mb: 1.5 }}>
-                Напишите, что случилось: билет, оплата, возврат или места. Номер заказа и почта ускорят ответ.
+                Я виртуальный консультант. Подберу билеты по дате и бюджету. Если вы уже на странице события, просто напишите, сколько мест нужно.
               </Typography>
               <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                 {QUICK_QUESTIONS.map((q) => (
@@ -190,13 +198,16 @@ export function ChatWidget({ clientName, clientEmail, clientPhone }: ChatWidgetP
               </Box>
             </Box>
           ) : (
-            messages.map((msg) => {
+            messages.map((msg, index) => {
               const mine = msg.sender_type === 'client';
+              const latestBot = msg.sender_type === 'bot' && index === messages.length-1 && !isLoading;
+              const links: {href:string; label:string}[] = latestBot ? msg.metadata?.links || [] : [];
+              const suggestions: string[] = latestBot ? msg.metadata?.suggestions || [] : [];
               return (
                 <Box key={msg.id} sx={{ display: 'flex', justifyContent: mine ? 'flex-end' : 'flex-start' }}>
                   <Box
                     sx={{
-                      maxWidth: '75%',
+                      maxWidth: mine ? '78%' : '95%', overflowWrap:'anywhere',
                       p: 1.5,
                       borderRadius: 2,
                       bgcolor: mine ? th.bubbleClientBg : th.bubbleOtherBg,
@@ -211,14 +222,24 @@ export function ChatWidget({ clientName, clientEmail, clientPhone }: ChatWidgetP
                     ) : (
                       <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', color: 'inherit' }}>{msg.message_text}</Typography>
                     )}
+                    {links.filter(link => /^\/(?:ticket\/[^/?#]+(?:\?eventDateTime=[^#]*)?|events)$/.test(link.href)).map(link => (
+                      <Button key={link.href} href={link.href} fullWidth variant="contained" size="small"
+                        sx={{ mt: 1, textTransform:'none', bgcolor:th.sendBg, color:th.sendFg }}>{link.label}</Button>
+                    ))}
+                    {suggestions.map(label => (
+                      <Button key={label} size="small" variant="outlined" onClick={() => handleSend(label)}
+                        sx={{ mt: 1, mr: 0.5, textTransform:'none', color:'inherit', borderColor:'currentColor' }}>{label}</Button>
+                    ))}
                     <Typography variant="caption" sx={{ display: 'block', mt: 0.5, opacity: 0.7, color: 'inherit' }}>
-                      {new Date(msg.created_at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}
+                      {msg.sender_type === 'bot' ? 'Консультант · ' : ''}{new Date(msg.created_at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}
                     </Typography>
                   </Box>
                 </Box>
               );
             })
           )}
+          {isLoading && <Typography role="status" variant="body2" sx={{color:th.emptyHint}}>Проверяю ваш запрос…</Typography>}
+          {sendFailed && <Typography role="alert" variant="body2" color="error">Не удалось отправить. Попробуйте ещё раз.</Typography>}
           <div ref={messagesEndRef} />
         </Box>
 

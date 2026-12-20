@@ -117,8 +117,10 @@ export async function sendClientMessage(
 }
 
 // Получить историю чата (публичный)
-export async function getChatHistory(chatId: number): Promise<ChatWithMessages> {
-  const response = await fetch(`${API_BASE}/api/chat/public/${chatId}`);
+export async function getChatHistory(chatId: number, sessionId: string): Promise<{messages: ChatMessage[]}> {
+  const response = await fetch(`${API_BASE}/api/chat/public/${chatId}`, {
+    headers: { 'X-Session-Id': sessionId },
+  });
   if (!response.ok) {
     throw new Error(`Failed to fetch chat: ${response.statusText}`);
   }

@@ -29,6 +29,46 @@ BRANCH="${1:-main}"
 echo "🚀 Деплой через git (ветка: $BRANCH)"
 echo ""
 
+# Chat-only release. Run after a fast-forward to the reviewed main commit.
+# Keep the current site live while building. No migrations, seeds or monitor restarts.
+if [ "${2:-}" = "--chat-only" ]; then
+  base="${3:?previous commit required}"
+  [[ "$BRANCH" == main && "$(git branch --show-current)" == main ]]
+  [[ "$base" =~ ^[0-9a-f]{40}$ ]]
+  git fetch origin main
+  test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+  git merge-base --is-ancestor "$base" HEAD
+  while IFS= read -r file; do
+    case "$file" in
+      backend/lib/chatSalesReply.js|backend/lib/ticketConsultant.js|backend/services/chatTicketInventory.js|backend/routes/chat.js|backend/scripts/ticket-consultant.test.mjs|frontend/src/components/chat/ChatWidget.tsx|frontend/src/pages/chat/ChatViewPage.tsx|frontend/src/services/chatApi.ts|scripts/deploy-via-git.sh) ;;
+      *) echo "Unexpected release file: $file"; exit 1 ;;
+    esac
+    git diff --quiet HEAD -- "$file"
+  done < <(git diff --name-only "$base" HEAD)
+  node --test backend/scripts/ticket-consultant.test.mjs
+  stage=$(mktemp -d "/var/tmp/bilet-chat-release.XXXXXXXX")
+  echo "Chat release backup: $stage"
+  git archive HEAD frontend | tar -xf - -C "$stage"
+  ln -s "$PROJECT_ROOT/frontend/node_modules" "$stage/frontend/node_modules"
+  for config in .env .env.local .env.production .env.production.local; do
+    if [ -f "frontend/$config" ]; then ln -s "$PROJECT_ROOT/frontend/$config" "$stage/frontend/$config"; fi
+  done
+  (cd "$stage/frontend" && npm run build && npm run build:ssr)
+  test -s "$stage/frontend/dist-ssr/renderTickets.js"
+  grep -qE '/assets/[^"]+\.js' "$stage/frontend/dist/index.html"
+  test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+  # Retain old lazy chunks for tabs opened before the release.
+  cp -an frontend/dist/assets/. "$stage/frontend/dist/assets/"
+  chown -R www-data:www-data "$stage/frontend/dist" "$stage/frontend/dist-ssr"
+  for bundle in dist-ssr dist; do
+    mv "frontend/$bundle" "$stage/$bundle"
+    mv "$stage/frontend/$bundle" "frontend/$bundle"
+  done
+  pm2 restart bilet-backend
+  echo "Chat release ready: $(git rev-parse --short HEAD)"
+  exit 0
+fi
+
 # Сохранить .env backend
 BACKEND_ENV="$PROJECT_ROOT/backend/.env"
 ENV_BACKUP=""

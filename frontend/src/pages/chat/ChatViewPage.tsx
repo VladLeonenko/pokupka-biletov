@@ -169,6 +169,7 @@ export function ChatViewPage() {
 
   const { chat, messages, orders = [] } = data;
   const href = pageHref(chat.page_url);
+  const sales = [...messages].reverse().find(m => m.sender_type === 'bot' && m.metadata?.sales)?.metadata.sales;
   const internal = href.startsWith('/') && !href.startsWith('//');
 
   return (
@@ -199,6 +200,14 @@ export function ChatViewPage() {
 
       <Box sx={{ flex: 1, minHeight: 0, display: 'flex', gap: 2, flexDirection: { xs: 'column', md: 'row' } }}>
         <Paper sx={{ width: { xs: '100%', md: 320 }, flexShrink: 0, p: 2, overflow: 'auto', maxHeight: { xs: 280, md: 'none' } }}>
+          {sales && sales.step !== 'support' && (
+            <Box sx={{mb:2}}>
+              <Typography variant="subtitle2">{sales.step === 'manager' ? 'Нужен ответ менеджера' : 'Подбор билетов'}</Typography>
+              <Typography variant="body2">{[sales.title, sales.date, sales.time, sales.count && `${sales.count} шт.`,
+                sales.together && 'рядом', sales.budget && `до ${sales.budget} ₽ ${sales.totalBudget ? 'всего' : 'за билет'}`]
+                .filter(Boolean).join(' · ') || 'Уточнить пожелания'}</Typography>
+            </Box>
+          )}
           <Typography variant="subtitle2" gutterBottom>Откуда написали</Typography>
           {href ? (
             internal ? (
