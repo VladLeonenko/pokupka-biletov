@@ -2175,6 +2175,7 @@ export function TicketCheckoutPage() {
                     <Suspense fallback={<HallMapLoadingPane />}>
                       {mountHallInteractive ? (
                         <TicketHallInteractiveBlock
+                          trialSession={hallMapSessionKey}
                           hallSvgHtml={hallSvg!}
                           layoutJson={layoutJsonForStage}
                           stageExternalId={stageIdEff}

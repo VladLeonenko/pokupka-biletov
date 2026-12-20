@@ -41,12 +41,12 @@ for(const stage of ['mht','bolshoi']){
  venueLabel:big?'Большой театр':'МХТ им. Чехова',stageMap:{svg_markup_deferred:true}}
  const rows=big?[['Партер (середина)','1',['6','7','8'],30000],['Бельэтаж правая ложа 4','1',['1','2'],20000],['Ложа бельэтажа (левая 4)','1',['1','2','3','4','5','6','7','8'],400000]]:[['партер','1',['9','10','11','12'],18000],['партер','2',['12','13'],19000],['амфитеатр','4',['20','21'],21000]]
  const data={context,sessions:[{eventDateTime:dt,minPrice:18000,seatCount:8,offerCount:3}],offersMeta:{scopedToSession:dt,cache:'hit'},offers:{Success:true,ResultData:rows.map(([Sector,Row,SeatList,price],j)=>({Id:'fixture-'+j,EventDateTime:dt,Sector,Row,SeatList,AgentPrice:String(price),NominalPrice:String(price),ManualOffer:big,LocalOffer:big}))}}
- for(const [arm,width] of [['control',360],['new',360],['new',768],['new',1440]]){
+ for(const [arm,width] of [['control',360],['preview',360],['new',360],['new',768],['new',1440]]){
   const page=await browser.newPage({viewport:{width,height:width===360?800:960},hasTouch:true,serviceWorkers:'block'})
   page.setDefaultTimeout(4500)
   const errors=[]
   page.on('pageerror',e=>{errors.push(e.message);console.log(e.message.slice(0,100))})
-  await page.addInitScript(arm=>{localStorage.setItem('bv_hall_v1',arm);window.trial=[];window.ym=(_id,action,params)=>{if(action==='params'&&params.hall_v1)window.trial.push(params.hall_v1)}},arm)
+  await page.addInitScript(arm=>{localStorage.setItem('bv_hall_v1',arm);window.trial=[];window.ym=(_id,action,params)=>{if(action==='params'&&params.hall_v1)window.trial.push(params.hall_v1)}},arm==='preview'?'control':arm)
   await page.route('**/*',r=>{
     const req=r.request(),url=new URL(req.url()),p=url.pathname
     if(/reserve|payment|hold|checkout|orders/.test(p)&&p.startsWith('/api/'))errors.push(p.slice(0,55))
@@ -55,13 +55,19 @@ for(const stage of ['mht','bolshoi']){
     if(files.has(p.slice(1)))return r.fulfill({contentType:p.endsWith('css')?'text/css':'text/javascript',body:files.get(p.slice(1))})
     return r.fulfill({json:p.includes('/resolve-slug/')?context:p.endsWith('/page')?data:p.endsWith('/map')?map:{sections:[],items:[],reviews:[]}})
   })
-  await page.goto('https://fixture.invalid/ticket/fixture-show')
+  await page.goto('https://fixture.invalid/ticket/fixture-show'+(arm==='preview'?'?hall_preview=new':''))
   const block=page.locator('#ticket-hall-map')
   await block.evaluate(e=>e.scrollIntoView({block:'start'}))
   await page.waitForTimeout(1200)
   const ui=block.locator('[data-hall-trial]')
   console.log(stage,arm,width,(await block.innerText()).slice(0,145).replace(/\s+/g,' '))
   if(process.env.HALL_SHOTS)await page.screenshot({path:process.env.HALL_SHOTS+'/'+stage+'-'+arm+width+'.png'})
+  if(arm==='preview'){
+    assert.equal(await ui.count(),1)
+    assert(await page.evaluate(()=>localStorage.getItem('bv_hall_v1')==='control' && !window.trial.length))
+    await page.close()
+    continue
+  }
   assert.equal(await ui.count(),arm==='new'?1:0)
   assert(await page.evaluate(({stage,arm})=>window.trial.some(p=>p[stage]?.[arm]?.shown===1),{stage,arm}))
   if(arm==='new'){
