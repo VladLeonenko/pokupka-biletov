@@ -37,6 +37,29 @@ interface ChatWidgetProps {
 export function ChatWidget({ clientName, clientEmail, clientPhone }: ChatWidgetProps) {
   const th = useMemo(() => getChatWidgetTheme(true), []);
   const [isOpen, setIsOpen] = useState(false);
+  // The consent banner and the cart are fixed above the mobile launcher.
+  const [inset, setInset] = useState(0);
+  useEffect(() => {
+    const banner = document.querySelector<HTMLElement>('[aria-labelledby="cookie-consent-title"]');
+    const measure = () => {
+      const rect = banner?.getBoundingClientRect();
+      const panelWidth = isOpen ? 400 : 80;
+      const cookies = rect?.height && rect.right > window.innerWidth - panelWidth
+        ? window.innerHeight - rect.top : 0;
+      setInset(Math.ceil(Math.max(cookies, parseFloat(document.body.style.paddingBottom) || 0)));
+    };
+    measure();
+    const resize = banner && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    if (banner) resize?.observe(banner);
+    const cart = new MutationObserver(measure);
+    cart.observe(document.body, { attributes: true, attributeFilter: ['style'] });
+    window.addEventListener('resize', measure);
+    return () => {
+      resize?.disconnect();
+      cart.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [isOpen]);
   const [chatId, setChatId] = useState<number | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputMessage, setInputMessage] = useState('');
@@ -132,7 +155,7 @@ export function ChatWidget({ clientName, clientEmail, clientPhone }: ChatWidgetP
 
   if (!isOpen) {
     return (
-      <Box sx={{ position: 'fixed', bottom: 20, right: 20, zIndex: 1000 }}>
+      <Box sx={{ position: 'fixed', bottom: inset + 20, right: 20, zIndex: 1000 }}>
         <IconButton
           onClick={() => setIsOpen(true)}
           aria-label="Открыть чат"
@@ -155,10 +178,10 @@ export function ChatWidget({ clientName, clientEmail, clientPhone }: ChatWidgetP
     <Box
       sx={{
         position: 'fixed',
-        bottom: { xs: 12, sm: 20 },
+        bottom: { xs: inset + 12, sm: inset + 20 },
         right: { xs: 12, sm: 20 },
         width: { xs: 'calc(100vw - 24px)', sm: 380 },
-        height: { xs: 'min(640px, calc(100dvh - 24px))', sm: 640 },
+        height: `min(640px, calc(100dvh - ${inset + 36}px))`,
         zIndex: 1000,
         display: 'flex',
         flexDirection: 'column',
