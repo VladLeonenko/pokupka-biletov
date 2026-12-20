@@ -65,7 +65,7 @@ export function NeglinkaEventRows({ events }: Props) {
           const metaBits = [ev.genre, ev.age].filter(Boolean);
 
           return (
-            <Link key={ev.id} to={to} className={styles.row} style={rowStyle}>
+            <Link key={ev.id} reloadDocument to={to} className={styles.row} style={rowStyle}>
               <div className={styles.rowInner}>
                 <div className={styles.colDate}>
                   <span className={styles.dateBig}>{dateStr}</span>

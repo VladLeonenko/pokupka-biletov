@@ -164,7 +164,7 @@ export function EventsMapPage() {
                           const dates = deriveBiletEventDateParts(pin.event.isoDate, pin.event.dateLabel);
                           return (
                             <li key={pin.id}>
-                              <Link to={pin.href} className={styles.eventLink}>
+                              <Link reloadDocument to={pin.href} className={styles.eventLink}>
                                 <span className={styles.eventTitle}>{pin.event.title}</span>
                                 {(dates.displayDate || dates.timeLabel) && (
                                   <span className={styles.eventDate}>

@@ -110,7 +110,7 @@ export function TicketCartStickyBar() {
                 ) : null}
                 {cart.eventTitle ? (
                   <Typography variant="caption" color="text.secondary" className={styles.title} component="div">
-                    <Link to={cart.ticketHref} style={{ color: 'inherit', textDecoration: 'underline' }}>
+                    <Link reloadDocument to={cart.ticketHref} style={{ color: 'inherit', textDecoration: 'underline' }}>
                       {cart.eventTitle}
                     </Link>
                   </Typography>

@@ -58,6 +58,7 @@ function buildScheduleLine(ev: NormalizedBiletEvent): string | null {
 }
 
 export function EventPosterCard({ event, variant = 'poster', priority = false }: Props) {
+  // Open the SSR document with the final cover and session, skipping the lazy SPA shell.
   const toPage = ticketCheckoutHref(event);
   const toHall = ticketCheckoutHref(event, { focusHall: true });
   const { isFavorite, toggleEvent } = useTicketFavorites();
@@ -117,7 +118,7 @@ export function EventPosterCard({ event, variant = 'poster', priority = false }:
         </button>
       ) : null}
       <div className={styles.imageWrap}>
-        <Link to={toPage} className={styles.posterLink} aria-label={`Открыть «${event.title}»`}>
+        <Link reloadDocument to={toPage} className={styles.posterLink} aria-label={`Открыть «${event.title}»`}>
           <TicketEventPosterImg
             src={posterSrc}
             fallbackSrc={placeholderSrc}
@@ -145,6 +146,7 @@ export function EventPosterCard({ event, variant = 'poster', priority = false }:
           {event.isPremiere && <span className={styles.ribbon}>Премьера</span>}
         </Link>
         <Link
+          reloadDocument
           to={toHall}
           className={styles.buyStub}
           aria-label={`Купить билет: ${event.title}`}
@@ -171,7 +173,7 @@ export function EventPosterCard({ event, variant = 'poster', priority = false }:
         </Link>
       </div>
       <div className={styles.body}>
-        <Link to={toPage} className={styles.bodyLink}>
+        <Link reloadDocument to={toPage} className={styles.bodyLink}>
           {genreLine && <span className={styles.genre}>{genreLine}</span>}
           <h3 className={styles.title}>{event.title}</h3>
           {dates.sessionLine ? (

@@ -136,7 +136,7 @@ export function CartPage() {
                 </Typography>
               ) : null}
               <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 2 }}>
-                <Link className={ticketsUser.btnGhost} to={cart.ticketHref}>
+                <Link className={ticketsUser.btnGhost} reloadDocument to={cart.ticketHref}>
                   Вернуться к схеме
                 </Link>
                 <button type="button" className={ticketsUser.btnGhost} onClick={clearCart}>

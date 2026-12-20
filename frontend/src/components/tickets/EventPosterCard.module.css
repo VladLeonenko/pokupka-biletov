@@ -58,7 +58,7 @@
 }
 
 @media (hover: none), (pointer: coarse) {
-  .buyStub {
+  .wrap .buyStub {
     opacity: 1;
     transform: translateY(0) rotate(0deg);
     pointer-events: auto;

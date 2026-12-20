@@ -86,7 +86,7 @@ export function WishlistPage() {
                 </Typography>
               ) : null}
               <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-                <Link className={ticketsUser.btnPrimary} to={item.href}>
+                <Link className={ticketsUser.btnPrimary} reloadDocument to={item.href}>
                   К билетам
                 </Link>
                 <button

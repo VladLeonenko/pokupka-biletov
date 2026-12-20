@@ -105,7 +105,14 @@
 }
 
 .heroCopy {
+  --cta-gap: 14px;
+  --cta-height: 44px;
   min-width: 0;
+}
+
+/* The bottom-aligned copy can be painted before the next HTML chunk contains the CTA. */
+.heroCopy:not(:has(.heroCtaRow)) {
+  padding-bottom: calc(var(--cta-gap) + var(--cta-height));
 }
 
 .heroTopActions {
@@ -157,7 +164,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  margin-top: 14px;
+  margin-top: var(--cta-gap);
+  min-height: var(--cta-height);
 }
 
 .heroSelectBtn {

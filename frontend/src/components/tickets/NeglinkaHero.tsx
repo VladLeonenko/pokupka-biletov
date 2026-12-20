@@ -237,6 +237,7 @@ export function NeglinkaHero({ slides: slideInput, loading, telegramUrl, vkUrl }
       <div className={styles.heroPhotoOverlay} aria-hidden />
       <div className={styles.heroBody}>
         <Link
+          reloadDocument={current.ticketHref.startsWith('/ticket/')}
           to={current.ticketHref}
           className={styles.heroClick}
           aria-label={`${current.ctaLabel}: ${title}`}

@@ -81,7 +81,7 @@ function LeadCard({ event }: { event: NormalizedBiletEvent }) {
   const text = leadText(event);
   const meta = leadMeta(event);
   return (
-    <Link className={styles.lead} to={ticketCheckoutHref(event)}>
+    <Link className={styles.lead} reloadDocument to={ticketCheckoutHref(event)}>
       <TicketEventPosterImg
         src={resolveEventHeroUrl(event)}
         gradientId={event.id}

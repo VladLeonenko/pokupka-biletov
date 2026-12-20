@@ -353,7 +353,7 @@ export function VenueLandingPage() {
 
           <div className={styles.heroCta}>
             {firstTicketHref !== '/events' ? (
-              <Link to={firstTicketHref} className={styles.ctaPrimary}>
+              <Link reloadDocument to={firstTicketHref} className={styles.ctaPrimary}>
                 {firstTicketTitle
                   ? `Выбрать места — ${firstTicketTitle}`
                   : 'Выбрать места'}
@@ -484,7 +484,7 @@ export function VenueLandingPage() {
                 материалы. Оставить отзыв можно на странице конкретного события.
               </p>
               {uniqueEvents[0] ? (
-                <Link to={firstTicketHref} className={styles.link}>
+                <Link reloadDocument to={firstTicketHref} className={styles.link}>
                   Оставить отзыв к событию →
                 </Link>
               ) : null}

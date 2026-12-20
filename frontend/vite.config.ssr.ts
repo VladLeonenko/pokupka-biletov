@@ -25,6 +25,8 @@ export default defineConfig({
   ssr: {
     // Bundle UI stack; leave Node builtins external.
     noExternal: [
+      // Tree-shake date helpers and locales here instead of loading every locale on the first request.
+      /^date-fns(\/|$)/,
       /@mui\/.*/,
       /@emotion\/.*/,
       /framer-motion/,
