@@ -30,20 +30,24 @@ function pruneIfNeeded() {
 }
 
 export function getSsrHtmlCache(pathOnly, queryKey = '') {
+  return getSsrHtmlCacheEntry(pathOnly, queryKey)?.html ?? null;
+}
+
+export function getSsrHtmlCacheEntry(pathOnly, queryKey = '') {
   if (!(TTL > 0)) return null;
   const key = keyFor(pathOnly, queryKey);
   const hit = store.get(key);
   if (!hit) return null;
-  if (Date.now() > hit.exp) {
+  if (Date.now() >= hit.exp) {
     store.delete(key);
     return null;
   }
-  return hit.html;
+  return hit;
 }
 
-export function setSsrHtmlCache(pathOnly, html, queryKey = '') {
+export function setSsrHtmlCache(pathOnly, html, queryKey = '', validUntil = Infinity) {
   if (!(TTL > 0) || !html) return;
-  store.set(keyFor(pathOnly, queryKey), { html, exp: Date.now() + TTL });
+  store.set(keyFor(pathOnly, queryKey), { html, validUntil, exp: Math.min(Date.now() + TTL, validUntil) });
   pruneIfNeeded();
 }
 

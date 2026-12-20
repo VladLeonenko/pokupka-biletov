@@ -32,7 +32,7 @@ const MECHANICS =
 export const TICKET_SEO = {
   // --- Футбол / арены ---
   'olimpbet-superkubok-rossii': {
-    title: 'Суперкубок Спартак — Зенит{{dateShort}}: билеты{{price}}',
+    title: 'Спартак — Зенит{{dateShort}}. Билеты на Суперкубок{{price}}',
     description:
       'Суперкубок России Спартак — Зенит{{price}} — {{when}}, {{venue}}. ' + MECHANICS + '.',
     h1: 'Суперкубок России: Спартак — Зенит',
@@ -43,7 +43,7 @@ export const TICKET_SEO = {
     },
   },
   '6a46656d46a4d000309ed0a2': {
-    title: 'Суперкубок Спартак — Зенит{{dateShort}}: билеты{{price}}',
+    title: 'Спартак — Зенит{{dateShort}}. Билеты на Суперкубок{{price}}',
     description:
       'Суперкубок России Спартак — Зенит{{price}} — {{when}}, {{venue}}. ' + MECHANICS + '.',
     h1: 'Суперкубок России: Спартак — Зенит',
@@ -53,9 +53,9 @@ export const TICKET_SEO = {
     },
   },
   'luzhniki-cup-final-2026': {
-    title: 'Финал Кубка России{{dateShort}} — Лужники{{price}}',
+    title: 'Финал Кубка России в Лужниках{{dateShort}} — билеты{{price}}',
     description:
-      'Финал Кубка России 2026{{price}} — {{when}}, {{venue}}. ' + MECHANICS + '.',
+      'Финал Кубка России{{price}} — {{when}}, {{venue}}. ' + MECHANICS + '.',
     h1: 'Финал Кубка России 2026 — Лужники',
     keywords: 'финал кубка россии билеты, лужники билеты футбол',
     defaults: {
@@ -72,10 +72,10 @@ export const TICKET_SEO = {
 
   // --- Концерты ---
   'basta-guf': {
-    title: 'Баста и Guf{{dateShort}} — билеты{{price}}',
+    title: 'Баста и Guf в Лужниках{{dateShort}} — билеты на концерт{{price}}',
     description:
-      'Билеты на Баста — Guf{{price}} — {{when}}, {{venue}}. ' + MECHANICS + '.',
-    h1: 'Концерт Баста — Guf в Лужниках',
+      'Концерт Басты и Guf{{price}} — {{when}}, {{venue}}. ' + MECHANICS + '.',
+    h1: 'Концерт Басты и Guf в Лужниках',
     keywords: 'баста гуф билеты, basta guf билеты, концерт баста лужники 28 августа',
     aliases: ['69ac1c5246a4d000309ecd5c'],
     defaults: {
@@ -84,10 +84,10 @@ export const TICKET_SEO = {
     },
   },
   '69ac1c5246a4d000309ecd5c': {
-    title: 'Баста и Guf{{dateShort}} — билеты{{price}}',
+    title: 'Баста и Guf в Лужниках{{dateShort}} — билеты на концерт{{price}}',
     description:
-      'Билеты на Баста — Guf{{price}} — {{when}}, {{venue}}. ' + MECHANICS + '.',
-    h1: 'Концерт Баста — Guf в Лужниках',
+      'Концерт Басты и Guf{{price}} — {{when}}, {{venue}}. ' + MECHANICS + '.',
+    h1: 'Концерт Басты и Guf в Лужниках',
     keywords: 'баста гуф билеты, basta guf билеты, концерт баста лужники 28 августа',
     defaults: {
       venue: 'БСА «Лужники», Москва',
@@ -95,28 +95,28 @@ export const TICKET_SEO = {
     },
   },
   '6735c3a7569a15f2087b852b': {
-    title: 'Курентзис / MusicAeterna{{dateShort}}{{price}}',
+    title: 'Теодор Курентзис и MusicAeterna{{dateShort}} — билеты{{price}}',
     description:
       'Теодор Курентзис и MusicAeterna{{price}} — {{when}}, {{venue}}. ' + MECHANICS + '.',
     h1: 'Теодор Курентзис и MusicAeterna',
     keywords: 'курентзис билеты, musicaeterna билеты',
   },
   '67de5b9e58f79d0030278720': {
-    title: 'Пресняков{{dateShort}} — концерт, билеты{{price}}',
+    title: 'Владимир Пресняков{{dateShort}} — билеты на концерт{{price}}',
     description:
       'Концерт Владимира Преснякова{{price}} — {{when}}, {{venue}}. ' + MECHANICS + '.',
     h1: 'Концерт Владимира Преснякова',
     keywords: 'пресняков билеты, концерт пресняков',
   },
   '69e7bdaa46a4d000309ece1d': {
-    title: '«Песни Победы»{{dateShort}}: билеты{{price}}',
+    title: '«Песни Победы»{{dateShort}} — билеты на концерт{{price}}',
     description:
       'Концерт «Песни Победы»{{price}} — {{when}}, {{venue}}. ' + MECHANICS + '.',
     h1: 'Концерт «Песни Победы»',
     keywords: 'песни победы билеты, концерт песни победы',
   },
   '6735c3a8569a15f2087b9e5f': {
-    title: 'Ансамбль Моисеева{{dateShort}}: билеты{{price}}',
+    title: 'Ансамбль танца Игоря Моисеева{{dateShort}} — билеты{{price}}',
     description:
       'Ансамбль народного танца Игоря Моисеева{{price}} — {{when}}, {{venue}}. ' + MECHANICS + '.',
     h1: 'Ансамбль танца Игоря Моисеева',
@@ -125,9 +125,9 @@ export const TICKET_SEO = {
 
   // --- Театр ---
   'romeo-dzhuletta-2026-10-29': {
-    title: 'Ромео и Джульетта{{dateShort}} — Историческая сцена Большого{{price}}',
+    title: '«Ромео и Джульетта» в Большом — билеты на балет{{price}}',
     description:
-      'Балет Прокофьева «Ромео и Джульетта»{{price}} — {{when}}, {{venue}}. Даты 29–31 октября, 6+. ' +
+      'Балет Прокофьева «Ромео и Джульетта»{{price}} — {{when}}, {{venue}}. 6+. ' +
       'Предзаказ по секторам зала, оплата онлайн, электронный билет.',
     h1: 'Билеты на балет «Ромео и Джульетта»',
     keywords:
@@ -139,9 +139,9 @@ export const TICKET_SEO = {
     },
   },
   'karmen-2026-10-26': {
-    title: 'Кармен{{dateShort}} — Историческая сцена Большого{{price}}',
+    title: '«Кармен» в Большом{{dateShort}} — билеты на оперу{{price}}',
     description:
-      'Опера Бизе «Кармен»{{price}} — {{when}}, {{venue}}. Даты 26–27 октября, 12+. ' +
+      'Опера Бизе «Кармен»{{price}} — {{when}}, {{venue}}. 12+. ' +
       'Предзаказ по секторам зала, оплата онлайн, электронный билет.',
     h1: 'Билеты на оперу «Кармен»',
     keywords:
@@ -153,9 +153,9 @@ export const TICKET_SEO = {
     },
   },
   'rigoletto-2026-10-13': {
-    title: 'Риголетто{{dateShort}} — Историческая сцена Большого{{price}}',
+    title: '«Риголетто» в Большом{{dateShort}} — билеты на оперу{{price}}',
     description:
-      'Опера Верди «Риголетто»{{price}} — {{when}}, {{venue}}. Даты 13–15 октября, 12+. ' +
+      'Опера Верди «Риголетто»{{price}} — {{when}}, {{venue}}. 12+. ' +
       'Предзаказ по секторам зала, оплата онлайн, электронный билет.',
     h1: 'Билеты на оперу «Риголетто»',
     keywords:
@@ -170,7 +170,7 @@ export const TICKET_SEO = {
     title: 'Билеты на «Кармен-сюиту» — Большой, Новая сцена{{price}}',
     description:
       'Купить билеты на балет «Кармен-сюита. Дивертисмент» в Большом{{price}} — {{when}}, {{venue}}. ' +
-      '16–18 октября, 12+. Партер середина, оплата онлайн, электронный билет.',
+      '12+. Партер середина, оплата онлайн, электронный билет.',
     h1: '«Кармен-сюита» — билеты на Новую сцену Большого',
     keywords:
       'кармен сюита большой театр, кармен сюита большой театр дивертисмент, кармен сюита балет большой театр, кармен сюита балет купить билеты, новая сцена большого театра билеты',
@@ -188,7 +188,7 @@ export const TICKET_SEO = {
     title: 'Билеты на балет «Иван Грозный» — Большой театр{{price}}',
     description:
       'Купить билеты на балет «Иван Грозный» в Большом театре{{price}} — {{when}}, {{venue}}. ' +
-      '11 и 26 ноября, 6+. Сектора Исторической сцены, оплата онлайн, электронный билет.',
+      '6+. Сектора Исторической сцены, оплата онлайн, электронный билет.',
     h1: 'Балет «Иван Грозный» — билеты на Историческую сцену',
     keywords:
       'балет иван грозный, иван грозный балет большой театр, иван грозный большой театр, купить билеты иван грозный большой театр, иван грозный балет билеты',
@@ -198,11 +198,11 @@ export const TICKET_SEO = {
     },
   },
   'doch-faraona-2026-11-28': {
-    title: '«Дочь Фараона» — Большой, 28.11{{price}}',
+    title: 'Билеты на балет «Дочь Фараона» — Большой{{price}}',
     description:
-      'Балет «Дочь Фараона» — Большой, Историческая{{price}} — {{when}}. ' +
-      'Места на схеме, оплата онлайн, электронный билет.',
-    h1: '«Дочь Фараона» — Большой, Историческая сцена',
+      'Купить билеты на балет «Дочь Фараона» в Большом{{price}} — {{when}}, {{venue}}. ' +
+      '6+. Историческая сцена, оплата онлайн, электронный билет.',
+    h1: 'Билеты на балет «Дочь Фараона»',
     keywords:
       'дочь фараона балет, дочь фараона большой театр, балет дочь фараона большой театр, дочь фараона билеты, купить билеты дочь фараона большой',
         defaults: {
@@ -214,7 +214,7 @@ export const TICKET_SEO = {
     title: 'Билеты на «Петрушка. Шехеразада. Жар-птица» — Большой{{price}}',
     description:
       'Купить билеты на вечер балетов «Петрушка», «Шехеразада», «Жар-птица»{{price}} — {{when}}, {{venue}}. ' +
-      '24–25 ноября, 19:00, 6+. Историческая сцена, оплата онлайн, электронный билет.',
+      '6+. Историческая сцена, оплата онлайн, электронный билет.',
     h1: '«Петрушка. Шехеразада. Жар-птица» — билеты в Большой театр',
     keywords:
       'петрушка большой театр, жар птица купить билеты, шехеразада билеты, петрушка шехеразада жар птица большой, балет петрушка большой театр',
@@ -224,11 +224,11 @@ export const TICKET_SEO = {
     },
   },
   'turandot-2026-11-20': {
-    title: 'Опера «Турандот» — Большой, 20.11{{price}}',
+    title: 'Билеты на оперу «Турандот» — Большой театр{{price}}',
     description:
-      'Купить билеты на оперу «Турандот» в Большом{{price}} — {{when}}, Историческая сцена. ' +
-      '20–22 ноября, 12+. Оплата онлайн, электронный билет.',
-    h1: 'Опера «Турандот» — Большой, 20 ноября',
+      'Купить билеты на оперу «Турандот» в Большом театре{{price}} — {{when}}, {{venue}}. ' +
+      '12+. Историческая сцена, оплата онлайн, электронный билет.',
+    h1: 'Билеты на оперу «Турандот»',
     keywords:
       'турандот билеты, турандот купить билеты, турандот опера билеты, турандот большой театр билеты, купить билеты турандот большой, опера турандот москва',
         defaults: {
@@ -237,11 +237,11 @@ export const TICKET_SEO = {
     },
   },
   'bayaderka-2026-11-13': {
-    title: 'Купить билеты «Баядерка» — Большой, 13.11{{price}}',
+    title: '«Баядерка» в Большом{{dateShort}} — билеты на балет{{price}}',
     description:
-      'Балет «Баядерка» — Большой, Историческая сцена, 13 ноября{{price}}. ' +
-      'Срочно: сеансы 13–15.11. Сектора на схеме, оплата онлайн, e-билет.',
-    h1: 'Баядерка — билеты в Большой, Историческая',
+      'Балет «Баядерка» — Большой, Историческая сцена{{price}} — {{when}}. ' +
+      'Сектора на схеме, оплата онлайн, e-билет.',
+    h1: 'Балет «Баядерка» на Исторической сцене Большого',
     keywords:
       'баядерка билеты, баядерка купить билет, баядерка балет, балет баядерка большой театр, баядерка большой театр купить билеты, баядерка балет билеты',
     preferOverDb: true,
@@ -251,10 +251,10 @@ export const TICKET_SEO = {
     },
   },
   'novogodniy-balet-chaykovskogo-2026-12': {
-    title: 'Купить билеты «Щелкунчик» — Большой{{price}}',
+    title: '«Щелкунчик» в Большом театре{{dateShort}} — билеты на балет{{price}}',
     description:
       'Балет «Щелкунчик» Чайковского в Большом{{price}} — {{when}}, {{venue}}. ' +
-      '19 декабря — 14 января, 6+. Схема зала, оплата онлайн, электронный билет.',
+      '6+. Схема зала, оплата онлайн, электронный билет.',
     h1: 'Щелкунчик — билеты в Большой театр',
     keywords:
       'щелкунчик большой театр билеты, щелкунчик купить билеты, большой театр щелкунчик купить билет, щелкунчик балет купить билеты, новогодний балет чайковского, новогодний балет большой театр',
@@ -269,7 +269,7 @@ export const TICKET_SEO = {
     title: 'Билеты на балет «Коппелия» — Большой театр, Новая сцена{{price}}',
     description:
       'Купить билеты на балет «Коппелия» в Большом театре{{price}} — {{when}}, {{venue}}. ' +
-      '22 ноября, 12:00 и 18:00, 6+. Партер середина, оплата онлайн, электронный билет.',
+      '6+. Партер середина, оплата онлайн, электронный билет.',
     h1: 'Балет «Коппелия» — билеты на Новую сцену Большого',
     keywords:
       'коппелия балет, балет коппелия большой театр, коппелия большой театр, балет коппелия купить билет, новая сцена большого театра билеты, делиб коппелия',
@@ -279,10 +279,10 @@ export const TICKET_SEO = {
     },
   },
   'chaika-2026-11-18': {
-    title: 'Балет «Чайка» — Большой, Новая сцена{{price}}',
+    title: '«Чайка» на Новой сцене Большого — билеты на балет{{price}}',
     description:
       'Балет «Чайка» Большого театра (не Сатирикон){{price}} — {{when}}, Новая сцена. ' +
-      '18–19 ноября, 16+. Партер от 80 000 ₽, электронный билет.',
+      '16+. Выбор мест и электронный билет.',
     h1: 'Балет «Чайка» — Большой, Новая сцена',
     keywords:
       'чайка большой театр билеты, балет чайка большой театр, купить билеты чайка большой театр, балет чайка, новая сцена большого театра билеты',
@@ -293,10 +293,10 @@ export const TICKET_SEO = {
     },
   },
   'evgeniy-onegin-2026-11-26': {
-    title: 'Опера «Евгений Онегин» — Большой театр{{price}}',
+    title: '«Евгений Онегин» в Большом — билеты на оперу{{price}}',
     description:
       'Опера «Евгений Онегин» в Большом (не Вахтангова){{price}} — {{when}}, Новая сцена. ' +
-      '26–28 ноября, 12+. От 70 000 ₽, оплата онлайн, e-билет.',
+      '12+. Оплата онлайн, e-билет.',
     h1: '«Евгений Онегин» — Большой, Новая сцена',
     keywords:
       'евгений онегин большой театр билеты, онегин большая новая сцена билеты, опера евгений онегин большой билеты, онегин большой театр, опера евгений онегин купить билеты',
@@ -310,7 +310,7 @@ export const TICKET_SEO = {
     title: 'Билеты на балет «Чиполлино» — Большой театр{{price}}',
     description:
       'Купить билеты на балет «Чиполлино» в Большом театре{{price}} — {{when}}, {{venue}}. ' +
-      '6–8 ноября, 6+. Партер середина Новой сцены, оплата онлайн, электронный билет.',
+      '6+. Партер середина Новой сцены, оплата онлайн, электронный билет.',
     h1: 'Балет «Чиполлино» — билеты на Новую сцену Большого',
     keywords:
       'балет чиполлино, чиполлино большой театр, балет чиполлино большой театр, балет чиполлино купить билеты, чиполлино большой театр купить билет, билеты на чиполлино',
@@ -326,11 +326,11 @@ export const TICKET_SEO = {
     },
   },
   'kabala-svyatosh': {
-    title: 'Купить билеты на «Кабала святош»{{price}}',
+    title: '«Кабала святош»{{dateShort}} — билеты в МХТ им. Чехова{{price}}',
     description:
-      'Купить билеты на «Кабала святош»{{price}} — {{when}}, {{venue}}. ' +
+      'Билеты на спектакль «Кабала святош»{{price}} — {{when}}, {{venue}}. ' +
       'Схема зала, выбор мест онлайн, оплата, электронный билет.',
-    h1: 'Билеты на «Кабала святош»',
+    h1: 'Спектакль «Кабала святош»',
     keywords:
       'купить билеты кабала святош, кабала святош билеты, кабала святош мхт билеты, спектакль кабала святош билеты, кабала святош купить билет',
     aliases: ['686cd69c58f79d0030278b9d'],
@@ -341,11 +341,11 @@ export const TICKET_SEO = {
     },
   },
   gamlet: {
-    title: 'Билеты на «Гамлет» — МХТ им. Чехова{{price}}',
+    title: '«Гамлет» в МХТ им. Чехова{{dateShort}} — билеты на спектакль{{price}}',
     description:
       'Купить билеты на «Гамлет» в МХТ им. Чехова{{price}} — {{when}}. ' +
       'Схема зала, оплата онлайн, электронный билет.',
-    h1: 'Билеты на «Гамлет» — МХТ',
+    h1: 'Билеты на «Гамлет» — МХТ им. Чехова',
     keywords:
       'гамлет мхт билеты, купить билеты гамлет мхт, гамлет мхт чехова билеты, билеты на гамлет мхт, гамлет купить билеты',
         aliases: ['6735c3a8569a15f2087ba5ee'],
@@ -355,70 +355,70 @@ export const TICKET_SEO = {
     },
   },
   '6735c3a7569a15f2087b8069': {
-    title: '«Три сестры»{{dateShort}} — билеты{{price}}',
+    title: '«Три сестры»{{dateShort}} — билеты на спектакль{{price}}',
     description:
       'Спектакль «Три сестры»{{price}} — {{when}}, {{venue}}. ' + MECHANICS + '.',
     h1: 'Спектакль «Три сестры»',
     keywords: 'три сестры билеты, спектакль три сестры',
   },
   '69e7bbaa46a4d000309ece18': {
-    title: '«Честная женщина»{{dateShort}}: билеты{{price}}',
+    title: '«Честная женщина»{{dateShort}} — билеты на спектакль{{price}}',
     description:
       '«Честная женщина» (гастроли Александринки){{price}} — {{when}}, {{venue}}. ' + MECHANICS + '.',
     h1: '«Честная женщина» — Александринский театр',
     keywords: 'честная женщина билеты, александринский театр билеты',
   },
   '69cfdf2246a4d000309ecdb4': {
-    title: '«Призраки»{{dateShort}} — билеты{{price}}',
+    title: '«Призраки»{{dateShort}} — билеты на спектакль{{price}}',
     description:
       'Спектакль «Призраки»{{price}} — {{when}}, {{venue}}. ' + MECHANICS + '.',
     h1: 'Спектакль «Призраки»',
     keywords: 'призраки спектакль билеты',
   },
   '6735c3a8569a15f2087ba146': {
-    title: '«Летучая мышь»{{dateShort}}: билеты{{price}}',
+    title: '«Летучая мышь»{{dateShort}} — билеты на оперетту{{price}}',
     description:
       'Оперетта «Летучая мышь»{{price}} — {{when}}, {{venue}}. ' + MECHANICS + '.',
     h1: 'Оперетта «Летучая мышь»',
     keywords: 'летучая мышь билеты, оперетта летучая мышь',
   },
   '6735c3a7569a15f2087b8b16': {
-    title: '«Ночь перед Рождеством»{{dateShort}}{{price}}',
+    title: '«Ночь перед Рождеством»{{dateShort}} — билеты онлайн{{price}}',
     description:
       '«Ночь перед Рождеством»{{price}} — {{when}}, {{venue}}. ' + MECHANICS + '.',
     h1: '«Ночь перед Рождеством»',
     keywords: 'ночь перед рождеством билеты',
   },
   '69e8d6f046a4d000309ece81': {
-    title: '«День закрытых дверей»{{dateShort}}{{price}}',
+    title: '«День закрытых дверей» — Театр Наций, билеты{{price}}',
     description:
       '«День закрытых дверей» (Театр Наций){{price}} — {{when}}, {{venue}}. ' + MECHANICS + '.',
     h1: '«День закрытых дверей» — Театр Наций',
     keywords: 'день закрытых дверей билеты, театр наций билеты',
   },
   '69e8d68346a4d000309ece7d': {
-    title: '«Тартюф»{{dateShort}} — билеты{{price}}',
+    title: '«Тартюф» в Театре Наций{{dateShort}} — билеты{{price}}',
     description:
       '«Тартюф» (гастроли Театра Наций){{price}} — {{when}}, {{venue}}. ' + MECHANICS + '.',
     h1: '«Тартюф» — Театр Наций',
     keywords: 'тартюф билеты, театр наций тартюф',
   },
   '69e7bd3146a4d000309ece1b': {
-    title: '«Иов»{{dateShort}} — билеты{{price}}',
+    title: '«Иов» — гастроли Александринки{{dateShort}}, билеты{{price}}',
     description:
       '«Иов» (гастроли Александринки){{price}} — {{when}}, {{venue}}. ' + MECHANICS + '.',
     h1: '«Иов» — Александринский театр',
     keywords: 'иов спектакль билеты, александринский театр',
   },
   '6735c3a7569a15f2087b8b9b': {
-    title: '«Кролик Эдвард»{{dateShort}}: билеты{{price}}',
+    title: '«Кролик Эдвард»{{dateShort}} — билеты на спектакль{{price}}',
     description:
       '«Кролик Эдвард»{{price}} — {{when}}, {{venue}}. ' + MECHANICS + '.',
     h1: 'Спектакль «Кролик Эдвард»',
     keywords: 'кролик эдвард билеты',
   },
   '6735c3a7569a15f2087b806d': {
-    title: '«Красная Шапочка»{{dateShort}}: билеты{{price}}',
+    title: '«Красная Шапочка»{{dateShort}} — билеты онлайн{{price}}',
     description:
       '«Красная Шапочка»{{price}} — {{when}}, {{venue}}. ' + MECHANICS + '.',
     h1: '«Красная Шапочка»',
@@ -482,7 +482,7 @@ export function buildTicketSeoFacts(opts = {}) {
       ? Math.round(Number(opts.minPrice))
       : null;
   const begin =
-    opts.beginDateTime || opts.defaults?.beginDateTime || null;
+    opts.beginDateTime === null ? null : opts.beginDateTime || opts.defaults?.beginDateTime || null;
   const parts = parseEventDateParts(begin);
   const venue = String(opts.venueLabel || opts.defaults?.venue || '').trim();
   return {
@@ -502,6 +502,7 @@ function cleanupMeta(s) {
   return String(s || '')
     .replace(/\{\{[a-zA-Z]+\}\}/g, '')
     .replace(/\s+/g, ' ')
+    .replace(/\s*—\s*([,.])/g, '$1')
     .replace(/\s+,/g, ',')
     .replace(/,\s*\./g, '.')
     .replace(/:\s*\./g, '.')
@@ -512,6 +513,23 @@ function cleanupMeta(s) {
     .trim();
 }
 
+// Keep complete sentences, including the selected time and price, before shortening a CTA.
+function catalogDescription(text) {
+  if (text.length <= 160) return text;
+  const sentences = text.match(/.+?(?<! г|им)[.!?](?=\s|$)/gu) || [];
+  let summary = '';
+  for (const sentence of sentences) {
+    if (summary.length + sentence.length > 160) break;
+    summary += sentence;
+  }
+  if (summary.length < 85) return clipMeta(text, 159).replace(/[,;:—]+$/, '') + '…';
+  if (summary.length >= 120) return summary;
+  const ending = [' Выберите места и оформите электронный билет онлайн.',
+    ' Выбор мест и оплата онлайн.', ' Билеты онлайн.']
+    .find(part => summary.length + part.length <= 160);
+  return summary + (ending || '');
+}
+
 function clipMeta(s, max) {
   const t = cleanupMeta(s);
   if (t.length <= max) return t;
@@ -520,9 +538,6 @@ function clipMeta(s, max) {
   const out = (sp > Math.floor(max * 0.6) ? cut.slice(0, sp) : cut).trim();
   return cleanupMeta(out);
 }
-
-const SEO_MONTHS_RE =
-  /январ[ья]|феврал[ья]|март[а]?|апрел[ья]|ма[йя]|июн[ья]|июл[ья]|август[а]?|сентябр[ья]|октябр[ья]|ноябр[ья]|декабр[ья]/i;
 
 /**
  * Заполняет {{price}} / {{when}} / … живыми фактами сеанса.
@@ -551,19 +566,24 @@ export function fillSeoTemplate(text, opts = {}) {
 export function isTicketSeoTextStale(text, opts = {}) {
   const raw = String(text || '').trim();
   if (!raw) return false;
-  if (/\{\{(price|priceNum|when|date|dateShort|time|venue)\}\}/.test(raw)) return false;
   const facts = buildTicketSeoFacts(opts);
-  if (facts.date) {
-    const dayMonth = facts.date.replace(/\s+\d{4}\s*$/, '').trim(); // «19 декабря»
-    if (dayMonth && !raw.includes(dayMonth)) {
-      if (SEO_MONTHS_RE.test(raw)) return true;
-    }
+  if (facts.minPrice == null && raw.includes('{{priceNum}}')) return true;
+  // Check literal values even when the same field also has placeholders.
+  for (const [, amount] of raw.matchAll(/(\d+(?:[ \u00a0\u202f]\d{3})*)\s*(?:₽|руб(?:\.|лей)?|RUB)/gi)) {
+    if (Number(amount.replace(/\s/g, '')) !== facts.minPrice) return true;
   }
-  if (facts.minPrice != null) {
-    const compact = raw.replace(/[\s\u00a0]/g, '');
-    const priceCompact = String(facts.minPrice);
-    const hasRubPrice = /\d[\d\s\u00a0]{2,}\s*₽/.test(raw);
-    if (hasRubPrice && !compact.includes(priceCompact)) return true;
+  for (const [, time] of raw.matchAll(/\b(\d{1,2}:\d{2})\b/g)) {
+    if (time.padStart(5, '0') !== facts.time) return true;
+  }
+  const months = 'января февраля марта апреля мая июня июля августа сентября октября ноября декабря'.split(' ');
+  const actual = facts.date.split(/\s+/);
+  const mismatch = (day, month, year) => !facts.date || Number(day) !== Number(actual[0])
+    || month !== actual[1] || (year && year !== actual[2]);
+  for (const [, day, month, year] of raw.toLowerCase().matchAll(/\b(\d{1,2})\s+([а-яё]+)(?:\s+(\d{4}))?/gu)) {
+    if (months.includes(month) && mismatch(day, month, year)) return true;
+  }
+  for (const [, day, month, year] of raw.matchAll(/\b(\d{1,2})\.(\d{2})(?:\.(\d{4}))?\b/g)) {
+    if (mismatch(day, months[Number(month) - 1], year)) return true;
   }
   return false;
 }
@@ -585,7 +605,7 @@ export function hydrateManualTicketSeo(manual, opts = {}) {
   if (manual.description && !staleDesc) {
     out.description = clipMeta(fillSeoTemplate(manual.description, opts), 160);
   }
-  if (manual.h1) out.h1 = clipMeta(fillSeoTemplate(manual.h1, opts), 80);
+  if (manual.h1 && !isTicketSeoTextStale(manual.h1, opts)) out.h1 = clipMeta(fillSeoTemplate(manual.h1, opts), 80);
   if (manual.keywords) out.keywords = String(manual.keywords).trim();
   if (manual.h2) out.h2 = clipMeta(fillSeoTemplate(manual.h2, opts), 120);
   if (!out.title && !out.description && !out.h1) return null;
@@ -612,7 +632,7 @@ export function applyTicketSeoPlaceholders(entry, opts = {}) {
     );
   return {
     title: clipMeta(fill(entry.title), 70),
-    description: clipMeta(fill(entry.description), 160),
+    description: catalogDescription(fill(entry.description)),
     h1: clipMeta(fill(entry.h1), 80),
     keywords: entry.keywords || '',
     preferOverDb: Boolean(entry.preferOverDb),

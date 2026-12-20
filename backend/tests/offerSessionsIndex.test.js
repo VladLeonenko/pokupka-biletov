@@ -50,7 +50,7 @@ test('filterOffersPayloadBySession keeps one session', () => {
 test('pickDefaultOfferSession respects hint', () => {
   const sessions = buildOfferSessionsIndex(sample);
   assert.equal(
-    pickDefaultOfferSession(sessions, '2026-12-18T16:00:00.000Z'),
+    pickDefaultOfferSession(sessions, '2026-12-18T16:00:00.000Z', Date.parse('2026-12-17T00:00:00Z')),
     '2026-12-18T16:00:00.000Z',
   );
 });

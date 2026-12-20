@@ -9,7 +9,8 @@ import {
   handleServicesYml,
 } from '../routes/sitemap.js';
 import { siteBaseUrl, siteBrand } from '../siteConfig.js';
-import { getSsrHtmlCache, setSsrHtmlCache } from '../lib/ssr-html-cache.js';
+import { getSsrHtmlCacheEntry, setSsrHtmlCache } from '../lib/ssr-html-cache.js';
+import { ticketEventScript } from '../lib/ticket-event-schema.js';
 import { buildExtraHeadJsonLd } from '../lib/ssr-head-schema.js';
 import {
   injectSsrIntoHtml,
@@ -34,12 +35,7 @@ import {
 import ticketPool from '../ticketDb.js';
 import { computeOffersSnapshot } from '../services/ticketPriceAlerts.js';
 import { getPublicOffersForRepertoire } from '../services/getbiletOffersPublic.js';
-import {
-  resolveTicketSeo,
-  hydrateManualTicketSeo,
-  composeAutoTicketDescription,
-  composeAutoTicketTitle,
-} from '../lib/seo-ticket-meta-catalog.js';
+import { loadEventSeoManual, ticketPageMeta } from '../lib/ticket-page-meta.js';
 import {
   resolveSitePageSeo,
   resolveEventsFilterSeo,
@@ -154,6 +150,11 @@ function isNotFoundPublicPath(pathname) {
   const n = normalizePublicPath(pathname);
   if (n === '/404') return true;
   return !isKnownAppPath(n);
+}
+
+function publicCacheControl(validUntil) {
+  const seconds = Math.max(0, Math.min(60, Math.floor((validUntil - Date.now()) / 1000)));
+  return `public, max-age=${seconds}, must-revalidate`;
 }
 
 function looksLikeGetbiletId(value) {
@@ -478,18 +479,18 @@ export async function seoRenderer(req, res, next) {
     const allowCache = !Object.keys(query).length;
     const socialBot = isSocialPreviewBot(req);
 
-    const hardNotFound = isNotFoundPublicPath(pathOnly);
+    let hardNotFound = isNotFoundPublicPath(pathOnly);
 
     // Полный SSR-кэш — только людям. Ботам всегда лёгкий документ с OG в начале.
     if (allowCache && !socialBot) {
-      const cached = getSsrHtmlCache(pathOnly);
+      const cached = getSsrHtmlCacheEntry(pathOnly);
       if (cached) {
         res.status(hardNotFound ? 404 : 200);
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
         res.setHeader('Vary', 'Accept-Encoding, User-Agent');
-        res.setHeader('Cache-Control', hardNotFound ? 'no-store' : 'public, max-age=60, must-revalidate');
+        res.setHeader('Cache-Control', hardNotFound ? 'no-store' : publicCacheControl(cached.validUntil));
         res.setHeader('X-BV-SSR-Cache', 'HIT');
-        return res.send(cached);
+        return res.send(cached.html);
       }
     }
 
@@ -498,11 +499,21 @@ export async function seoRenderer(req, res, next) {
     const catalog = ['/events', '/search'].includes(entryPath) ||
       /^\/events\/genre\/(teatr|koncert|sport)$/.test(entryPath);
     html = html.replace(/<!--catalog-start:(.*?):catalog-end-->/g, catalog ? '$1' : '');
-    const seoCtx = await generateSeoTags(pathOnly);
+    const seoCtx = await generateSeoTags(pathOnly, query.eventDateTime, socialBot);
     if (seoCtx && typeof seoCtx === 'object' && seoCtx.redirect) {
       const qs = req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '';
       res.setHeader('Cache-Control', 'public, max-age=3600');
       return res.redirect(301, `${seoCtx.redirect}${qs}`);
+    }
+    if (seoCtx?.ssr?.kind === 'unavailable') {
+      res.status(503);
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('Retry-After', '60');
+      return res.send('Страница временно недоступна');
+    }
+    if (seoCtx?.ssr?.kind === 'notfound') {
+      hardNotFound = true;
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
     }
     let seoTags = typeof seoCtx === 'string' ? seoCtx : seoCtx?.metaTags || '';
     const ssrMeta = typeof seoCtx === 'object' && seoCtx ? seoCtx : null;
@@ -544,7 +555,6 @@ export async function seoRenderer(req, res, next) {
       return res.send(slim);
     }
 
-    const ssrFragment = await generateSsrContent(pathOnly, ssrMeta);
     const extraLd = buildExtraHeadJsonLd({
       pathOnly,
       origin: base,
@@ -558,13 +568,25 @@ export async function seoRenderer(req, res, next) {
 
     // Batch B: React SSR + hydrate for / and /ticket/* (mutual exclusion vs string #root shell).
     let usedReactSsr = false;
-    if (isReactSsrTicketsPath(pathOnly)) {
+    let validUntil = Infinity;
+    if (!hardNotFound && isReactSsrTicketsPath(pathOnly)) {
       try {
-        const session = typeof query.eventDateTime === 'string' ? query.eventDateTime.trim() : '';
-        const querySeed = await buildReactTicketsQuerySeed(pathOnly, ssrMeta, session);
+        const querySeed = ssrMeta?.querySeed ?? await buildReactTicketsQuerySeed(pathOnly, ssrMeta, query.eventDateTime);
         const kind = pathOnly === '/' || pathOnly === '' ? 'home' : 'ticket';
+        // Use the same /page snapshot as the schedule, even if React falls back to string SSR.
+        const facts = querySeed.repertoirePage?.data?.seoEvent;
+        const eventScript = ticketEventScript(ssrMeta?.ssr?.eventBase, facts);
+        if (eventScript) {
+          validUntil = Date.parse(facts.startDate);
+          // Keep the visible date and price consistent in the non-React fallback too.
+          ssrMeta.ssr.beginDateTime = facts.startDate;
+          ssrMeta.ssr.minPrice = facts.offers?.lowPrice ?? null;
+          ssrMeta.ssr.description = facts.description || ssrMeta.ssr.eventBase?.description;
+          html = html.replace(/<\/head>/i, () => eventScript + '</head>');
+        }
         const reactResult = await renderReactTicketsSsr({
-          url: kind === 'ticket' && session ? pathOnly + '?eventDateTime=' + encodeURIComponent(session) : pathOnly,
+          url: kind === 'ticket' && typeof query.eventDateTime === 'string' && query.eventDateTime.trim()
+            ? pathOnly + '?eventDateTime=' + encodeURIComponent(query.eventDateTime.trim()) : pathOnly,
           kind,
           querySeed,
           baseUrl: base,
@@ -587,9 +609,12 @@ export async function seoRenderer(req, res, next) {
       }
     }
     if (!usedReactSsr) {
+      const ssrFragment = await generateSsrContent(pathOnly, ssrMeta);
       html = injectSsrIntoHtml(html, ssrFragment);
+      // A missing ticket keeps its server-rendered error page. A mirror would
+      // duplicate the heading and navigation before JS (and for non-JS clients).
       // Catalog and search keep the complete server content in #root.
-      if (!catalog) {
+      if (!catalog && (!hardNotFound || !pathOnly.startsWith('/ticket/'))) {
         html = injectCrawlMirror(html, ssrFragment);
       }
       console.log('[SSR] ✓', pathOnly, ssrFragment ? '+ content' : '');
@@ -599,11 +624,11 @@ export async function seoRenderer(req, res, next) {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader(
       'Cache-Control',
-      hardNotFound || !allowCache ? 'no-store' : 'public, max-age=60, must-revalidate',
+      hardNotFound || !allowCache ? 'no-store' : publicCacheControl(validUntil),
     );
     res.setHeader('Vary', 'Accept-Encoding');
     res.setHeader('X-BV-SSR-Cache', allowCache && !hardNotFound ? 'MISS' : 'BYPASS');
-    if (allowCache && !hardNotFound) setSsrHtmlCache(pathOnly, html);
+    if (allowCache && !hardNotFound) setSsrHtmlCache(pathOnly, html, '', validUntil);
 
     res.send(html);
   } catch (err) {
@@ -613,10 +638,10 @@ export async function seoRenderer(req, res, next) {
 }
 
 /**
- * @returns {Promise<{ metaTags: string; ssr?: Record<string, unknown> | null }>}
+ * @returns {Promise<{ metaTags: string; querySeed?: Awaited<ReturnType<typeof buildReactTicketsQuerySeed>>; ssr?: Record<string, unknown> | null }>}
  */
-async function generateSeoTags(url) {
-  /** @type {{ metaTags: string; ssr?: Record<string, unknown> | null }} */
+async function generateSeoTags(url, sessionHint, socialBot) {
+  /** @type {{ metaTags: string; querySeed?: Awaited<ReturnType<typeof buildReactTicketsQuerySeed>>; ssr?: Record<string, unknown> | null }} */
   let out = { metaTags: '', ssr: null };
 
   try {
@@ -841,34 +866,28 @@ async function generateSeoTags(url) {
             return { redirect: canon, metaTags: '', ssr: null };
           }
         }
-        const minPrice = repertoireId ? await getCachedMinPrice(repertoireId) : null;
-        const venueFromCtx = (ctx && ctx.venueLabel) || null;
-        const beginFromCtx = (ctx && ctx.beginDateTime) || null;
-        const seoOpts = {
-          minPrice,
-          venueLabel: venueFromCtx,
-          beginDateTime: beginFromCtx,
-        };
-        const catalogSeo =
-          resolveTicketSeo(routeSlug || repertoireId, seoOpts) ||
-          resolveTicketSeo(repertoireId, seoOpts) ||
-          resolveTicketSeo(firstSeg, seoOpts);
-        /** DB seo_*_manual: плейсхолдеры {{when}}/{{price}} → live;
-         *  stale hardcoded дата/цена отбрасывается (иначе «20 ноября» на декабрьском сеансе). */
-        const dbSeoRaw = repertoireId ? await loadEventSeoManual(repertoireId) : null;
-        const beginDateTime = beginFromCtx || catalogSeo?.facts?.beginDateTime || null;
-        const venueLabel =
-          venueFromCtx || catalogSeo?.facts?.venue || null;
-        const hydrateOpts = {
-          minPrice,
-          venueLabel,
-          beginDateTime,
-          defaults: catalogSeo?.facts
-            ? { venue: catalogSeo.facts.venue, beginDateTime: catalogSeo.facts.beginDateTime }
-            : undefined,
-        };
-        const dbSeo = hydrateManualTicketSeo(dbSeoRaw, hydrateOpts);
-        const catalogWins = Boolean(catalogSeo?.preferOverDb);
+        // Resolve once, after canonical redirects. Share /page with the React render.
+        if (!socialBot) {
+          out.querySeed = await buildReactTicketsQuerySeed(url, { ssr: { kind: 'ticket' } }, sessionHint);
+        }
+        // A missing slug is not an empty calendar. Require an explicit API 404
+        // and no successful fallback before returning the existing not-found page.
+        if (!ctx && out.querySeed?.missingTicket && !out.querySeed?.resolveSlug) {
+          return generateSeoTags('/404');
+        }
+        if (!socialBot && !ctx && !out.querySeed?.resolveSlug && !out.querySeed?.repertoirePage) {
+          return { metaTags: '', ssr: { kind: 'unavailable' } };
+        }
+        const page = out.querySeed?.repertoirePage?.data;
+        const facts = page?.seoEvent;
+        const meta = page?.seoMeta ?? ticketPageMeta(
+          page?.context || ctx, facts, await loadEventSeoManual(ticketPool, repertoireId), routeSlug || firstSeg,
+        );
+        if (page) page.seoMeta = meta;
+        const { title, description, h1, keywords: keywordsSrc } = meta;
+        const minPrice = facts?.offers?.lowPrice ?? null;
+        const beginDateTime = facts?.startDate ?? null;
+        const venueLabel = ctx?.venueLabel || null;
         const venueAddress = (ctx && ctx.venueAddress) || null;
         const canonicalPath = publicSlug
           ? `/ticket/${publicSlug}`
@@ -878,48 +897,9 @@ async function generateSeoTags(url) {
               ? `/ticket/${encodeURIComponent(repId)}`
               : '/events';
         const canonical = `${base}${canonicalPath}`;
-        const displayTitle =
-          (ctx && ctx.title) || catalogSeo?.h1 || dbSeo?.h1 || 'Мероприятие';
-        const genreLabel = (ctx && (ctx.genreLabel || ctx.categoryLabel)) || null;
-        // Priority: ads catalog (preferOverDb) → hydrated DB → static TICKET_SEO → auto(live)
-        const title =
-          (catalogWins ? catalogSeo?.title : null) ||
-          dbSeo?.title ||
-          catalogSeo?.title ||
-          composeAutoTicketTitle({
-            displayTitle: (ctx && ctx.title) || displayTitle,
-            minPrice,
-            venueLabel,
-            beginDateTime,
-            genreLabel,
-          });
-        const h1 = (
-          (catalogWins ? catalogSeo?.h1 : null) ||
-          dbSeo?.h1 ||
-          catalogSeo?.h1 ||
-          displayTitle
-        ).slice(0, 80);
-        const lead =
-          (ctx && (ctx.heroLead || ctx.descriptionSnippet) && String(ctx.heroLead || ctx.descriptionSnippet).trim()) ||
-          '';
-        const description = (
-          (catalogWins ? catalogSeo?.description : null) ||
-          dbSeo?.description ||
-          catalogSeo?.description ||
-          composeAutoTicketDescription({
-            displayTitle: (ctx && ctx.title) || displayTitle,
-            minPrice,
-            venueLabel,
-            beginDateTime,
-            lead,
-            genreLabel,
-          })
-        ).slice(0, 160);
-        const keywordsSrc =
-          (catalogWins ? catalogSeo?.keywords : null) ||
-          dbSeo?.keywords ||
-          catalogSeo?.keywords ||
-          '';
+        const displayTitle = ctx?.title || h1;
+        const eventContext = page?.context ?? ctx;
+        const lead = String(eventContext?.heroLead || eventContext?.descriptionSnippet || '').trim();
         const keywordsMeta = keywordsSrc
           ? `\n    <meta name="keywords" content="${escapeHtml(keywordsSrc)}" />`
           : '';
@@ -945,37 +925,17 @@ async function generateSeoTags(url) {
                     : undefined,
               }
             : undefined;
-        const offersJson =
-          minPrice != null
-            ? {
-                '@type': 'AggregateOffer',
-                priceCurrency: 'RUB',
-                lowPrice: Math.round(minPrice),
-                availability: 'https://schema.org/InStock',
-                url: canonical,
-              }
-            : {
-                '@type': 'Offer',
-                url: canonical,
-                availability: 'https://schema.org/InStock',
-                priceCurrency: 'RUB',
-              };
-        const eventJson = ctx && ctx.title
-          ? jsonLdScript({
-              '@context': 'https://schema.org',
-              '@type': 'Event',
-              name: displayTitle,
-              url: canonical,
-              ...(pageImage ? { image: pageImage } : {}),
-              description: description.slice(0, 500),
-              ...(beginDateTime ? { startDate: beginDateTime } : {}),
-              organizer: { '@type': 'Organization', name: brand, url: base },
-              ...(locationJson ? { location: locationJson } : {}),
-              offers: offersJson,
-              eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
-              eventStatus: 'https://schema.org/EventScheduled',
-            })
-          : '';
+        const eventBase = ctx?.title ? {
+          '@context': 'https://schema.org',
+          '@type': 'Event',
+          name: displayTitle,
+          url: canonical,
+          ...(pageImage ? { image: [pageImage] } : {}),
+          description: (lead || displayTitle).slice(0, 500),
+          organizer: { '@type': 'Organization', name: brand, url: base },
+          ...(locationJson ? { location: locationJson } : {}),
+          eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+        } : null;
         const breadcrumb = breadcrumbJsonLd(base, [
           { name: 'Главная', path: '/' },
           { name: 'Афиша', path: '/events' },
@@ -1009,10 +969,10 @@ async function generateSeoTags(url) {
     <meta name="twitter:title" content="${escapeHtml(title)}" />
     <meta name="twitter:description" content="${escapeHtml(description)}" />
     ${breadcrumb}
-    ${eventJson}
     ${faqPageJsonLd(faqItems)}`;
         out.ssr = {
           kind: 'ticket',
+          eventBase,
           title: displayTitle,
           h1,
           description,
@@ -1125,37 +1085,6 @@ async function generateSsrContent(url, seoCtx) {
   if (ssr.kind === 'home') return buildHomeSsrHtml({ events: ssr.events || [] });
   if (ssr.kind === 'landing') return buildStaticLandingSsrHtml(ssr);
   return '';
-}
-
-/** @returns {Promise<{ title?: string, description?: string, keywords?: string, h1?: string, h2?: string } | null>} */
-async function loadEventSeoManual(repertoireId) {
-  const rid = String(repertoireId || '').trim();
-  if (!rid) return null;
-  try {
-    const r = await ticketPool.query(
-      `SELECT seo_title_manual, seo_description_manual, seo_keywords_manual, seo_h1_manual, seo_h2_manual
-       FROM getbilet_events WHERE getbilet_external_id = $1`,
-      [rid],
-    );
-    const row = r.rows[0];
-    if (!row) return null;
-    const title = row.seo_title_manual && String(row.seo_title_manual).trim();
-    const description = row.seo_description_manual && String(row.seo_description_manual).trim();
-    const keywords = row.seo_keywords_manual && String(row.seo_keywords_manual).trim();
-    const h1 = row.seo_h1_manual && String(row.seo_h1_manual).trim();
-    const h2 = row.seo_h2_manual && String(row.seo_h2_manual).trim();
-    if (!title && !description && !h1) return null;
-    return {
-      ...(title ? { title } : {}),
-      ...(description ? { description } : {}),
-      ...(keywords ? { keywords } : {}),
-      ...(h1 ? { h1 } : {}),
-      ...(h2 ? { h2 } : {}),
-    };
-  } catch (e) {
-    if (e && typeof e === 'object' && 'code' in e && e.code === '42703') return null;
-    throw e;
-  }
 }
 
 /** Только DB-кэш офферов — без внешнего API в hot path SSR. Цены как на витрине (наценка + свои места). */
@@ -1359,7 +1288,7 @@ async function fetchRelatedEventsForSsr(excludeId, limit = 6) {
 }
 
 /** Seed React Query for Batch B hydrate (same keys as frontend). */
-async function buildReactTicketsQuerySeed(pathOnly, ssrMeta, session = '') {
+async function buildReactTicketsQuerySeed(pathOnly, ssrMeta, sessionHint) {
   const seed = {};
   const apiBase = process.env.API_INTERNAL_URL || 'http://127.0.0.1:3000';
   const cityId = process.env.VITE_GETBILET_CITY_ID || process.env.GETBILET_CITY_ID || '1';
@@ -1404,6 +1333,8 @@ async function buildReactTicketsQuerySeed(pathOnly, ssrMeta, session = '') {
         const data = await res.json();
         seed.resolveSlug = { slug: firstSeg, data };
         repertoireId = data?.repertoireId || '';
+      } else if (res.status === 404 && (await res.json())?.error === 'not_found') {
+        seed.missingTicket = true;
       }
     } catch (e) {
       console.warn('[SSR] react seed resolve:', e?.message || e);
@@ -1431,9 +1362,10 @@ async function buildReactTicketsQuerySeed(pathOnly, ssrMeta, session = '') {
 
   if (repertoireId) {
     try {
+      const suffix = typeof sessionHint === 'string' && sessionHint.trim()
+        ? '?eventDateTime=' + encodeURIComponent(sessionHint.trim()) : '';
       const res = await fetch(
-        `${apiBase}/api/bilet/repertoire/${encodeURIComponent(repertoireId)}/page` +
-          (session ? '?eventDateTime=' + encodeURIComponent(session) : ''),
+        `${apiBase}/api/bilet/repertoire/${encodeURIComponent(repertoireId)}/page${suffix}`,
         { headers: { Accept: 'application/json', 'Cache-Control': 'no-cache' } },
       );
       if (res.ok) {

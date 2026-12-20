@@ -76,12 +76,10 @@ import {
 } from '../utils/footballStadiumRepertoires.js';
 import { invalidateOffersCache, getOfferListByRepertoireIdCached } from '../services/getbiletOffersCache.js';
 import { getPublicOffersForRepertoire } from '../services/getbiletOffersPublic.js';
+import { loadEventSeoManual, ticketPageMeta } from '../lib/ticket-page-meta.js';
+import { ticketEventDocument } from '../lib/ticket-event-schema.js';
+import { ticketPageSessions } from '../lib/ticket-page-sessions.js';
 import { filterPublicOffersPayload } from '../utils/filterPublicOffersPayload.js';
-import {
-  buildOfferSessionsIndex,
-  filterOffersPayloadBySession,
-  pickDefaultOfferSession,
-} from '../utils/offerSessionsIndex.js';
 import {
   applyGetbiletMarkupToOfferPayload,
   getGetbiletMarkupRuleForRepertoire,
@@ -765,7 +763,7 @@ router.get('/repertoire/:repertoireId/page', async (req, res) => {
         : req.query.session != null
           ? String(req.query.session).trim()
           : '';
-    const [context, offersResult] = await Promise.all([
+    const [context, offersResult, manualSeo] = await Promise.all([
       getRepertoirePublicContext(repertoireId, {
         omitStageSvgMarkup: true,
         fastPath: true,
@@ -779,6 +777,7 @@ router.get('/repertoire/:repertoireId/page', async (req, res) => {
           markupRule: null,
         };
       }),
+      loadEventSeoManual(ticketPool, repertoireId),
     ]);
     if (offersResult.meta?.cache) {
       res.setHeader('X-Getbilet-Offers-Cache', offersResult.meta.cache);
@@ -788,20 +787,19 @@ router.get('/repertoire/:repertoireId/page', async (req, res) => {
       normalizeGetbiletOfferListPayload(offersResult.payload),
       repertoireId,
     );
-    const sessions = buildOfferSessionsIndex(offersFull);
-    const scopedToSession = pickDefaultOfferSession(sessions, eventDateTimeHint || null);
-    const offersPayload = scopedToSession
-      ? filterOffersPayloadBySession(offersFull, scopedToSession)
-      : offersFull;
-    const fullCount = Array.isArray(offersFull?.ResultData) ? offersFull.ResultData.length : 0;
-    const scopedCount = Array.isArray(offersPayload?.ResultData) ? offersPayload.ResultData.length : 0;
+    const { pageContext, sessions, scopedToSession, offersPayload, seoEvent, fullCount } = ticketPageSessions({
+      context, offers: offersFull, cache: offersResult.meta?.cache, hint: eventDateTimeHint,
+    });
+    const scopedCount = offersPayload.ResultData.length;
     return sendPublicJson(
       req,
       res,
       {
-        context,
+        context: pageContext,
         offers: offersPayload,
         sessions,
+        seoEvent: ticketEventDocument(pageContext, seoEvent, repertoireId),
+        seoMeta: ticketPageMeta(context, seoEvent, manualSeo, repertoireId),
         offersMeta: {
           ...(offersResult.meta && typeof offersResult.meta === 'object' ? offersResult.meta : {}),
           scopedToSession,

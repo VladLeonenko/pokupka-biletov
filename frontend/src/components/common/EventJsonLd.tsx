@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import type { TicketEventFacts } from '@/services/biletPublicApi';
 import { getSiteBaseUrl, SITE_BRAND } from '@/config/site';
 
 type Props = {
@@ -6,12 +7,10 @@ type Props = {
   description?: string | null;
   url: string;
   image?: string | null;
-  startDate?: string | null;
-  endDate?: string | null;
+  pending: boolean;
+  facts?: TicketEventFacts | null;
   venueName?: string | null;
   venueAddress?: string | null;
-  minPriceRub?: number | null;
-  currency?: string;
 };
 
 /** schema.org Event + AggregateOffer для /ticket/* */
@@ -20,16 +19,22 @@ export function EventJsonLd({
   description,
   url,
   image,
-  startDate,
-  endDate,
+  pending,
+  facts,
   venueName,
   venueAddress,
-  minPriceRub,
-  currency = 'RUB',
 }: Props) {
   useEffect(() => {
+    const serverScript = document.getElementById('event-jsonld');
+    return () => serverScript?.remove();
+  }, []);
+
+  useEffect(() => {
     const scriptId = 'event-jsonld';
+    // Keep the single SSR node until /page resolves. Never publish placeholder offers.
+    if (pending) return;
     document.getElementById(scriptId)?.remove();
+    if (!facts || !(Date.parse(facts.startDate) > Date.now())) return;
 
     const siteUrl = getSiteBaseUrl();
     const imageUrl = image
@@ -49,23 +54,6 @@ export function EventJsonLd({
           }
         : undefined;
 
-    const offers =
-      minPriceRub != null && minPriceRub > 0
-        ? {
-            '@type': 'AggregateOffer',
-            priceCurrency: currency,
-            lowPrice: String(Math.round(minPriceRub)),
-            availability: 'https://schema.org/InStock',
-            url,
-            seller: { '@type': 'Organization', name: SITE_BRAND, url: siteUrl },
-          }
-        : {
-            '@type': 'Offer',
-            availability: 'https://schema.org/InStock',
-            url,
-            seller: { '@type': 'Organization', name: SITE_BRAND, url: siteUrl },
-          };
-
     const jsonLd: Record<string, unknown> = {
       '@context': 'https://schema.org',
       '@type': 'Event',
@@ -73,36 +61,33 @@ export function EventJsonLd({
       description: description?.trim() || name,
       url,
       eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
-      eventStatus: 'https://schema.org/EventScheduled',
+      ...facts,
       organizer: { '@type': 'Organization', name: SITE_BRAND, url: siteUrl },
-      offers,
+      ...(facts.offers ? { offers: { ...facts.offers, url } } : {}),
       ...(imageUrl ? { image: [imageUrl] } : {}),
-      ...(startDate ? { startDate } : {}),
-      ...(endDate ? { endDate } : {}),
       ...(location ? { location } : {}),
     };
 
     const script = document.createElement('script');
     script.id = scriptId;
     script.type = 'application/ld+json';
-    script.text = JSON.stringify(jsonLd);
+    // Older API versions may still send only the performance fields.
+    script.text = JSON.stringify(facts['@type'] === 'Event' ? facts : jsonLd);
     document.head.appendChild(script);
 
-    return () => {
-      document.getElementById(scriptId)?.remove();
+    // Long-lived tabs must not leave an expired InStock in the document.
+    let timer: number;
+    const expire = () => {
+      const remaining = Date.parse(facts.startDate) - Date.now();
+      if (remaining <= 0) script.remove();
+      else timer = window.setTimeout(expire, Math.min(remaining, 2_147_483_647));
     };
-  }, [
-    name,
-    description,
-    url,
-    image,
-    startDate,
-    endDate,
-    venueName,
-    venueAddress,
-    minPriceRub,
-    currency,
-  ]);
+    expire();
+    return () => {
+      window.clearTimeout(timer);
+      script.remove();
+    };
+  }, [name, description, url, image, pending, facts, venueName, venueAddress]);
 
   return null;
 }

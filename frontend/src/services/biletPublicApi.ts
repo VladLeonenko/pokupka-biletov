@@ -841,7 +841,22 @@ export type RepertoireOfferSession = {
   seatCount: number;
 };
 
+export type TicketEventFacts = {
+  '@type'?: 'Event';
+  startDate: string;
+  eventStatus: string;
+  previousStartDate?: string;
+  offers?: {
+    '@type': 'AggregateOffer';
+    priceCurrency: 'RUB';
+    lowPrice: number;
+    availability: 'https://schema.org/InStock';
+  };
+};
+
 export type RepertoirePageBundle = {
+  seoMeta?: { title: string; description: string; h1?: string };
+  seoEvent?: TicketEventFacts | null;
   context: RepertoireContext;
   offers: unknown;
   /** Календарь сеансов без SeatList — полный индекс, пока offers scoped к одному сеансу. */

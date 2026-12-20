@@ -112,6 +112,7 @@ import {
   resolveHeroSublineForTicketPage,
 } from '@/utils/ticketHeroSubline';
 import { slugify } from '@/utils/slugify';
+import { followOfferRefresh, needsOfferConfirmation, refreshPending } from '@/utils/ticketOfferRefresh';
 import { repertoirePageKey } from '@/utils/repertoirePageKey';
 import { smoothScrollToElement } from '@/utils/smoothScroll';
 import { submitForm } from '@/services/cmsApi';
@@ -271,17 +272,26 @@ function normSessionHintSeg(s: string) {
   return s.replace(/\s+/g, '').trim();
 }
 
+// The supplier sends both ISO timestamps and Moscow wall times without a zone.
+function sessionDate(value: string) {
+  return new Date(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(value) ? value + '+03:00' : value);
+}
+
+function moscowDay(date: Date) {
+  return Math.floor((date.getTime() + 3 * 3600000) / 86400000);
+}
+
 function sessionMatchesHint(entryKey: string, hint: string | null | undefined): boolean {
   if (!hint) return false;
   if (entryKey === hint || normSessionHintSeg(entryKey) === normSessionHintSeg(hint)) return true;
-  const ta = new Date(entryKey).getTime();
-  const tb = new Date(hint).getTime();
+  const ta = sessionDate(entryKey).getTime();
+  const tb = sessionDate(hint).getTime();
   return Number.isFinite(ta) && Number.isFinite(tb) && ta === tb;
 }
 
 function formatSessionCard(dt: string): { time: string; dateLine: string } {
   if (dt === '_') return { time: '—', dateLine: 'Дата уточняется' };
-  const d = new Date(dt);
+  const d = sessionDate(dt);
   if (Number.isNaN(d.getTime())) return { time: '—', dateLine: dt };
   return {
     time: d.toLocaleTimeString('ru-RU', { timeZone: 'Europe/Moscow', hour: '2-digit', minute: '2-digit' }),
@@ -419,13 +429,18 @@ export function TicketCheckoutPage() {
     setUserSessionKey(null);
   }, [repertoireId]);
 
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+
   const {
     data: pageBundle,
     isLoading: pageLoading,
+    isPlaceholderData: pagePlaceholder,
     isError: pageError,
     error: pageErrorObj,
     isSuccess: pageSuccess,
     isFetching: pageFetching,
+    refetch: refetchPage,
   } = useQuery({
     queryKey: repertoirePageKey(repertoireId, userSessionKey ?? sessionHint),
     queryFn: () =>
@@ -440,15 +455,42 @@ export function TicketCheckoutPage() {
     refetchOnWindowFocus: true,
     placeholderData: keepPreviousData,
     retry: 1,
-    refetchInterval: (query) =>
-      query.state.data?.offersMeta?.cache === 'miss_pending' ? 800 : false,
   });
+
+  // Refresh a long-lived tab when the first scheduled show starts, even if a
+  // later date is selected. Keep the requested performance during refetch.
+  const nextStart = pagePlaceholder ? undefined : pageBundle?.sessions?.[0]?.eventDateTime;
+  const eventStart = pagePlaceholder ? undefined : pageBundle?.seoEvent?.startDate;
+  useEffect(() => {
+    const time = nextStart && nextStart !== '_' ? sessionDate(nextStart).getTime() : Date.parse(eventStart || '');
+    if (!Number.isFinite(time) || !repertoireId) return;
+    let timer: number;
+    function refreshAtStart() {
+      const ms = time - Date.now();
+      if (ms <= 0) {
+        void refetchPage({ cancelRefetch: false });
+        return;
+      }
+      timer = window.setTimeout(refreshAtStart, Math.min(ms, 2147483647));
+    }
+    refreshAtStart();
+    return () => window.clearTimeout(timer);
+  }, [nextStart, eventStart, repertoireId, refetchPage]);
+
+  const followRefresh = !pagePlaceholder && !pageBundle?.offersMeta?.ssrOffersOmitted &&
+    refreshPending(pageBundle?.offersMeta?.cache);
+  useEffect(() => {
+    if (!repertoireId || !followRefresh) return;
+    return followOfferRefresh(() => refetchPage({ cancelRefetch: false }));
+  }, [repertoireId, sessionHint, userSessionKey, followRefresh, refetchPage]);
 
   const slugResolving = Boolean(routeSlug && !routeKeyIsId && !slugResolveFetched);
   const ctx = pageBundle?.context;
   const ctxLoading = pageLoading || slugResolving;
   const ctxError = pageError;
-  const raw = pageBundle?.offers;
+  // Keep the calendar and retry loop, but don't list unconfirmed seats or prices.
+  const staleSchedule = needsOfferConfirmation(pageBundle?.offersMeta?.cache);
+  const raw = staleSchedule ? undefined : pageBundle?.offers;
   const waitingForOffers = !pageError && pageBundle?.offersMeta?.ssrOffersOmitted === true;
   const isLoading = pageLoading || waitingForOffers;
   const isError = pageError;
@@ -592,8 +634,8 @@ export function TicketCheckoutPage() {
     entries.sort((a, b) => {
       if (a[0] === '_') return 1;
       if (b[0] === '_') return -1;
-      const ta = new Date(a[0]).getTime();
-      const tb = new Date(b[0]).getTime();
+      const ta = sessionDate(a[0]).getTime();
+      const tb = sessionDate(b[0]).getTime();
       if (Number.isFinite(ta) && Number.isFinite(tb) && ta !== tb) return ta - tb;
       return String(a[0]).localeCompare(String(b[0]));
     });
@@ -733,8 +775,7 @@ export function TicketCheckoutPage() {
   }, [allSessionsSorted, sessionHint]);
 
   const selectedSessionKey =
-    userSessionKey ??
-    pageBundle?.offersMeta?.scopedToSession ??
+    (pagePlaceholder ? userSessionKey : pageBundle?.offersMeta?.scopedToSession) ??
     defaultSessionKey;
   const setSelectedSessionKey = setUserSessionKey;
   const [mapDialogOpen, setMapDialogOpen] = useState(false);
@@ -1186,15 +1227,12 @@ export function TicketCheckoutPage() {
     return `${n} сеансов`;
   }, [allSessionsSorted.length]);
 
-  const minPriceHero = useMemo(() => {
-    const fromSessions = (pageBundle?.sessions ?? [])
-      .filter(sessionHasListedSeats)
-      .map((s) => s.minPrice)
-      .filter((n): n is number => n != null && Number.isFinite(n) && n > 0);
-    if (fromSessions.length > 0) return Math.min(...fromSessions);
-    if (listableOffers.length > 0 && Number.isFinite(pb.min) && pb.min > 0) return pb.min;
-    return null;
-  }, [pageBundle?.sessions, listableOffers.length, pb.min]);
+  // The hero and JSON-LD must describe the same verified performance.
+  const currentPage = pagePlaceholder || pageError ? undefined : pageBundle;
+  // The SSR payload deliberately omits seat rows. Only the API count or an
+  // unconfirmed source can establish request mode before hydration.
+  const requestOnly = Boolean(currentPage && (staleSchedule || currentPage.offersMeta?.offersFullCount === 0));
+  const minPriceHero = currentPage?.seoEvent?.offers?.lowPrice ?? null;
 
   const isSupercupSportCheckout = isSupercupNnRepertoire(repertoireId);
 
@@ -1206,13 +1244,9 @@ export function TicketCheckoutPage() {
     if (!isSupercupSportCheckout) return null;
     const dt = allSessionsSorted[0]?.[0];
     if (!dt || dt === '_') return null;
-    const eventDay = new Date(dt);
+    const eventDay = sessionDate(dt);
     if (Number.isNaN(eventDay.getTime())) return null;
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const target = new Date(eventDay);
-    target.setHours(0, 0, 0, 0);
-    const diff = Math.ceil((target.getTime() - today.getTime()) / 86400000);
+    const diff = moscowDay(eventDay) - moscowDay(new Date());
     if (diff < 0) return 'Матч прошёл';
     if (diff === 0) return 'Сегодня';
     if (diff === 1) return 'Остался 1 день';
@@ -1240,13 +1274,9 @@ export function TicketCheckoutPage() {
       resolvedEventFromSlug?.isoDate ||
       null;
     if (!iso || iso === '_') return null;
-    const eventDay = new Date(iso);
+    const eventDay = sessionDate(iso);
     if (Number.isNaN(eventDay.getTime())) return null;
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const target = new Date(eventDay);
-    target.setHours(0, 0, 0, 0);
-    const diff = Math.ceil((target.getTime() - today.getTime()) / 86400000);
+    const diff = moscowDay(eventDay) - moscowDay(new Date());
     if (diff < 0 || diff > 3) return null;
     if (diff === 0) return 'Сегодня';
     if (diff === 1) return 'Завтра';
@@ -1416,10 +1446,11 @@ export function TicketCheckoutPage() {
 
   /** Смена сеанса: keepPreviousData ещё держит чужой EventDateTime — не рисуем чужие места. */
   const sessionOffersPending = useMemo(() => {
+    if (waitingForOffers) return true;
     if (!pageFetching || !selectedSessionKey || selectedSessionKey === '_') return false;
     if (offers.length === 0) return true;
     return !(offers as OfferRow[]).some((o) => (o.EventDateTime ?? '_') === selectedSessionKey);
-  }, [pageFetching, selectedSessionKey, offers]);
+  }, [waitingForOffers, pageFetching, selectedSessionKey, offers]);
 
   /** Ключ сеанса для карты: без офферов используем «_», чтобы отрисовать подложку без выбора даты. */
   const hallMapSessionKey = useMemo(() => {
@@ -1504,9 +1535,9 @@ export function TicketCheckoutPage() {
   const mapSessionShortDate = useMemo(() => {
     const dt = hallMapSessionKey;
     if (!dt || dt === '_') return null;
-    const d = new Date(dt);
+    const d = sessionDate(dt);
     if (Number.isNaN(d.getTime())) return null;
-    return d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' });
+    return d.toLocaleDateString('ru-RU', { timeZone: 'Europe/Moscow', day: '2-digit', month: '2-digit' });
   }, [hallMapSessionKey]);
 
   const categoryPreviewImageUrl = useMemo(
@@ -1647,7 +1678,8 @@ export function TicketCheckoutPage() {
     });
   }, []);
 
-  // Keep the requested performance while the seat map and live offers load.
+  // До ответа /page в DOM есть только начало расписания. Запоминаем намерение,
+  // а цель прокрутки выбираем после появления схемы или подтверждения режима списка.
   const [seatPickKey, setSeatPickKey] = useState<string | null>(null);
   const seatPickPending = seatPickKey === location.key;
 
@@ -1656,14 +1688,21 @@ export function TicketCheckoutPage() {
   }, [location.key, location.hash]);
 
   useEffect(() => {
-    if (!seatPickPending || !repertoireId || ctxLoading || isLoading || !hallMapLoadSettled || sessionOffersPending) return;
+    if (!seatPickPending || !repertoireId || ctxLoading) return;
+    if (requestOnly ? isLoading : !hallMapLoadSettled || sessionOffersPending) return;
     const frame = requestAnimationFrame(() => {
-      const target = (showHallMapShell && hallMapRef.current) || document.getElementById('ticket-places-and-prices');
-      if (target) smoothScrollToElement(target, { offsetExtra: 16, minMs: 720, maxMs: 1500 });
+      const target = requestOnly
+        ? document.getElementById('ticket-request')
+        : showHallMapShell
+          ? hallMapRef.current
+          : document.getElementById('ticket-places-and-prices');
+      if (target) {
+        smoothScrollToElement(target, { offsetExtra: 16, minMs: 720, maxMs: 1500 });
+      }
       setSeatPickKey(null);
     });
     return () => cancelAnimationFrame(frame);
-  }, [seatPickPending, repertoireId, ctxLoading, isLoading, hallMapLoadSettled, sessionOffersPending, showHallMapShell]);
+  }, [seatPickPending, repertoireId, ctxLoading, hallMapLoadSettled, sessionOffersPending, showHallMapShell, requestOnly, isLoading]);
 
   const ogImage = absoluteUrl(origin, coverUrl || posterSideUrl);
 
@@ -1680,12 +1719,15 @@ export function TicketCheckoutPage() {
     const pub = (ctx?.publicSlug || resolvedEventFromSlug?.publicSlug || '').trim().toLowerCase();
     if (pub && !looksLikeGetbiletId(pub)) return pub;
     const rid = repertoireId.trim();
+    // SSR and sitemap use the ID until the server publishes a routable slug.
+    if (routeKeyIsId && rid) return rid;
     if (rid && looksLikeManualTicketRouteKey(rid)) return rid.toLowerCase();
     if (routeSlugIsManual && routeSlug) return routeSlug.trim().toLowerCase();
     return slugify(canonicalSourceTitle) || 'event';
   }, [
     ctx?.publicSlug,
     resolvedEventFromSlug?.publicSlug,
+    routeKeyIsId,
     repertoireId,
     routeSlug,
     routeSlugIsManual,
@@ -1760,7 +1802,7 @@ export function TicketCheckoutPage() {
     setShowAllOfferRows(false);
   }, [repertoireId]);
 
-  /** Канонический URL: только /ticket/:slug, без id GetBilet в пути. */
+  /** Используем опубликованный адрес карточки, сохраняя параметры и якорь. */
   useEffect(() => {
     if (typeof window === 'undefined') return;
     if (!routeKey || !canonicalSourceTitle || canonicalSlug === 'event') return;
@@ -1785,14 +1827,13 @@ export function TicketCheckoutPage() {
     navigate,
   ]);
 
+  const pageMeta = currentPage?.seoMeta;
   const catalogSeo = useMemo(() => {
+    const facts = currentPage?.seoEvent;
     const opts = {
-      minPrice: minPriceHero,
+      minPrice: facts?.offers?.lowPrice ?? null,
       venueLabel: ctx?.venueLabel ?? null,
-      beginDateTime:
-        ctx?.beginDateTime ??
-        resolvedEventFromSlug?.isoDate ??
-        null,
+      beginDateTime: facts?.startDate ?? null,
     };
     const keys = [canonicalSlug, repertoireId, routeKey].filter(Boolean) as string[];
     for (const k of keys) {
@@ -1804,22 +1845,23 @@ export function TicketCheckoutPage() {
     canonicalSlug,
     repertoireId,
     routeKey,
-    minPriceHero,
+    currentPage?.seoEvent,
     ctx?.venueLabel,
-    ctx?.beginDateTime,
-    resolvedEventFromSlug?.isoDate,
   ]);
 
-  const heroH1 = catalogSeo?.h1 || displayTitle;
+  const heroH1 = pageMeta?.h1 || catalogSeo?.h1 || displayTitle;
 
   return (
     <>
       <SeoMetaTags
+        noindexFollow={Boolean(searchStrForCanonical)}
         title={
+          pageMeta?.title ||
           catalogSeo?.title ||
           `Купить билеты на ${displayTitle}`
         }
         description={
+          pageMeta?.description ||
           catalogSeo?.description ||
           (ctx?.heroLead?.trim() || ctx?.descriptionSnippet?.trim())?.slice(0, 160) ||
           'Выберите места на схеме зала, оформите заказ онлайн и получите электронный билет сразу после оплаты.'
@@ -1830,24 +1872,13 @@ export function TicketCheckoutPage() {
       />
       <EventJsonLd
         name={displayTitle}
-        description={
-          catalogSeo?.description ||
-          ctx?.heroLead?.trim() ||
-          ctx?.descriptionSnippet?.trim() ||
-          null
-        }
+        description={ctx?.heroLead?.trim() || ctx?.descriptionSnippet?.trim() || null}
         url={origin ? `${origin}${canonicalTicketPath}` : canonicalTicketPath}
         image={ogImage}
-        startDate={
-          hallMapSessionKey && hallMapSessionKey !== '_'
-            ? hallMapSessionKey
-            : ctx?.beginDateTime ||
-              resolvedEventFromSlug?.isoDate ||
-              null
-        }
+        pending={!pageBundle && !pageError}
+        facts={pagePlaceholder || pageError ? null : pageBundle?.seoEvent}
         venueName={mergedVenue || null}
         venueAddress={mergedVenueAddress || null}
-        minPriceRub={minPriceHero}
       />
       <Box className={styles.page}>
         <div className={`${styles.hero} ${isSupercupSportCheckout ? styles.heroSport : ''}`}>
@@ -1948,7 +1979,11 @@ export function TicketCheckoutPage() {
                 <p className={styles.heroTrust} aria-label="Доверие">
                   {minPriceHero != null
                     ? 'Места в наличии · Оплата онлайн · Электронный билет · Поддержка'
-                    : 'Оплата онлайн · Электронный билет · Поддержка'}
+                    : staleSchedule
+                      ? 'Цены и наличие мест требуют уточнения'
+                      : requestOnly
+                        ? 'Сейчас нет доступных предложений'
+                        : 'Оплата онлайн · Электронный билет · Поддержка'}
                 </p>
                 <div className={styles.heroCtaRow}>
                   {/* Before hydration the browser keeps #hall and the current session.
@@ -1969,7 +2004,7 @@ export function TicketCheckoutPage() {
                     }}
                     aria-busy={seatPickPending}
                   >
-                    {seatPickPending ? 'Загрузка мест…' : 'Выбрать места'}
+                    {requestOnly ? 'Запросить билеты' : seatPickPending ? 'Загрузка мест…' : 'Выбрать места'}
                   </a>
                   <button
                     type="button"
@@ -2056,7 +2091,7 @@ export function TicketCheckoutPage() {
                   ) : null}
                   <div className={styles.scheduleStrip}>
                     {allSessionsSorted.map(([dt, rows]) => {
-                      const minP = minPriceForOffers(rows);
+                      const minP = staleSchedule ? null : minPriceForOffers(rows);
                       const { time, dateLine } = formatSessionCard(dt);
                       const selected = selectedSessionKey === dt;
                       return (
@@ -2140,7 +2175,6 @@ export function TicketCheckoutPage() {
                     <Suspense fallback={<HallMapLoadingPane />}>
                       {mountHallInteractive ? (
                         <TicketHallInteractiveBlock
-                          trialSession={hallMapSessionKey}
                           hallSvgHtml={hallSvg!}
                           layoutJson={layoutJsonForStage}
                           stageExternalId={stageIdEff}
@@ -2353,7 +2387,7 @@ export function TicketCheckoutPage() {
           )}
 
           {!isLoading && !isError && (offers.length === 0 || zonePreorderHall) && (
-            <Paper className={styles.ticketRequestCard} elevation={0}>
+            <Paper id="ticket-request" className={styles.ticketRequestCard} elevation={0}>
               <div className={styles.ticketRequestCopy}>
                 <Typography variant="h6" component="h2" sx={{ fontWeight: 800, mb: 1 }}>
                   {offers.length > 0 && zonePreorderHall
@@ -2363,7 +2397,9 @@ export function TicketCheckoutPage() {
                 <Typography variant="body2" sx={{ color: 'rgba(28,27,25,0.68)', lineHeight: 1.65 }}>
                   {offers.length > 0 && zonePreorderHall
                     ? 'На схеме сектора, которые уже можно забронировать: партер, амфитеатр, бельэтаж, ярус или ложа. Нужен другой сектор, ложа целиком или больше мест — оставьте заявку, вернёмся с вариантом и ценой.'
-                    : 'Сейчас на сайте нет доступных предложений по этому мероприятию. Это не всегда значит, что билетов нет: мы можем уточнить наличие и вернуться с вариантами по цене и местам.'}
+                    : staleSchedule
+                      ? 'Актуальное наличие пока не подтверждено. Оставьте заявку, чтобы уточнить цены и места.'
+                      : 'Сейчас на сайте нет доступных предложений по этому мероприятию. Это не всегда значит, что билетов нет: мы можем уточнить наличие и вернуться с вариантами по цене и местам.'}
                 </Typography>
               </div>
 
@@ -2467,7 +2503,7 @@ export function TicketCheckoutPage() {
                 {groupedOfferRowsForList.map(([dt, rows]) => (
                   <Paper key={dt} className={styles.session} elevation={0} sx={{ mb: 1.5 }}>
                     <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 1.5 }}>
-                      {dt === '_' ? 'Дата уточняется' : new Date(dt).toLocaleString('ru-RU')}
+                      {dt === '_' ? 'Дата уточняется' : sessionDate(dt).toLocaleString('ru-RU', { timeZone: 'Europe/Moscow' })}
                     </Typography>
                     <div className={styles.mapGrid}>
                       {rows.map((row) => {
@@ -2555,7 +2591,7 @@ export function TicketCheckoutPage() {
                   {groupedOfferRowsForList.map(([dt, rows]) => (
                     <Paper key={dt} className={styles.session} elevation={0} sx={{ mb: 1.5 }}>
                       <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 1.5 }}>
-                        {dt === '_' ? 'Дата уточняется' : new Date(dt).toLocaleString('ru-RU')}
+                        {dt === '_' ? 'Дата уточняется' : sessionDate(dt).toLocaleString('ru-RU', { timeZone: 'Europe/Moscow' })}
                       </Typography>
                       <div className={styles.mapGrid}>
                         {rows.map((row) => {
@@ -2641,16 +2677,18 @@ export function TicketCheckoutPage() {
             )
           )}
 
-          <Suspense fallback={null}>
-            <TicketCheckoutPageExtras
-              repertoireId={repertoireId}
-              displayTitle={displayTitle}
-            descriptionSnippet={ctx?.descriptionSnippet}
-            venueLabel={mergedVenue}
-              venueAddress={mergedVenueAddress}
-              hasDescriptionInHero={Boolean(heroLeadDisplay?.trim())}
-            />
-          </Suspense>
+          {mounted && (
+            <Suspense fallback={null}>
+              <TicketCheckoutPageExtras
+                repertoireId={repertoireId}
+                displayTitle={displayTitle}
+                descriptionSnippet={ctx?.descriptionSnippet}
+                venueLabel={mergedVenue}
+                venueAddress={mergedVenueAddress}
+                hasDescriptionInHero={Boolean(heroLeadDisplay?.trim())}
+              />
+            </Suspense>
+          )}
         </Box>
 
         <Dialog
@@ -2695,7 +2733,7 @@ export function TicketCheckoutPage() {
                 </Typography>
               ) : noOffersAfterFetch ? (
                 <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.25 }}>
-                  Нет доступных предложений — показана схема площадки.
+                  {staleSchedule ? 'Наличие мест требует уточнения.' : 'Нет доступных предложений — показана схема площадки.'}
                 </Typography>
               ) : null}
             </Box>
@@ -2747,7 +2785,7 @@ export function TicketCheckoutPage() {
                   >
                     {allSessionsSorted.map(([dt]) => (
                       <MenuItem key={dt} value={dt}>
-                        {dt === '_' ? 'Дата уточняется' : new Date(dt).toLocaleString('ru-RU')}
+                        {dt === '_' ? 'Дата уточняется' : sessionDate(dt).toLocaleString('ru-RU', { timeZone: 'Europe/Moscow' })}
                       </MenuItem>
                     ))}
                   </Select>

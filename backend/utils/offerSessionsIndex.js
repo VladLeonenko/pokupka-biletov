@@ -1,3 +1,5 @@
+import { ticketInstant } from './ticketInstant.js';
+
 /**
  * Индекс сеансов по ResultData GetBilet — для календаря без полных SeatList.
  * @param {unknown} payload
@@ -34,8 +36,8 @@ export function buildOfferSessionsIndex(payload) {
   list.sort((a, b) => {
     if (a.eventDateTime === '_') return 1;
     if (b.eventDateTime === '_') return -1;
-    const ta = Date.parse(a.eventDateTime);
-    const tb = Date.parse(b.eventDateTime);
+    const ta = ticketInstant(a.eventDateTime);
+    const tb = ticketInstant(b.eventDateTime);
     if (Number.isFinite(ta) && Number.isFinite(tb) && ta !== tb) return ta - tb;
     return a.eventDateTime.localeCompare(b.eventDateTime);
   });
@@ -54,7 +56,7 @@ export function filterOffersPayloadBySession(payload, eventDateTime) {
   const filtered = rows.filter((row) => {
     if (!row || typeof row !== 'object') return false;
     const o = /** @type {Record<string, unknown>} */ (row);
-    const dt = String(o.EventDateTime ?? o.eventDateTime ?? '').trim() || '_';
+    const dt = String(o.EventDateTime ?? o.eventDateTime ?? o.BeginDateTime ?? o.beginDateTime ?? '').trim() || '_';
     return dt === want;
   });
   return { ...payload, ResultData: filtered };
@@ -63,29 +65,26 @@ export function filterOffersPayloadBySession(payload, eventDateTime) {
 /**
  * @param {{ eventDateTime: string }[]} sessions
  * @param {string | null | undefined} hint
+ * @param {number} [now]
  */
-export function pickDefaultOfferSession(sessions, hint) {
+export function pickDefaultOfferSession(sessions, hint, now = Date.now()) {
   if (!Array.isArray(sessions) || sessions.length === 0) return null;
+  sessions = sessions.filter(s => s.eventDateTime === '_' || ticketInstant(s.eventDateTime) > now);
+  if (!sessions.length) return null;
   const h = String(hint ?? '').trim();
   if (h) {
     const exact = sessions.find((s) => s.eventDateTime === h);
     if (exact) return exact.eventDateTime;
-    const hMs = Date.parse(h);
+    const hMs = ticketInstant(h);
     if (Number.isFinite(hMs)) {
       const near = sessions.find((s) => {
-        const t = Date.parse(s.eventDateTime);
+        const t = ticketInstant(s.eventDateTime);
         return Number.isFinite(t) && Math.abs(t - hMs) < 120_000;
       });
       if (near) return near.eventDateTime;
     }
   }
-  const now = Date.now();
-  const upcoming = sessions.find((s) => {
-    if (s.eventDateTime === '_') return false;
-    const t = Date.parse(s.eventDateTime);
-    return Number.isFinite(t) && t >= now - 3 * 3600_000;
-  });
-  return (upcoming || sessions[0]).eventDateTime;
+  return sessions[0].eventDateTime;
 }
 
 /** @param {Record<string, unknown>} o */
