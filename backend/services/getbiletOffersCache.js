@@ -141,6 +141,34 @@ async function fetchUpsert(repertoireId) {
   return p;
 }
 
+// Wait only for the existing refresh budget. A fallback payload from fetchUpsert
+// is not proof of freshness. Re-read the stored timestamp before trusting it.
+async function refreshedPageRow(repertoireId) {
+  let timer;
+  try {
+    return await Promise.race([
+      fetchUpsert(repertoireId).then(async () => {
+        const { rows } = await ticketPool.query(
+          'SELECT payload_json, fetched_at FROM getbilet_repertoire_offers_cache WHERE repertoire_external_id = $1',
+          [repertoireId],
+        );
+        const row = rows[0];
+        const stamp = new Date(row?.fetched_at).getTime();
+        const ageMs = Date.now() - stamp;
+        if (row?.payload_json && ageMs >= 0 && ageMs < softTtlMs()) {
+          return { data: row.payload_json, meta: { cache: 'hit', ageMs, expiresAt: stamp + softTtlMs() } };
+        }
+        return null;
+      }),
+      new Promise(resolve => { timer = setTimeout(() => resolve(null), 650); }),
+    ]);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function scheduleBackgroundRefresh(repertoireId) {
   void isDbManualRepertoireKey(repertoireId).then((manual) => {
     if (manual) return;
@@ -237,13 +265,18 @@ export async function getOfferListByRepertoireIdCached(repertoireId, opts = {}) 
 
   const ageMs = Date.now() - new Date(row.fetched_at).getTime();
   if (ageMs < softTtlMs()) {
-    return { data: row.payload_json, meta: { cache: 'hit', ageMs } };
+    return { data: row.payload_json, meta: { cache: 'hit', ageMs, expiresAt: new Date(row.fetched_at).getTime() + softTtlMs() } };
   }
 
   if (await isDbManualRepertoireKey(repertoireId)) {
     return { data: row.payload_json, meta: { cache: 'manual_stale', ageMs } };
   }
 
-  scheduleBackgroundRefresh(repertoireId);
+  if (opts.waitForPage && !cacheOnly) {
+    const refreshed = await refreshedPageRow(repertoireId);
+    if (refreshed) return refreshed;
+  } else {
+    scheduleBackgroundRefresh(repertoireId);
+  }
   return { data: row.payload_json, meta: { cache: 'stale', ageMs } };
 }

@@ -769,7 +769,7 @@ router.get('/repertoire/:repertoireId/page', async (req, res) => {
         fastPath: true,
         skipCache: forceRefresh,
       }),
-      getPublicOffersForRepertoire(repertoireId, { forceRefresh }).catch((e) => {
+      getPublicOffersForRepertoire(repertoireId, { forceRefresh, waitForPage: true }).catch((e) => {
         console.error('[getbilet] page offers:', repertoireId, e instanceof Error ? e.message : e);
         return {
           payload: { Success: true, Method: 'GetOfferListByRepertoireId', ResultData: [] },

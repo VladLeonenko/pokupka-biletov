@@ -584,6 +584,11 @@ export async function seoRenderer(req, res, next) {
           ssrMeta.ssr.description = facts.description || ssrMeta.ssr.eventBase?.description;
           html = html.replace(/<\/head>/i, () => eventScript + '</head>');
         }
+        const snapshot = querySeed.repertoirePage?.data?.offersMeta;
+        if (kind === 'ticket') {
+          if (Number.isFinite(snapshot?.expiresAt)) validUntil = Math.min(validUntil, snapshot.expiresAt);
+          if (!snapshot || ['stale', 'miss_pending', 'error'].includes(snapshot.cache)) validUntil = 0;
+        }
         const reactResult = await renderReactTicketsSsr({
           url: kind === 'ticket' && typeof query.eventDateTime === 'string' && query.eventDateTime.trim()
             ? pathOnly + '?eventDateTime=' + encodeURIComponent(query.eventDateTime.trim()) : pathOnly,
