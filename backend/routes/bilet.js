@@ -31,6 +31,7 @@ import {
   loadCatalogActionsFromDatabase,
   mergePinnedCatalogCacheIntoActions,
 } from '../services/getbiletCatalogSync.js';
+import { homeCatalogSlice } from '../services/catalogSessions.js';
 import { filterUpcomingCatalogActions } from '../services/getbiletPublicCatalogFilter.js';
 import {
   buildResolveHitFromRepertoireId,
@@ -1236,7 +1237,7 @@ router.get('/home', async (req, res) => {
     const bypass = req.query.refresh === '1' || req.query.fresh === '1';
     const { data } = await getOrLoadEventsPayloadForPublic(req, { bypass });
     const actions = await attachPublicSlugs(
-      compactActions(data?.actions, Number(process.env.GETBILET_HOME_EVENTS_LIMIT || 120)),
+      homeCatalogSlice(compactActions(data?.actions, Infinity), Number(process.env.GETBILET_HOME_EVENTS_LIMIT || 120)),
     );
     return sendPublicJson(req, res, {
       actions,

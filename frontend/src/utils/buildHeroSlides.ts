@@ -8,7 +8,6 @@ import {
   featuredHeroImageUrl,
   heroSlideImageUrl,
   isFeaturedHeroActive,
-  isFeaturedHeroEventTitle,
   isFeaturedHeroHref,
   isFeaturedHeroSlideId,
   isLegacyFeaturedHeroHref,
@@ -94,35 +93,32 @@ function eventToSlide(ev: NormalizedBiletEvent, shapeIdx: number): HeroSlideView
 
 function cmsToSlide(c: CmsHeroSlide, i: number, events: NormalizedBiletEvent[]): HeroSlideView {
   const ev = c.ticketId ? findEventForHeroSlide(events, c.ticketId) : undefined;
-  const baseTitle = c.title || ev?.title || 'Событие';
-  const lines = ev ? eventDateLines(ev) : { lineLeft: '—', lineRight: format(new Date(), 'MM.yyyy') };
+  if (ev) {
+    return {
+      ...eventToSlide(ev, i),
+      visualShape: c.visualShape ?? SHAPES[i % SHAPES.length],
+      ctaLabel: c.ctaLabel?.trim() || 'КУПИТЬ БИЛЕТ',
+    };
+  }
+  // Non-ticket promotions keep their editorial text and destination together.
+  const baseTitle = c.title || 'Событие';
   const title = baseTitle.toUpperCase();
-  const evWhen = ev ? whenLine(ev) : '';
-  const venueLabel = ev ? venueFromApiOnly(ev.venue) : null;
-  const venueAddress = ev ? venueFromApiOnly(ev.venueAddress) : null;
-  const autoTags = [evWhen || null, ev?.isPremiere ? 'ПРЕМЬЕРА' : null, ev?.age, ev?.genre]
-    .filter(Boolean)
-    .join(' · ');
-  const tags = c.tags?.trim() || autoTags;
-  const lineLeft = c.lineLeft ?? lines.lineLeft;
-  const lineRight = c.lineRight ?? lines.lineRight;
-  const imageUrl =
-    heroSlideImageUrl(ev, c.imageUrl) ??
-    heroSlideImageUrl(ev) ??
-    (ev ? resolveEventCoverUrl(ev) : resolveEventCoverUrl({ title: baseTitle }));
-  const id = c.ticketId ? String(c.ticketId) : `cms-${i}`;
-  const ticketHref = c.ctaHref || (ev ? ticketCheckoutHref(ev) : '/events');
+  const tags = c.tags?.trim() || '';
+  const lineLeft = c.lineLeft ?? '—';
+  const lineRight = c.lineRight ?? format(new Date(), 'MM.yyyy');
+  const imageUrl = c.imageUrl?.trim() || resolveEventCoverUrl({ title: baseTitle });
+  const id = 'cms-' + i;
+  const ticketHref = c.ctaHref || '/events';
   const shape: HeroVisualShape = c.visualShape ?? SHAPES[i % SHAPES.length];
   return {
     id,
     title,
     imageUrl,
     tags,
-    venueLabel,
-    venueAddress: venueAddress || null,
-    description: slideDescription(ev),
-    author: c.author ?? ev?.author,
-    director: c.director ?? ev?.director,
+    venueLabel: null,
+    venueAddress: null,
+    author: c.author,
+    director: c.director,
     lineLeft,
     lineRight,
     visualShape: shape,
@@ -138,19 +134,13 @@ function padSlides(slides: HeroSlideView[]): HeroSlideView[] {
 }
 
 function findFeaturedEvent(events: NormalizedBiletEvent[]): NormalizedBiletEvent | undefined {
-  const wantRep = FEATURED_HERO_REPERTOIRE_ID.toLowerCase();
-  return events.find((ev) => {
-    const rep = String(ev.repertoireId ?? '').trim().toLowerCase();
-    if (rep === wantRep) return true;
-    if (String(ev.id).toLowerCase().includes(wantRep)) return true;
-    if (isFeaturedHeroEventTitle(ev.title)) return true;
-    return false;
-  });
+  return events.find(ev =>
+    (ev.repertoireId?.trim() || ev.id.split('::')[0]) === FEATURED_HERO_REPERTOIRE_ID
+  );
 }
 
 function isDuplicateFeatured(slide: HeroSlideView): boolean {
   if (isFeaturedHeroSlideId(slide.id) || isFeaturedHeroHref(slide.ticketHref)) return true;
-  if (isFeaturedHeroEventTitle(slide.title)) return true;
   if (isLegacyFeaturedHeroSlideId(slide.id) || isLegacyFeaturedHeroHref(slide.ticketHref)) return true;
   return false;
 }
@@ -158,42 +148,19 @@ function isDuplicateFeatured(slide: HeroSlideView): boolean {
 const FEATURED_HERO_DESCRIPTION =
   'Балет Чайковского на Исторической сцене Большого театра: оркестр, кордебалет и праздничный зал на Театральной площади.';
 
-function featuredFallbackSlide(): HeroSlideView {
-  return {
-    id: FEATURED_HERO_SLUG,
-    title: 'ЩЕЛКУНЧИК',
-    imageUrl: featuredHeroImageUrl(null),
-    tags: '18.12.2026 — 10.01.2027 · БАЛЕТ · 6+',
-    venueLabel: 'БОЛЬШОЙ ТЕАТР — ИСТОРИЧЕСКАЯ СЦЕНА',
-    venueAddress: 'Театральная пл., 1, Москва',
-    description: FEATURED_HERO_DESCRIPTION,
-    lineLeft: '18',
-    lineRight: '12.2026',
-    visualShape: 'shard',
-    ticketHref: FEATURED_HERO_HREF,
-    ctaLabel: 'КУПИТЬ БИЛЕТ',
-  };
-}
-
-/** Первый слайд hero всегда «Щелкунчик» (Большой, сезон дек–янв). */
+// Never borrow another venue's slide when the featured series has ended.
 function withFeaturedFirst(slides: HeroSlideView[], events: NormalizedBiletEvent[]): HeroSlideView[] {
-  if (!isFeaturedHeroActive()) return slides;
-
-  const featuredEv = findFeaturedEvent(events);
-  const fromEvent = featuredEv ? eventToSlide(featuredEv, 0) : null;
-  const featured: HeroSlideView = fromEvent
-    ? {
-        ...fromEvent,
-        id: FEATURED_HERO_SLUG,
-        title: 'ЩЕЛКУНЧИК',
-        imageUrl: featuredHeroImageUrl(featuredEv),
-        description: fromEvent.description || FEATURED_HERO_DESCRIPTION,
-        ticketHref: FEATURED_HERO_HREF,
-      }
-    : featuredFallbackSlide();
-
-  const rest = slides.filter((s) => !isDuplicateFeatured(s));
-  return padSlides([featured, ...rest]);
+  const featuredEv = isFeaturedHeroActive() ? findFeaturedEvent(events) : undefined;
+  const rest = slides.filter(s => !isDuplicateFeatured(s));
+  if (!featuredEv) return padSlides(rest);
+  const event = eventToSlide(featuredEv, 0);
+  return padSlides([{
+    ...event,
+    id: FEATURED_HERO_SLUG,
+    imageUrl: featuredHeroImageUrl(featuredEv),
+    description: FEATURED_HERO_DESCRIPTION,
+    ticketHref: FEATURED_HERO_HREF,
+  }, ...rest]);
 }
 
 /** Слайды hero: при непустом heroSlides в CMS — они; иначе из событий API */
@@ -203,9 +170,12 @@ export function buildHeroSlides(
 ): HeroSlideView[] {
   let slides: HeroSlideView[];
   if (cmsSlides && cmsSlides.length > 0) {
-    slides = padSlides(cmsSlides.map((c, i) => cmsToSlide(c, i, events)));
+    slides = cmsSlides
+      .filter(c => !c.ticketId || findEventForHeroSlide(events, c.ticketId))
+      .map((c, i) => cmsToSlide(c, i, events));
+    if (!slides.length) slides = events.slice(0, 5).map(eventToSlide);
   } else {
-    slides = padSlides(events.slice(0, 5).map((ev, i) => eventToSlide(ev, i)));
+    slides = events.slice(0, 5).map(eventToSlide);
   }
   return withFeaturedFirst(slides, events);
 }

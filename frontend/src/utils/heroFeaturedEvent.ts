@@ -44,12 +44,6 @@ export function isFeaturedHeroActive(): boolean {
   return true;
 }
 
-export function isFeaturedHeroEventTitle(title: string | undefined): boolean {
-  const t = String(title || '').trim();
-  if (!t) return false;
-  return /щелкунчик/i.test(t) || /новогодн\w*\s+балет\s+чайковского/i.test(t);
-}
-
 function matchesSlugOrRep(id: string, slug: string, rep: string): boolean {
   const s = id.toLowerCase();
   if (rep && s === rep.toLowerCase()) return true;
@@ -65,20 +59,14 @@ export function isLegacyFeaturedHeroSlideId(id: string | undefined): boolean {
 }
 
 export function isFeaturedHeroSlideId(id: string | undefined): boolean {
-  const s = String(id ?? '').trim().toLowerCase();
-  if (!s) return false;
-  if (FEATURED_HERO_REPERTOIRE_ID && matchesSlugOrRep(s, FEATURED_HERO_SLUG, FEATURED_HERO_REPERTOIRE_ID)) {
-    return true;
-  }
-  return s.includes(FEATURED_HERO_SLUG);
+  const key = id?.trim().toLowerCase().split('::')[0];
+  return key === FEATURED_HERO_REPERTOIRE_ID || key === FEATURED_HERO_PUBLIC_SLUG;
 }
 
 export function isFeaturedHeroHref(href: string | undefined): boolean {
-  const h = String(href ?? '').toLowerCase();
-  if (h.includes('schelkunchik-bolshoy') || h.includes('shelkunchik-bolshoi')) return true;
-  if (h.includes(FEATURED_HERO_SLUG)) return true;
-  if (FEATURED_HERO_REPERTOIRE_ID && h.includes(FEATURED_HERO_REPERTOIRE_ID.toLowerCase())) return true;
-  return false;
+  const path = href?.trim().toLowerCase().split(/[?#]/)[0].replace(/\/$/, '');
+  return path === FEATURED_HERO_HREF || path === '/ticket/' + FEATURED_HERO_SLUG ||
+    path === '/ticket/shelkunchik-bolshoi';
 }
 
 export function isLegacyFeaturedHeroHref(href: string | undefined): boolean {

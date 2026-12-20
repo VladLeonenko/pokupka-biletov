@@ -5,6 +5,7 @@
  * ответа GetBilet и снова появиться — последний известный payload и карточка остаются в БД.
  */
 
+import { restoreCatalogSessions } from './catalogSessions.js';
 import ticketPool from '../ticketDb.js';
 import { restV2BuildEventsCatalog, expandCatalogActionsWithOfferSessions, shouldExpandCatalogSessions } from './getbiletRestV2.js';
 import { enrichRestV2CatalogActions } from './getbiletEnrich.js';
@@ -157,7 +158,8 @@ export async function loadCatalogActionsFromDatabase() {
   const expandOnDbRead =
     process.env.GETBILET_DB_CATALOG_EXPAND_SESSIONS === '1' && shouldExpandCatalogSessions();
   const forEnrich = expandOnDbRead ? await expandCatalogActionsWithOfferSessions(actions) : actions;
-  return enrichRestV2CatalogActions(forEnrich);
+  const enriched = await enrichRestV2CatalogActions(forEnrich);
+  return restoreCatalogSessions(enriched, ticketPool);
 }
 
 /**
