@@ -233,10 +233,11 @@ const prepaid = {
 function verifyPreorder(answer) {
   assert.match(answer.text, /предзаказы по предоплате/);
   assert.match(answer.text, /только после успешного выкупа/);
-  assert.match(answer.text, /гарантировать билеты, сектор, ряд или места рядом нельзя/);
+  assert.match(answer.text, /Гарантируем выбранный уровень мест/);
+  assert.match(answer.text, /Сам выкуп и места рядом заранее не гарантируем/);
   assert.doesNotMatch(
     answer.text,
-    /₽|\d|партер|балкон|уточнит менеджер|закреп|пришлём|наличии|брон|в продаже|рядом будут/i,
+    /₽|\d|уточнит менеджер|закреп|пришлём|наличии|брон|в продаже|рядом будут/i,
   );
   assert.equal(answer.links, undefined);
   assert.equal(answer.state.total, undefined);
@@ -308,14 +309,267 @@ test('Старое предложение аннулируется при сле
   assert.equal(await ask('Беру', manager.state, prepaid), null);
 });
 
-test('Предоплата: старое описание не обещает выдачу после оплаты, другие события не меняются',async()=>{
-  const {preorderDescription}=await import('../lib/nutcrackerPreorder.js');
-  const text='Семьям с детьми от шести лет и гостям Москвы: даты и зоны видны сразу, а электронный билет приходит на почту после оплаты.';
-  const pack={totalChars:text.length,sections:[{paragraphs:[text]}]};
-  const updated=preorderDescription(big.id,pack);
-  assert.match(updated.sections[0].paragraphs[0],/гарантировать места рядом нельзя/);
-  assert.equal(updated.sections[0].paragraphs[0].length,updated.totalChars);
-  assert.equal(preorderDescription('other',pack),pack);
-  assert.equal(pack.sections[0].paragraphs[0],text);
-  assert.deepEqual(preorderDescription(big.id,updated),updated);
+test('Предоплата: старое описание не обещает выдачу после оплаты, другие события не меняются', async () => {
+  const { preorderDescription } = await import('../lib/nutcrackerPreorder.js');
+  const text =
+    'Семьям с детьми от шести лет и гостям Москвы: даты и зоны видны сразу, а электронный билет приходит на почту после оплаты.';
+  const pack = { totalChars: text.length, sections: [{ paragraphs: [text] }] };
+  const updated = preorderDescription(big.id, pack);
+  assert.match(updated.sections[0].paragraphs[0], /гарантировать места рядом нельзя/);
+  assert.equal(updated.sections[0].paragraphs[0].length, updated.totalChars);
+  assert.equal(preorderDescription('other', pack), pack);
+  assert.equal(pack.sections[0].paragraphs[0], text);
+  assert.deepEqual(preorderDescription(big.id, updated), updated);
+});
+
+const nut = {
+  sessions: [raw],
+  ...big,
+  address: 'Театральная пл., 1',
+  subtitle: '6+',
+  facts: [{ label: 'Музыка', value: 'Пётр Чайковский' }],
+};
+const otherNut = {
+  ...big,
+  id: 'kremlin',
+  slug: 'schelkunchik-kremlevskiy-dvorets',
+  venue: 'Кремлевский дворец',
+  address: 'Адрес Кремля',
+};
+const drama = {
+  sessions: [raw],
+  ...event,
+  title: 'Гамлет',
+  slug: 'gamlet-mht',
+  venue: 'МХТ им. Чехова',
+  genre: 'Спектакль · Трагедия · 16+',
+  facts: [{ label: 'Режиссёр', value: 'Режиссёр из карточки' }],
+};
+const opera = {
+  sessions: [raw],
+  title: 'Евгений Онегин',
+  id: 'opera',
+  slug: 'evgeniy-onegin-bolshoy',
+  venue: big.venue,
+  subtitle: '12+',
+};
+const shows = [
+  nut,
+  otherNut,
+  drama,
+  opera,
+  { ...opera, id: 'stage', slug: 'evgeniy-onegin-vahtangova', venue: 'Театр им. Вахтангова', genre: 'Опера' },
+];
+const guide = (message, previous = {}, pageUrl = '/events', extra = {}) =>
+  ask(message, previous, { pageUrl, catalog: async () => shows, ...extra });
+
+test('Уровень гарантирован, точный ряд и соседство неизвестны, на балконах только первые ряды', async () => {
+  const a = await guide('Щелкун в ГАБТ, пару мест в амфике рядышком');
+  verifyPreorder(a);
+  assert.equal(a.state.zone, 'амфитеатр');
+  assert.equal(a.state.count, 2);
+  assert.equal(a.state.together, true);
+  const b = await guide('На балконе какой ряд?', a.state);
+  assert.match(b.text, /только первые ряды/);
+  assert.match(b.text, /Стараемся выкупить лучшие места/);
+  assert.match(b.text, /только после успешного выкупа/);
+  assert.doesNotMatch(b.text, /ряд [0-9]|места будут|сектор не гарантируем/);
+  assert.equal(b.state.zone, 'амфитеатр');
+  const c = await guide('Тогда хочу балкон', b.state);
+  assert.equal((await guide('Беру', c.state)).state.zone, 'балкон');
+});
+test('Предзаказ не мешает узнать возраст, адрес и композитора', async () => {
+  const a = await guide('Щелкунчик в ГАБТ, чей это балет, кто композитор?');
+  assert.match(a.text, /Чайковский/);
+  const b = await guide('А возраст и адрес?', a.state);
+  assert.match(b.text, /6\+/);
+  assert.match(b.text, /Театральная/);
+  assert.equal(b.state.step, 'preorder');
+  assert.equal((await guide('Пустят с ребенком 5 лет?', b.state)).state.step, 'manager');
+});
+test('Кремль отделён от Большого при уточнении площадки', async () => {
+  const start = await guide('Щелкунчик');
+  const reply = await guide('В ГКД, какой адрес?', start.state);
+  assert.equal(reply.state.eventId, otherNut.id);
+  assert.match(reply.text, /Адрес Кремля/);
+  assert.doesNotMatch(reply.text, /предоплат/);
+});
+test('Репертуар различает произведение и постановку, не доверяет одиночной метке', async () => {
+  assert.match((await guide('Евгений Онегин в Большом, это опера?')).text, /— опера/);
+  assert.match((await guide('Евгений Онегин у Вахтангова, это опера?')).text, /— спектакль/);
+  assert.match((await guide('Кто режиссёр Гамлета?', {}, '/ticket/gamlet-mht')).text, /из карточки/);
+});
+test('Подбор по интересам, выбор номером и уточнение без повторного ввода названия', async () => {
+  const a = await guide('Что посоветуете для первого похода в театр?');
+  assert.equal(a.links.length, 2);
+  const b = await guide('Второй', a.state);
+  assert.equal(b.state.eventId, opera.id);
+  assert.equal(b.state.count, undefined);
+  assert.match((await guide('Про что?', b.state)).text, /Татьяны/);
+  const c = await guide('Хочу на балет в Большой');
+  assert.equal(c.links.length, 1);
+  assert.equal((await guide('Щелкунчик', c.state)).state.step, 'preorder');
+});
+test('Семейный подбор не предлагает неподходящий или неизвестный возраст', async () => {
+  const a = await guide('Что посмотреть с детьми?');
+  assert.equal(a.state.step, 'childAge');
+  const b = await guide('7', a.state);
+  assert.deepEqual(
+    b.links.map((x) => x.href),
+    ['/ticket/' + nut.slug],
+  );
+  assert.equal(b.state.count, undefined);
+  assert.match(b.text, /6\+/);
+  assert.equal((await guide('5 лет', a.state)).state.step, 'manager');
+  assert.equal((await guide('Что посмотреть с ребенком 5 лет?')).state.step, 'manager');
+});
+test('Справка без обращения к остаткам и возврат к подбору с тем же количеством', async () => {
+  let calls = 0;
+  const inventory = async () => {
+    calls++;
+    return offers(row);
+  };
+  const a = await guide(
+    'Пара мест на завтра. Чем отличается партер от амфитеатра?',
+    {},
+    '/ticket/gamlet-mht',
+    { inventory },
+  );
+  assert.match(a.text, /Амфитеатр/);
+  assert.match(a.text, /Партер/);
+  assert.equal(a.state.zone, undefined);
+  assert.equal(calls, 0);
+  const b = await guide('Давайте партер', a.state, '/ticket/gamlet-mht', { inventory });
+  assert.equal(b.state.total, 7000);
+  assert.equal(calls, 1);
+});
+test('Словарь не превращает вопрос в обещание видимости или наличия', async () => {
+  for (const word of [
+    'бенуар',
+    'кордебалет',
+    'либретто',
+    'галёрка',
+    'антракт',
+    'бельэтаж',
+    'капустник',
+    'суртитры',
+  ]) {
+    const a = await guide('Что такое ' + word + '?');
+    assert.match(a.text, new RegExp(word, 'i'));
+    assert.equal(a.links, undefined);
+  }
+});
+test('Противоречивый возраст, точный состав, длительность и условия входа требуют проверки', async () => {
+  for (const text of [
+    'Со скольки лет?',
+    'Кто играет сегодня?',
+    'Сколько длится спектакль?',
+    'Есть ли антракт?',
+    'Пустят с ребенком?',
+    'Можно без билета?',
+  ]) {
+    const a = await guide(text, {}, '/ticket/gamlet-mht', {
+      catalog: async () => [{ ...drama, subtitle: '6+' }],
+    });
+    assert.equal(a.state.step, 'manager');
+    assert.doesNotMatch(a.text, /6\+|16\+/);
+  }
+});
+
+test('Семантический подбор ограничен опубликованными постановками, поддерживает продолжение', async () => {
+  const comedy = {
+    ...drama,
+    id: 'comedy',
+    slug: 'mademuazel-nitush-vahtangova',
+    title: 'Мадемуазель Нитуш',
+    venue: 'Театр им. Вахтангова',
+  };
+  const predict = async () => ({ intent: 'laugh', score: 0.8, margin: 0.2 });
+  const config = { catalog: async () => [...shows, comedy], predict };
+  const a = await guide('Очень хочется посмеяться от души', {}, '/events', config);
+  assert.deepEqual(
+    a.links.map((x) => x.href),
+    ['/ticket/' + comedy.slug],
+  );
+  const b = await guide('Первый', a.state, '/events', config);
+  assert.equal(b.state.eventId, comedy.id);
+  const c = await guide('Что там за история, только не спойлерите', b.state, '/events', {
+    ...config,
+    predict: async () => ({ intent: 'story', score: 0.8, margin: 0.2 }),
+  });
+  assert.match(c.text, /воспитанница/i);
+  assert.equal(c.state.eventId, comedy.id);
+});
+test('Предоплата и гарантия уровня сохраняются для вопросов о видимости', async () => {
+  const a = await guide('Хочу видеть мимику артистов', {}, '/ticket/' + nut.slug, {
+    predict: async () => ({ intent: 'faces', score: 0.8, margin: 0.1 }),
+  });
+  assert.match(a.text, /мимику/);
+  assert.match(a.text, /Гарантируем выбранный уровень/);
+  assert.match(a.text, /после успешного выкупа/);
+  assert.equal(a.state.step, 'preorder');
+  assert.equal(a.links, undefined);
+});
+test('Модель не изменяет заказ, цену и наличие, не получает контакты', async () => {
+  let called = 0;
+  const predict = async () => {
+    called++;
+    return { intent: 'laugh', score: 1, margin: 1 };
+  };
+  for (const q of [
+    'Два билета в партер на завтра',
+    'Беру, телефон +7 000 000 00 00',
+    'Когда пришлете мой заказ?',
+    'Моя почта test@example.com',
+  ]) {
+    await guide(q, {}, '/events', { predict });
+  }
+  assert.equal(called, 0);
+  const a = await ask('Два билета на завтра', {}, { predict });
+  assert.equal(a.state.total, 7000);
+});
+test('Сбой ИИ, слабое совпадение и неизвестный ответ безопасно возвращают обычный сценарий', async () => {
+  const q = 'Что есть в Большом театре?';
+  for (const result of [
+    null,
+    { intent: 'laugh', score: 0.99, margin: 0.1 },
+    { intent: 'view', score: 0.1, margin: 0 },
+    { intent: '__proto__', score: 1, margin: 1 },
+    new Error('offline'),
+  ]) {
+    const a = await guide(q, {}, '/events', {
+      predict: async () => {
+        if (result instanceof Error) throw result;
+        return result;
+      },
+    });
+    assert.equal(a.state.step, 'venue');
+  }
+});
+test('В рекомендациях только будущие сеансы с подходящей датой, кэш не подтверждает наличие', async () => {
+  const catalog = async () => [
+    { ...nut, sessions: ['2026-10-28T15:00:00Z'] },
+    { ...otherNut, sessions: [] },
+    opera,
+  ];
+  const a = await guide('Что посоветуете на завтра?', {}, '/events', { catalog });
+  assert.deepEqual(
+    a.links.map((x) => x.href),
+    ['/ticket/' + opera.slug],
+  );
+  assert.doesNotMatch(a.text, /в наличии|₽/);
+  for (const q of ['Что посоветуете на сегодня?', 'Что посоветуете на 27 декабря?']) {
+    const b = await guide(q, {}, '/events', { catalog });
+    assert.equal(b.links, undefined);
+  }
+});
+test('Вопрос о сцене не является запросом цены или остатков', async () => {
+  let inventoryCalls = 0;
+  const a = await guide('А кто будет на сцене в этот вечер?', {}, '/ticket/gamlet-mht', {
+    inventory: async () => {
+      inventoryCalls++;
+    },
+  });
+  assert.equal(inventoryCalls, 0);
+  assert.match(a.text, /Состав/);
 });

@@ -10,6 +10,8 @@ import { getChatWidgetTheme } from '@/utils/ticketWidgetTheme';
 const QUICK_QUESTIONS = [
   'Подобрать билеты',
   'Два места рядом',
+  'Что посоветуете в театре?',
+  'Где лучше сесть?',
   'Не пришёл билет',
   'Проблема с оплатой',
   'Хочу вернуть билет',
@@ -208,7 +210,7 @@ export function ChatWidget({ clientName, clientEmail, clientPhone }: ChatWidgetP
                 {prepaid ? PREORDER_TERMS : 'Я виртуальный консультант. Напишите название события или задайте вопрос о заказе.'}
               </Typography>
               <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-                {(prepaid ? ['Как работает предзаказ?', 'Можно ли сесть рядом?', 'Я уже оплатил предзаказ', 'Позвать менеджера'] : QUICK_QUESTIONS).map((q) => (
+                {(prepaid ? ['Как работает предзаказ?', 'Какой будет обзор?', 'Можно ли сесть рядом?', 'Я уже оплатил предзаказ', 'Позвать менеджера'] : QUICK_QUESTIONS).map((q) => (
                   <Button
                     key={q}
                     size="small"

@@ -1,3 +1,4 @@
+import { createTheatreAI } from '../lib/theatreAI.js';
 import { replyToClient } from '../lib/chatSalesReply.js';
 import { publishedEvents, liveInventory } from '../services/chatTicketInventory.js';
 import express from 'express';
@@ -33,6 +34,8 @@ const upload = multer({
   storage,
   limits: { fileSize: 10 * 1024 * 1024 } // 10MB
 });
+
+const theatreAI = process.env.TICKET_CHAT_AI === '0' ? null : createTheatreAI();
 
 const TICKET_REPLIES = [
   {
@@ -119,7 +122,7 @@ router.post('/public/send', async (req, res) => {
 
     const sent = messageResult.rows[0];
     const botResponse = await replyToClient(pool, sent, {
-      catalog: publishedEvents, inventory: liveInventory, support: ticketReply,
+      catalog: publishedEvents, inventory: liveInventory, support: ticketReply, predict: theatreAI?.predict,
     }).catch(() => {
       console.warn('[chat] Не удалось сохранить ответ консультанта');
       return null;

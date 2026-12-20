@@ -12,14 +12,27 @@ export async function publishedEvents() {
   const { rows } = await ticketPool.query(`
     SELECT e.getbilet_external_id::text AS id,
       coalesce(nullif(trim(e.public_slug), ''), e.getbilet_external_id::text) AS slug,
-      coalesce(nullif(trim(e.title_manual), ''), c.title) AS title, e.venue_manual AS venue
+      coalesce(nullif(trim(e.title_manual), ''), c.title) AS title, coalesce(nullif(trim(e.venue_manual), ''), c.venue) AS venue,
+      coalesce(nullif(trim(e.venue_address_manual), ''), c.address) AS address,
+      e.card_subtitle_manual AS subtitle, e.description_pack_json::jsonb->'eventMeta' AS facts,
+      e.description_pack_json::jsonb->>'heroKicker' AS genre,
+      e.description_pack_json::jsonb->>'heroLead' AS intro,
+      e.description_pack_json::jsonb->>'heroSubline' AS subline,
+      c.age, c.kind,
+      ARRAY(SELECT DISTINCT coalesce(o->>'EventDateTime',o->>'eventDateTime',o->>'BeginDateTime')
+        FROM getbilet_repertoire_offers_cache dates
+        CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(dates.payload_json::jsonb->'ResultData')='array'
+          THEN dates.payload_json::jsonb->'ResultData' ELSE '[]'::jsonb END) o
+        WHERE dates.repertoire_external_id=e.getbilet_external_id) AS sessions
     FROM getbilet_events e
     LEFT JOIN LATERAL (
-      SELECT coalesce(payload_json->>'Name', payload_json->>'name') AS title
+      SELECT coalesce(payload_json->>'Name', payload_json->>'name') AS title,
+        payload_json->>'PlaceName' AS venue, payload_json->>'PlaceAddress' AS address,
+        payload_json->>'Age' AS age, payload_json->>'GenreName' AS kind
       FROM getbilet_catalog_cache
       WHERE repertoire_external_id = e.getbilet_external_id
       ORDER BY synced_at DESC LIMIT 1
-    ) c ON nullif(trim(e.title_manual), '') IS NULL
+    ) c ON true
     WHERE e.is_published AND NOT coalesce(e.storefront_hidden, false)
     ORDER BY e.updated_at DESC`);
   return rows.filter(
