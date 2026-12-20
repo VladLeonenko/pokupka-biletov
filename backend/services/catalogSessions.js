@@ -78,9 +78,14 @@ export async function restoreCatalogSessions(actions, pool, now = Date.now()) {
 }
 
 // Keep one performance in the small home feed even on busy days.
-export function homeCatalogSlice(sorted, limit) {
-  const result = sorted.slice(0, Math.max(1, limit));
-  const featured = sorted.find(row => (row.repertoireId || row.id?.split('::')[0]) === 'novogodniy-balet-chaykovskogo-2026-12');
+export function homeCatalogSlice(sorted, limit, now = Date.now()) {
+  // Unlike the calendar, the rotating banner must not advertise a show already underway.
+  const upcoming = sorted.filter(row => {
+    const time = start(row);
+    return !Number.isFinite(time) || time > now;
+  });
+  const result = upcoming.slice(0, Math.max(1, limit));
+  const featured = upcoming.find(row => (row.repertoireId || row.id?.split('::')[0]) === 'novogodniy-balet-chaykovskogo-2026-12');
   if (featured && !result.includes(featured)) result[result.length - 1] = featured;
   return result;
 }

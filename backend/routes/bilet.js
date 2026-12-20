@@ -338,7 +338,7 @@ function compactGetbiletAction(row) {
     HeroDescription: pickPublicString(row, ['HeroDescription', 'heroDescription']),
     PlaceName: pickPublicString(row, ['PlaceName', 'placeName', 'venueName', 'VenueName', 'venue']),
     PlaceAddress: pickPublicString(row, ['PlaceAddress', 'placeAddress', 'venueAddress', 'VenueAddress']),
-    genreName: pickPublicString(row, ['genreName', 'genre', 'Genre', 'categoryName', 'Category']),
+    genreName: pickPublicString(row, ['genreName', 'GenreName', 'genre', 'Genre', 'categoryName', 'Category']),
     ageLimit: pickPublicString(row, ['age', 'ageLimit', 'Age', 'restriction', 'AgeLimit']),
     beginDateTime: pickPublicString(row, ['beginDateTime', 'beginDate', 'dateTime', 'date', 'Date']),
     startDateTime: pickPublicString(row, ['startDateTime', 'isoDate', 'BeginDateTime', 'EventDateTime']),

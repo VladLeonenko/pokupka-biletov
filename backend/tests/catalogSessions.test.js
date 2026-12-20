@@ -51,3 +51,10 @@ test('an earlier show today never hides the next expanded show', async () => {
   const future = {...card,EventDateTime:next,vitrineRowId:'later'};
   assert.deepEqual(await restoreCatalogSessions([started,future],null,now),[future]);
 });
+
+test('home skips a performance that started today even if it is the featured one', () => {
+  const started = { repertoireId:id, startDateTime:'2026-12-20T17:00' };
+  const later = { repertoireId:id, beginDateTime:'2026-12-20T18:00' };
+  assert.deepEqual(homeCatalogSlice([started,later],1,now),[later]);
+  assert.deepEqual(homeCatalogSlice([started],1,now),[]);
+});
