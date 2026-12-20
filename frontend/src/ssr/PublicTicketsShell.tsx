@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type ComponentType, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { CacheProvider, type EmotionCache } from '@emotion/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Route, Routes, useLocation } from 'react-router-dom';
@@ -63,6 +63,25 @@ function LeaveReactSsrShell() {
   );
 }
 
+// Keep the initial server and browser trees identical. A chat chunk failure
+// must not take the ticket selection page down with it.
+function HydratedTicketChat() {
+  const [Widget, setWidget] = useState<ComponentType | null>(null);
+  useEffect(() => {
+    let active = true;
+    const timer = window.setTimeout(() => {
+      import('@/components/chat/ChatWidget')
+        .then(({ ChatWidget }) => { if (active) setWidget(() => ChatWidget); })
+        .catch(() => console.warn('[chat] Не удалось загрузить виджет'));
+    }, 1200);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, []);
+  return Widget ? <Widget /> : null;
+}
+
 function TicketsThemeBoot() {
   /** Sync до paint — иначе Raleway из global.css переживает первый кадр. */
   if (typeof document !== 'undefined') {
@@ -91,6 +110,7 @@ export function PublicTicketsShell({ emotionCache, queryClient, routes }: Props)
                 </Routes>
                 <TicketsFooter />
                 <TicketCartStickyBar />
+                <HydratedTicketChat />
                 <CookieConsentProvider />
               </ToastProvider>
             </TicketCartProvider>

@@ -40,7 +40,7 @@ if [ "${2:-}" = "--chat-only" ]; then
   git merge-base --is-ancestor "$base" HEAD
   while IFS= read -r file; do
     case "$file" in
-      backend/lib/chatSalesReply.js|backend/lib/ticketConsultant.js|backend/services/chatTicketInventory.js|backend/routes/chat.js|backend/scripts/ticket-consultant.test.mjs|frontend/src/components/chat/ChatWidget.tsx|frontend/src/pages/chat/ChatViewPage.tsx|frontend/src/services/chatApi.ts|scripts/deploy-via-git.sh) ;;
+      backend/lib/chatSalesReply.js|backend/lib/ticketConsultant.js|backend/services/chatTicketInventory.js|backend/routes/chat.js|backend/scripts/ticket-consultant.test.mjs|frontend/src/components/chat/ChatWidget.tsx|frontend/src/pages/chat/ChatViewPage.tsx|frontend/src/services/chatApi.ts|frontend/src/ssr/PublicTicketsShell.tsx|scripts/deploy-via-git.sh) ;;
       *) echo "Unexpected release file: $file"; exit 1 ;;
     esac
     git diff --quiet HEAD -- "$file"
