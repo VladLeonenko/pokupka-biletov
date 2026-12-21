@@ -1,3 +1,4 @@
+import { hasProductionPlans, productionPlan } from '../services/additionalHallPlans.js';
 import { shalomMainMap } from '../services/shalomMainStage.js';
 import { isSimonovskaya, vakhtangovAdditionalMap } from '../services/vakhtangovAdditionalStages.js';
 import express from 'express';
@@ -643,6 +644,7 @@ router.get('/stage/:stageId/map', async (req, res) => {
     if (alternate) return sendPublicJson(req,res,alternate,{ cacheSeconds:60, staleSeconds:120 });
     const repertoireId =
       typeof req.query.repertoireId === 'string' ? req.query.repertoireId.trim() : '';
+    if (hasProductionPlans(stageId)) return sendPublicJson(req, res, productionPlan(stageId, repertoireId), { cacheSeconds: 60, staleSeconds: 120 });
     const forcedMapKey = footballStadiumStageMapKeyForRepertoire(repertoireId);
     const lookupKey =
       forcedMapKey || (await resolveStageMapLookupExternalId(stageId, repertoireId));
