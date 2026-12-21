@@ -29,11 +29,12 @@ BRANCH="${1:-main}"
 echo "🚀 Деплой через git (ветка: $BRANCH)"
 echo ""
 
-# Chat or seating release. Run after a fast-forward to the reviewed main commit.
+# Chat, seating or venue copy release. Run after a fast-forward to the reviewed main commit.
 # Keep the current site live while building. No migrations, seeds or monitor restarts.
-if [[ "${2:-}" == "--chat-only" || "${2:-}" == "--halls-only" ]]; then
+if [[ "${2:-}" == "--chat-only" || "${2:-}" == "--halls-only" || "${2:-}" == "--venue-copy-only" ]]; then
   scope=chat
   if [[ "$2" == "--halls-only" ]]; then scope=halls; fi
+  if [[ "$2" == "--venue-copy-only" ]]; then scope=venue-copy; fi
   base="${3:?previous commit required}"
   [[ "$BRANCH" == main && "$(git branch --show-current)" == main ]]
   [[ "$base" =~ ^[0-9a-f]{40}$ ]]
@@ -41,6 +42,14 @@ if [[ "${2:-}" == "--chat-only" || "${2:-}" == "--halls-only" ]]; then
   test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
   git merge-base --is-ancestor "$base" HEAD
   while IFS= read -r file; do
+    if [[ "$scope" == venue-copy ]]; then
+      case "$file" in
+        backend/lib/venue-landing-seo.js|frontend/src/utils/venueLandingCopy.ts|scripts/deploy-via-git.sh) ;;
+        *) echo "Unexpected release file: $file"; exit 1 ;;
+      esac
+      git diff --quiet HEAD -- "$file"
+      continue
+    fi
     if [[ "$scope" == halls ]]; then
       case "$file" in
         .cursor/rules/git-sync.mdc|.cursor/rules/vps-deploy-auto.mdc|backend/routes/bilet.js|backend/services/repertoirePublicContext.js|backend/services/stageMapLookup.js|backend/services/vakhtangovMainStageMap.js|backend/services/liveArenaLyube.js|backend/services/additionalHallPlans.js|backend/tests/additionalHallPlans.test.js|backend/services/shalomMainStage.js|backend/tests/shalomMainStage.test.js|backend/services/vakhtangovAdditionalStages.js|backend/tests/vakhtangovAdditionalStages.test.js|\
@@ -61,6 +70,8 @@ if [[ "${2:-}" == "--chat-only" || "${2:-}" == "--halls-only" ]]; then
   done < <(git diff --name-only "$base" HEAD)
   if [[ "$scope" == halls ]]; then
     node --test backend/tests/vakhtangovAdditionalStages.test.js backend/tests/shalomMainStage.test.js backend/tests/additionalHallPlans.test.js
+  elif [[ "$scope" == venue-copy ]]; then
+    node --check backend/lib/venue-landing-seo.js
   else
     node --test backend/scripts/ticket-consultant.test.mjs
   fi
