@@ -29,9 +29,23 @@ BRANCH="${1:-main}"
 echo "🚀 Деплой через git (ветка: $BRANCH)"
 echo ""
 
+# PostgreSQL shares the system disk on Biletvsem. A staged release has used
+# ~450 MiB, plus transient build output. Leave at least 1 GiB for live writes.
+check_release_space() {
+  local required_kib="$1" path available
+  for path in /var/tmp "$PROJECT_ROOT"; do
+    available=$(df -Pk "$path" | awk 'NR==2 {print $4}')
+    if [[ ! "$available" =~ ^[0-9]+$ ]] || (( available < required_kib )); then
+      echo "Release stopped: need ${required_kib} KiB free on $path, found ${available:-unknown}." >&2
+      return 1
+    fi
+  done
+}
+
 # Chat, seating or venue copy release. Run after a fast-forward to the reviewed main commit.
 # Keep the current site live while building. No migrations, seeds or monitor restarts.
 if [[ "${2:-}" == "--chat-only" || "${2:-}" == "--halls-only" || "${2:-}" == "--venue-copy-only" ]]; then
+  check_release_space 2097152
   scope=chat
   if [[ "$2" == "--halls-only" ]]; then scope=halls; fi
   if [[ "$2" == "--venue-copy-only" ]]; then scope=venue-copy; fi
@@ -88,6 +102,7 @@ if [[ "${2:-}" == "--chat-only" || "${2:-}" == "--halls-only" || "${2:-}" == "--
   test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
   # Retain old lazy chunks for tabs opened before the release.
   cp -an frontend/dist/assets/. "$stage/frontend/dist/assets/"
+  check_release_space 1048576
   chown -R www-data:www-data "$stage/frontend/dist" "$stage/frontend/dist-ssr"
   for bundle in dist-ssr dist; do
     mv "frontend/$bundle" "$stage/$bundle"
