@@ -43,7 +43,7 @@ if [[ "${2:-}" == "--chat-only" || "${2:-}" == "--halls-only" ]]; then
   while IFS= read -r file; do
     if [[ "$scope" == halls ]]; then
       case "$file" in
-        backend/routes/bilet.js|backend/services/repertoirePublicContext.js|backend/services/stageMapLookup.js|backend/services/vakhtangovMainStageMap.js|backend/services/vakhtangovAdditionalStages.js|backend/tests/vakhtangovAdditionalStages.test.js|\
+        .cursor/rules/git-sync.mdc|.cursor/rules/vps-deploy-auto.mdc|backend/routes/bilet.js|backend/services/repertoirePublicContext.js|backend/services/stageMapLookup.js|backend/services/vakhtangovMainStageMap.js|backend/services/vakhtangovAdditionalStages.js|backend/tests/vakhtangovAdditionalStages.test.js|\
         frontend/scripts/check-unmapped-seats.mjs|frontend/src/components/tickets/TicketHallInteractiveBlock.tsx|frontend/src/components/tickets/UnmappedSeats.tsx|frontend/src/components/tickets/UnmappedSeats.module.css|\
         frontend/src/components/tickets/trial/Trial.tsx|frontend/src/components/tickets/trial/choices.ts|frontend/src/pages/public/TicketCheckoutPage.tsx|frontend/src/utils/svgNativeSeatLayout.ts|\
         frontend/src/utils/hallIntegrity.test.ts|frontend/src/utils/mhtSeatAliases.ts|frontend/src/utils/mhtSeatAliases.test.ts|frontend/src/utils/performanceHall.ts|frontend/src/utils/performanceHall.test.ts|\

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {vakhtangovAdditionalMap, NEW_STAGE, STUDIO} from '../services/vakhtangovAdditionalStages.js';
+import {isSimonovskaya, vakhtangovAdditionalMap, NEW_STAGE, STUDIO} from '../services/vakhtangovAdditionalStages.js';
 
 for(const [id,count,rows] of [[NEW_STAGE,217,12],[STUDIO,35,5]]) {
   test('Separate plan '+id,()=>{
@@ -27,4 +27,14 @@ for(const [id,count,rows] of [[NEW_STAGE,217,12],[STUDIO,35,5]]) {
 test('Other stages remain untouched',()=>{
   assert.equal(vakhtangovAdditionalMap('5f3dedaa08192a003157dc6d'),null);
   assert.equal(vakhtangovAdditionalMap(null),null);
+});
+
+test('Simonovskaya IDs stay separate from the main, New and Studio stages',()=>{
+  for (const id of ['5f3def9308192a003157dc78', '67166acb58f79d00302775b4', '5f3deede08192a003157dc74']) {
+    assert.equal(isSimonovskaya(id),true);
+    assert.equal(vakhtangovAdditionalMap(id),null);
+  }
+  for (const id of [NEW_STAGE, STUDIO, '5f3dedaa08192a003157dc6d', null]) {
+    assert.equal(isSimonovskaya(id),false);
+  }
 });

@@ -1,4 +1,4 @@
-import { vakhtangovAdditionalMap } from '../services/vakhtangovAdditionalStages.js';
+import { isSimonovskaya, vakhtangovAdditionalMap } from '../services/vakhtangovAdditionalStages.js';
 import { preorderDescription } from '../lib/nutcrackerPreorder.js';
 /**
  * Публичный контекст мероприятия по repertoire id: медиа из кэша/getbilet_events и схема зала.
@@ -828,6 +828,8 @@ export async function getRepertoirePublicContext(repertoireId, opts = {}) {
     venueResolved,
   );
 
+  // Discard venue-level fallbacks, retain a future exact stage plan.
+  if (isSimonovskaya(stageId) && stageMap?.stage_external_id !== stageId) stageMap = null;
   const externalPlanUrl =
     stageMap && typeof stageMap.external_plan_url === 'string' && stageMap.external_plan_url.trim()
       ? stageMap.external_plan_url.trim()

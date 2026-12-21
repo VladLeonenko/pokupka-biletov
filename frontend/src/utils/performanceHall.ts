@@ -60,8 +60,14 @@ export function bdtOverview() {
   return points;
 }
 
-// Two distinct Vakhtangov stages can receive the main hall from the venue fallback.
+// Guard against cached main-hall plans returned for other stages.
+const simonovskaya = new Set([
+  '5f3def9308192a003157dc78',
+  '67166acb58f79d00302775b4',
+  '5f3deede08192a003157dc74',
+]);
 export function alternateVakhtangovStage(stage?: string | null) {
+  if (stage && simonovskaya.has(stage)) return 'Симоновская сцена';
   if (stage === '5f3dee4f08192a003157dc71') return 'Новая сцена';
   if (stage === '5f3def3508192a003157dc76') return 'Студия';
   return null;

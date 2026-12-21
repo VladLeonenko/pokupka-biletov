@@ -33,17 +33,18 @@ const files = new Map(outputFiles.map(f => [f.path.split('/').pop(), Buffer.from
 const browser=await chromium.launch({channel:'chrome'})
 try{
 
-for (const [arm,width] of [['newPlan',390],['studioPlan',390],['newPlan',1280],['studioPlan',1280],['studio',390],['newStage',1280],['maly',390],['maly',1280],['vak',390],['vak',1280],['mdm',360],['mdm',1280],['box',390],['box',1280],['hodzha',390],['hodzha',1280],['chto',360],['chto',1280],['control',360],['new',390],['new',1280],['empty',360],['empty',1280],['hidden',390],['bdt',390],['circus',1280]]) {
+for (const [arm,width] of [['simonov',390],['simonov',1280],['simonovCached',390],['newPlan',390],['studioPlan',390],['newPlan',1280],['studioPlan',1280],['studio',390],['newStage',1280],['maly',390],['maly',1280],['vak',390],['vak',1280],['mdm',360],['mdm',1280],['box',390],['box',1280],['hodzha',390],['hodzha',1280],['chto',360],['chto',1280],['control',360],['new',390],['new',1280],['empty',360],['empty',1280],['hidden',390],['bdt',390],['circus',1280]]) {
  const mht=arm==='new'||arm==='control'
  const other=arm==='bdt'||arm==='circus'
  const planId=arm==='newPlan'?NEW_STAGE:arm==='studioPlan'?STUDIO:null
- const alternate=arm==='studio'||arm==='newStage'
+ const simonov=arm.startsWith('simonov')
+ const alternate=simonov||arm==='studio'||arm==='newStage'
  const file=alternate?'vak':arm==='maly'?'maly':arm==='mdm'||arm==='vak'?arm:arm==='box'?'circus':arm==='chto'?'bdt':mht?'mht':other?arm:'nations'
  const map=vakhtangovAdditionalMap(planId)??JSON.parse(readFileSync(process.argv[2]+'/'+file+'.json','utf8'))
- const stageId=arm==='studio'?'5f3def3508192a003157dc76':arm==='newStage'?'5f3dee4f08192a003157dc71':map.stage_external_id
+ const stageId=simonov?(arm==='simonovCached'?'5f3deede08192a003157dc74':width===390?'67166acb58f79d00302775b4':'5f3def9308192a003157dc78'):arm==='studio'?'5f3def3508192a003157dc76':arm==='newStage'?'5f3dee4f08192a003157dc71':map.stage_external_id
  const dt='2035-02-20T16:00:00.000Z'
  const context={repertoireId:arm==='chto'?'6735c3a8569a15f2087ba45d':arm==='hodzha'?'6735c3a7569a15f2087b9049':'0123456789abcdef01234567',title:arm==='newPlan'?'Питер Пэн':arm==='studioPlan'?'Матрёнин двор':arm==='vak'?'Мадемуазель Нитуш':arm==='mdm'?'Всё будет Челентано':arm==='box'?'Лепота':arm==='chto'?'Что делать':arm==='hodzha'?'Ходжа Насреддин':'Тестовый спектакль',stageId,publicSlug:'fixture-show',beginDateTime:dt,
- venueLabel:map.title,checkoutHideSeatList:arm==='hidden',stageMap:{svg_markup_deferred:true}}
+ venueLabel:map.title,checkoutHideSeatList:arm==='hidden',stageMap:arm==='simonov'?null:{svg_markup_deferred:true}}
  const rows=planId?[['партер',arm==='newPlan'?'12':'5',[arm==='newPlan'?'22':'7'],5100],['партер','2',['3','4'],6800],['партер','3',['2','3'],8500]]:alternate?[['партер','1',['1','2'],5100]]:arm==='maly'?[['ложа бельэтажа №3, левая сторона','1',['1'],5100],['ложа бельэтажа №1, левая сторона','1',['1'],6800]]:arm==='vak'?[['партер','17',['9'],5100],['партер откидное а','1',['А'],6800],['ложа бенуара 2 левая сторона','1',['1','2','3','7','8'],8500]]
   :arm==='box'?[['ложа а','3',['1','2','3','4','5','6','7','8'],12750],['сектор в','3',['40','41'],7650]]
   :arm==='mdm'?[['амфитеатр','23',['62','63','64','65'],6800],['амфитеатр','28',['49','50'],6800]]
@@ -71,11 +72,11 @@ for (const [arm,width] of [['newPlan',390],['studioPlan',390],['newPlan',1280],[
     if(url.origin!=='https://fixture.invalid'||req.method()!=='GET')return r.abort()
     if(req.isNavigationRequest())return r.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/stdin.css"><div id="root"></div><script type="module" src="/stdin.js"></script>'})
     if(files.has(p.slice(1)))return r.fulfill({contentType:p.endsWith('css')?'text/css':'text/javascript',body:files.get(p.slice(1))})
-    return r.fulfill({json:p.includes('/resolve-slug/')?context:p.endsWith('/page')?data:p.endsWith('/map')?map:{sections:[],items:[],reviews:[]}})
+    return r.fulfill({json:p.includes('/resolve-slug/')?context:p.endsWith('/page')?data:p.endsWith('/map')?(arm==='simonov'?null:map):{sections:[],items:[],reviews:[]}})
   })
   await page.goto('https://fixture.invalid/ticket/fixture-show')
   if(alternate){
-    await page.getByText((arm==='studio'?'Студия':'Новая сцена')+' · Выбор мест').waitFor({timeout:12000})
+    await page.getByText((simonov?'Симоновская сцена':arm==='studio'?'Студия':'Новая сцена')+' · Выбор мест').waitFor({timeout:12000})
     assert.equal(await page.locator('#ticket-hall-map canvas').count(),0)
     const seat=page.getByRole('button',{name:'1',exact:true}).first()
     await seat.click()

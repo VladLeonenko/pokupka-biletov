@@ -2,7 +2,7 @@
  * Разрешение stage_external_id для выборки строки getbilet_stage_maps (алиасы по репертуару).
  */
 
-import { vakhtangovAdditionalMap } from '../services/vakhtangovAdditionalStages.js';
+import { isSimonovskaya, vakhtangovAdditionalMap } from '../services/vakhtangovAdditionalStages.js';
 import {
   loadRepertoireBase,
   resolvePlaceFromGetbiletMaps,
@@ -77,7 +77,7 @@ export async function resolveStageMapLookupExternalId(stageId, repertoireId) {
   const sid = String(stageId || '').trim();
   const rid = String(repertoireId || '').trim();
 
-  if (vakhtangovAdditionalMap(sid, true)) return sid;
+  if (isSimonovskaya(sid) || vakhtangovAdditionalMap(sid, true)) return sid;
   const forcedFootballStadium = footballStadiumStageMapKeyForRepertoire(rid);
   if (forcedFootballStadium) return forcedFootballStadium;
 

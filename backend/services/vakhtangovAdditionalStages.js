@@ -4,6 +4,17 @@
 export const NEW_STAGE = '5f3dee4f08192a003157dc71';
 export const STUDIO = '5f3def3508192a003157dc76';
 
+// Simonovskaya has multiple configurations. Even one supplier stage ID
+// can refer to both the Chamber Hall and the Amphitheatre.
+const simonovskaya = new Set([
+  '5f3def9308192a003157dc78',
+  '67166acb58f79d00302775b4',
+  '5f3deede08192a003157dc74',
+]);
+export function isSimonovskaya(stageId) {
+  return simonovskaya.has(String(stageId ?? '').trim());
+}
+
 const middle = [442,422,402,382,362,343,323,303,283,262,242,222,203,183,163,142,123,102];
 const first = [413,393,373,353,333,313,293,273,253,233,213,193,173,153,132];
 const last = [482,463,443,422,403,382,362,342,322,302,282,262,242,222,202,182,162,142,123,103,83,62];

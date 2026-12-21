@@ -2556,7 +2556,7 @@ export function TicketCheckoutPage() {
                 }}
               >
                 <Typography variant="subtitle2" sx={{ fontWeight: 800, mb: 1.5 }}>
-                  {wrongStage ? otherStage + ' · Выбор мест' : 'Список мест'}
+                  {otherStage && !hallSvg ? otherStage + ' · Выбор мест' : 'Список мест'}
                 </Typography>
                 {groupedOfferRowsForList.map(([dt, rows]) => (
                   <Paper key={dt} className={styles.session} elevation={0} sx={{ mb: 1.5 }}>
