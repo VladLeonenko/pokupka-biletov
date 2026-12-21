@@ -29,7 +29,7 @@ export function vakhtangovSeats(layout: unknown, seats: SvgNativeSeat[]) {
 
   // Recover only known, unlabelled points. Never interpolate in the aisles.
   const box = ['1211,991','1234,991','1257,991','1204,972','1228,972','1251,972','1196,952','1222,953'];
-  if (['517,1195',...box].some(k => used.has(k) || !byPoint.has(k))) return seats;
+  if (['517,1195','1232,1079','609,787',...box].some(k => used.has(k) || !byPoint.has(k))) return seats;
   const result = seats.filter(s => s.sector !== 'пaptep' || Number(s.row)>17);
   for (const [i,[count,...folds]] of rows.entries()) {
     const row = String(i+1);
@@ -48,10 +48,46 @@ export function vakhtangovSeats(layout: unknown, seats: SvgNativeSeat[]) {
     }
   }
   box.forEach((key,i) => result.push({...byPoint.get(key)!,sector:'Ложа бенуара 2 левая сторона',row:'1',seat:String(i+1)}));
-  return result;
+  result.push({...byPoint.get('1232,1079')!,sector:'Ложа бенуара 1 левая сторона',row:'1',seat:'5'});
+  // Official main-stage photo shows 14 at the far end of row 18.
+  result.push({...byPoint.get('609,787')!,sector:'Партер',row:'18',seat:'14'});
+
+  // The numbered plans face opposite directions. In our stage-below view
+  // А is rightmost and Б leftmost. The import numbered folds as ordinary seats.
+  // kinoafisha.info/russia/msk/places/teatr-im-vahtangova_id123184/halls/1901/
+  const levels: [string,number[],number[],number[]][] = [
+    ['amфиteatp',[21,24,23,23,23,23,24],[1,2,3,4,5,6],[2,3,4,5,6]],
+    ['beльэtaж',[29,28,29,33,32,33],[1,4],[1,4,6]],
+    ['baлkon',[29,28,28,30,34,32],[1,5],[1,5,6]],
+  ];
+  const corrected = new Map<SvgNativeSeat,string>();
+  for (const [sector,counts,foldA,foldB] of levels) {
+    for (const [i,count] of counts.entries()) {
+      const row = i+1;
+      if (!foldA.includes(row) && !foldB.includes(row)) continue;
+      const line = result.filter(p=>p.sector===sector && p.row===String(row)).sort((a,b)=>x(b)-x(a));
+      if (line.length!==count || line.some((p,j)=>p.seat!==String(j+1))) return seats;
+      line.forEach((p,j)=>{
+        const label = j===0 && foldA.includes(row) ? 'А' :
+          j===count-1 && foldB.includes(row) ? 'Б' : String(j+(foldA.includes(row)?0:1));
+        corrected.set(p,label);
+      });
+    }
+  }
+  return result.map(p=>corrected.has(p) ? {...p,seat:corrected.get(p)!} : p);
 }
 
 export function vakhtangovSector(sector?: string, seat?: string) {
+  const fold = /^(амфитеатр|бельэтаж|балкон) откидное$/i.exec(sector?.trim() ?? '');
+  if (fold && /^[аб]$/i.test(seat ?? '')) return fold[1];
   const match = /^партер откидное ([абвг])$/i.exec(sector?.trim() ?? '');
   return match && match[1].toUpperCase()===seat?.toUpperCase() ? 'Партер' : sector;
+}
+
+// The supplier uses row 0 for boxes with continuous numbering.
+export function vakhtangovRow(sector?: string, row?: string, seat?: string) {
+  // Box 3 uses continuous numbering 1–3, 4–6, 7–8, 9–10 across four physical rows.
+  if (row === '3' && /^ложа бенуара 3 (?:левая|правая) сторона$/i.test(sector?.trim() ?? '') &&
+      (seat === '7' || seat === '8')) return '1';
+  return row === '0' && /^ложа (?:бенуара|бельэтажа|балкона) [1-4] (?:левая|правая) сторона$/i.test(sector?.trim() ?? '') ? '1' : row;
 }

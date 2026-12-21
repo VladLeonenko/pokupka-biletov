@@ -28,7 +28,7 @@ import {
   theaterSeatRadiusPx,
 } from '../../utils/hallSeatRadiusPx';
 import { BdtOverview, UnmappedSeats } from './UnmappedSeats';
-import { VAKHTANGOV_MAIN, vakhtangovSeats, vakhtangovSector } from '@/utils/vakhtangovSeats';
+import { VAKHTANGOV_MAIN, vakhtangovRow, vakhtangovSeats, vakhtangovSector } from '@/utils/vakhtangovSeats';
 import { MALY_MAIN, malyBox, malyLayout } from '@/utils/performanceHall';
 import { mhtRestrictedAmphitheatre, buildMhtSeatAliases, mhtBoxLabel, preserveMhtBoxNumbers } from '@/utils/mhtSeatAliases';
 import { isMhtChekhovMainStageId } from '../../constants/getbiletStages';
@@ -1177,7 +1177,9 @@ export function TicketHallInteractiveBlock({
           available: list,
           xPct: hit.xPct,
           yPct: hit.yPct,
-          title: `${sectorLabel}, ${rowLabel} ряд, место ${seat}, цена ${formatRub(nextPrice)}`,
+          title: isVakhtangov && rowLabel === '0'
+            ? `${sectorLabel}, место ${seat}, цена ${formatRub(nextPrice)}`
+            : `${sectorLabel}, ${rowLabel} ряд, место ${seat}, цена ${formatRub(nextPrice)}`,
           priceKey,
           ownOffer,
           restrictedView: isMhtChekhovHall && (/ограниченной видимостью/i.test(hit.sector) || mhtRestrictedAmphitheatre(hit.sector,hit.row,hit.seat)),
@@ -1226,7 +1228,7 @@ export function TicketHallInteractiveBlock({
           const box = isMhtChekhovHall ? mhtBoxLabel(offer.Sector) : isMaly ? malyBox(offer.Sector) : undefined;
           const hit = listOnly ? null : box
             ? layoutIndex.get(labeledSeatLookupKeys(box, offer.Row, seat)[0])
-            : lookupLabeledSeat(layoutIndex, isVakhtangov ? vakhtangovSector(offer.Sector, seat) : offer.Sector, offer.Row, seat)
+            : lookupLabeledSeat(layoutIndex, isVakhtangov ? vakhtangovSector(offer.Sector, seat) : offer.Sector, isVakhtangov ? vakhtangovRow(offer.Sector, offer.Row, seat) : offer.Row, seat)
               ?? mhtAlias?.(offer.Sector, offer.Row, seat);
           if (hit) {
             pushPlacement(hit, offer, seat, list);

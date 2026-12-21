@@ -1,3 +1,4 @@
+import { shalomMainMap } from '../services/shalomMainStage.js';
 import { isSimonovskaya, vakhtangovAdditionalMap } from '../services/vakhtangovAdditionalStages.js';
 import express from 'express';
 import crypto from 'crypto';
@@ -638,7 +639,7 @@ router.get('/stage/:stageId/map', async (req, res) => {
     const stageId = requireNonEmptyString(req.params.stageId, 'stageId');
     // Two exact DB keys also contain unrelated New Stage and Studio geometry.
     if (isSimonovskaya(stageId)) return sendPublicJson(req, res, null, { cacheSeconds: 60, staleSeconds: 120 });
-    const alternate = vakhtangovAdditionalMap(stageId);
+    const alternate = shalomMainMap(stageId) ?? vakhtangovAdditionalMap(stageId);
     if (alternate) return sendPublicJson(req,res,alternate,{ cacheSeconds:60, staleSeconds:120 });
     const repertoireId =
       typeof req.query.repertoireId === 'string' ? req.query.repertoireId.trim() : '';

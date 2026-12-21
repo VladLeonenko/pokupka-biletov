@@ -103,3 +103,10 @@ export function ramtNeedsList(stage: string | null | undefined, layout: unknown,
   const labels = new Set(sectors.map(s => s.label?.trim().toLowerCase()));
   return offers.some(o => !!o.Sector && !labels.has(o.Sector.trim().toLowerCase()));
 }
+
+export const SHALOM_MAIN = '676fa3f158f79d0030278156';
+
+export function needsSeatConfirmation(stage: string | null | undefined, seats: string[]) {
+  return (stage === SHALOM_MAIN || stage === '5f3dedaa08192a003157dc6d') &&
+    seats.some(n => /^0(?:\s*центр)?$/iu.test(n.trim()));
+}

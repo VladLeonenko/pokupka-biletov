@@ -90,7 +90,7 @@ import {
   type OfferRowLike,
 } from '@/utils/ticketOfferFilters';
 import { isMhtChekhovMainStageId } from '@/constants/getbiletStages';
-import { performanceHall, hodzhaHall, alternateVakhtangovStage, ramtNeedsList } from '@/utils/performanceHall';
+import { performanceHall, hodzhaHall, alternateVakhtangovStage, ramtNeedsList, SHALOM_MAIN, needsSeatConfirmation } from '@/utils/performanceHall';
 import { mhtRestrictedSeats } from '@/utils/mhtSeatAliases';
 import type { HallSelectedSeat } from '@/components/tickets/TicketHallInteractiveBlock';
 import {
@@ -581,10 +581,13 @@ export function TicketCheckoutPage() {
       isNamedTicketUxEnabledForSlug(routeSlug),
     [repertoireId, routeSlug],
   );
-  const listableOffers = useMemo(
+  const visibleOffers = useMemo(
     () => offers.filter((row) => isOfferListedOnCheckout(row, namedTicketUxEnabled)),
     [offers, namedTicketUxEnabled],
   );
+  // Never turn a supplier placeholder into a purchasable seat, including pairs of zeroes.
+  const listableOffers = useMemo(() => visibleOffers.filter(o =>
+    !needsSeatConfirmation(stageIdEff, getOfferSeatList(o))), [visibleOffers, stageIdEff]);
   const pb = useMemo(() => priceBounds(listableOffers as OfferRowLike[]), [listableOffers]);
 
   /** Площадка: офферы GetBilet → контекст репертуара → строка из афиши (slug), чтобы герой не был пустым. */
@@ -642,7 +645,7 @@ export function TicketCheckoutPage() {
       return entries;
     }
     const m = new Map<string, OfferRow[]>();
-    for (const o of listableOffers as OfferRow[]) {
+    for (const o of visibleOffers as OfferRow[]) {
       const k = o.EventDateTime ?? '_';
       if (!m.has(k)) m.set(k, []);
       m.get(k)!.push(o);
@@ -664,7 +667,7 @@ export function TicketCheckoutPage() {
       }
     }
     return entries;
-  }, [pageBundle?.sessions, listableOffers, sessionHint]);
+  }, [pageBundle?.sessions, visibleOffers, sessionHint]);
 
   const [filterState, setFilterState] = useState<OfferFilterState>({
     zone: 'all',
@@ -794,6 +797,12 @@ export function TicketCheckoutPage() {
   const selectedSessionKey =
     (pagePlaceholder ? userSessionKey : pageBundle?.offersMeta?.scopedToSession) ??
     defaultSessionKey;
+  const pendingNumbers = useMemo(() => visibleOffers.filter(o =>
+    (o.EventDateTime ?? '_') === selectedSessionKey && needsSeatConfirmation(stageIdEff, getOfferSeatList(o))),
+    [visibleOffers, selectedSessionKey, stageIdEff]);
+  const confirmOnly = pendingNumbers.length > 0 && !listableOffers.some(o => (o.EventDateTime ?? '_') === selectedSessionKey);
+  const confirmationDate = pendingNumbers.length && selectedSessionKey && selectedSessionKey !== '_'
+    ? sessionDate(selectedSessionKey).toLocaleString('ru-RU', {timeZone:'Europe/Moscow'}) : '';
   const setSelectedSessionKey = setUserSessionKey;
   const [mapDialogOpen, setMapDialogOpen] = useState(false);
   const [scheduleCollapsed, setScheduleCollapsed] = useState(false);
@@ -917,7 +926,8 @@ export function TicketCheckoutPage() {
     const name = ticketRequest.name.trim();
     const phone = ticketRequest.phone.trim();
     const email = ticketRequest.email.trim();
-    const comment = ticketRequest.comment.trim();
+    const comment = [pendingNumbers.length ? 'Уточнить номера мест на ' + confirmationDate : '',
+      ticketRequest.comment.trim()].filter(Boolean).join('\n');
     if (!phone && !email) {
       setTicketRequestStatus('error');
       setTicketRequestError('Оставьте телефон или email, чтобы мы могли ответить.');
@@ -936,7 +946,7 @@ export function TicketCheckoutPage() {
         venue: mergedVenue,
         venueAddress: mergedVenueAddress,
         pageUrl: typeof window !== 'undefined' ? window.location.href : '',
-        source: zonePreorderHall && offers.length > 0 ? 'ticket_zone_preorder' : 'ticket_empty_offers',
+        source: pendingNumbers.length ? 'ticket_seat_confirmation' : zonePreorderHall && offers.length > 0 ? 'ticket_zone_preorder' : 'ticket_empty_offers',
       });
       reachMetrikaGoal('no_ticket_submit', {
         repertoire_id: repertoireId || undefined,
@@ -1248,7 +1258,7 @@ export function TicketCheckoutPage() {
   const currentPage = pagePlaceholder || pageError ? undefined : pageBundle;
   // The SSR payload deliberately omits seat rows. Only the API count or an
   // unconfirmed source can establish request mode before hydration.
-  const requestOnly = Boolean(currentPage && (staleSchedule || currentPage.offersMeta?.offersFullCount === 0));
+  const requestOnly = confirmOnly || Boolean(currentPage && (staleSchedule || currentPage.offersMeta?.offersFullCount === 0));
   const minPriceHero = currentPage?.seoEvent?.offers?.lowPrice ?? null;
 
   const isSupercupSportCheckout = isSupercupNnRepertoire(repertoireId);
@@ -1398,7 +1408,9 @@ export function TicketCheckoutPage() {
     (stageLayout as {pbilet?:{layoutId?:string}} | null)?.pbilet?.layoutId === '1564' ||
     mapByStageId?.stage_external_id === '5f3dedaa08192a003157dc6d'
   ));
-  const hallSvg = wrongStage || ramtList ? null : specialMap?.svg ?? stageSvg;
+  const staleShalom = stageIdEff === SHALOM_MAIN &&
+    (stageLayout as {seats?:unknown[]} | null)?.seats?.length === 139;
+  const hallSvg = wrongStage || ramtList || staleShalom ? null : specialMap?.svg ?? stageSvg;
   const layoutJsonForStage = specialMap?.layout ?? stageLayout;
 
   const restrictedSeat = useMemo(
@@ -1658,6 +1670,7 @@ export function TicketCheckoutPage() {
   }, []);
 
   const hallSchemeSubtitle = useMemo(() => {
+    if (confirmOnly) return 'Схема для ориентира. Доступные ряды и цены указаны под схемой.';
     if (prepaid) return PREORDER_TERMS;
     if (parseHallPreviewSectorCheckout(layoutJsonForStage)) {
       return 'Партер, амфитеатр, бельэтаж, ярус или ложа. В секторе — число мест, ложу берут целиком. Билеты пришлём после старта продаж.';
@@ -1687,6 +1700,7 @@ export function TicketCheckoutPage() {
     return 'Кликните по свободному месту на схеме, затем нажмите «Забронировать» — бронь сохранится у нас ~13 мин для оплаты; у оператора места закрепятся после оплаты.';
   }, [
     prepaid,
+    confirmOnly,
     layoutJsonForStage,
     noOffersAfterFetch,
     offersForMap.length,
@@ -2029,7 +2043,7 @@ export function TicketCheckoutPage() {
                   </div>
                 )}
                 <p className={styles.heroTrust} aria-label="Доверие">
-                  {prepaid ? PREORDER_TERMS : minPriceHero != null
+                  {confirmOnly ? 'Номера мест и наличие уточним по заявке' : prepaid ? PREORDER_TERMS : minPriceHero != null
                     ? 'Места в наличии · Оплата онлайн · Электронный билет · Поддержка'
                     : staleSchedule
                       ? 'Цены и наличие мест требуют уточнения'
@@ -2197,7 +2211,7 @@ export function TicketCheckoutPage() {
                   </Typography>
                   <Typography variant="body2" color="text.secondary">
                     {hallMapReady
-                      ? isMobileViewport
+                      ? isMobileViewport && !confirmOnly
                         ? '1. Сектор → 2. Места · затем «К оплате»'
                         : hallSchemeSubtitle
                       : 'Загрузка схемы…'}
@@ -2449,21 +2463,32 @@ export function TicketCheckoutPage() {
             </Alert>
           )}
 
-          {!limitedRead && !isLoading && !isError && (offers.length === 0 || zonePreorderHall) && (
+          {!limitedRead && !isLoading && !isError && (offers.length === 0 || zonePreorderHall || (pendingNumbers.length > 0 && !sessionOffersPending)) && (
             <Paper id="ticket-request" className={styles.ticketRequestCard} elevation={0}>
               <div className={styles.ticketRequestCopy}>
                 <Typography variant="h6" component="h2" sx={{ fontWeight: 800, mb: 1 }}>
-                  {offers.length > 0 && zonePreorderHall
+                  {pendingNumbers.length ? 'Уточнить номера мест' : offers.length > 0 && zonePreorderHall
                     ? 'Нужного сектора нет на схеме?'
                     : 'Запросить билеты'}
                 </Typography>
                 <Typography variant="body2" sx={{ color: 'rgba(28,27,25,0.68)', lineHeight: 1.65 }}>
-                  {prepaid ? 'В заявке можно указать пожелания. Выбор категории не закрепляет места.' : offers.length > 0 && zonePreorderHall
+                  {pendingNumbers.length ? 'Поставщик не указал номера кресел. Напишите, какой ряд и сколько билетов вам нужно. До оплаты мы проверим места, наличие и цену.' : prepaid ? 'В заявке можно указать пожелания. Выбор категории не закрепляет места.' : offers.length > 0 && zonePreorderHall
                     ? 'На схеме сектора, которые уже можно забронировать: партер, амфитеатр, бельэтаж, ярус или ложа. Нужен другой сектор, ложа целиком или больше мест — оставьте заявку, вернёмся с вариантом и ценой.'
                     : staleSchedule
                       ? 'Актуальное наличие пока не подтверждено. Оставьте заявку, чтобы уточнить цены и места.'
                       : 'Сейчас на сайте нет доступных предложений по этому мероприятию. Это не всегда значит, что билетов нет: мы можем уточнить наличие и вернуться с вариантами по цене и местам.'}
                 </Typography>
+                {pendingNumbers.length > 0 && (
+                  <Box sx={{mt:1}} data-seat-confirmation>
+                    <strong>{confirmationDate}</strong>
+                    {[...new Set(pendingNumbers.map(o => [
+                      o.Sector, o.Row && o.Row !== '0' ? 'ряд ' + o.Row : '',
+                      Number(priceKey(o)) > 0 ? Number(priceKey(o)).toLocaleString('ru-RU') + ' ₽ за билет' : '',
+                      o.Extra?.includes('строго парой') ? 'только парой' : '',
+                    ].filter(Boolean).join(' · ')))].sort((a,b)=>a.localeCompare(b,'ru',{numeric:true}))
+                      .map(line=><Typography key={line} variant="body2" sx={{mt:0.6}}>{line}</Typography>)}
+                  </Box>
+                )}
               </div>
 
               {repertoireId && offers.length === 0 ? (
@@ -2515,7 +2540,7 @@ export function TicketCheckoutPage() {
                     multiline
                     minRows={2}
                     placeholder={
-                      zonePreorderHall
+                      pendingNumbers.length ? 'Желаемый ряд и количество билетов' : zonePreorderHall
                         ? 'Сектор или ложа, число мест и бюджет'
                         : 'Сколько билетов нужно, желаемая зона или бюджет'
                     }

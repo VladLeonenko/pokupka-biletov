@@ -1,5 +1,6 @@
 // node scripts/check-unmapped-seats.mjs /path/to/fixtures (mht.json, nations.json, bdt.json, circus.json, vak.json, mdm.json, maly.json, ramt.json)
 // Only public layout data is needed. All offers and HTTP responses are fixtures.
+import {SHALOM_MAIN,shalomMainMap} from '../../backend/services/shalomMainStage.js'
 import {vakhtangovAdditionalMap, NEW_STAGE, STUDIO} from '../../backend/services/vakhtangovAdditionalStages.js'
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -33,20 +34,24 @@ const files = new Map(outputFiles.map(f => [f.path.split('/').pop(), Buffer.from
 const browser=await chromium.launch({channel:'chrome'})
 try{
 
-for (const [arm,width] of [['ramt',390],['ramt',1280],['simonov',390],['simonov',1280],['simonovCached',390],['newPlan',390],['studioPlan',390],['newPlan',1280],['studioPlan',1280],['studio',390],['newStage',1280],['maly',390],['maly',1280],['vak',390],['vak',1280],['mdm',360],['mdm',1280],['box',390],['box',1280],['hodzha',390],['hodzha',1280],['chto',360],['chto',1280],['control',360],['new',390],['new',1280],['empty',360],['empty',1280],['hidden',390],['bdt',390],['circus',1280]]) {
+for (const [arm,width] of [['shalom',390],['unknown',390],['fold',390],['shalom',1280],['unknown',1280],['fold',1280],['ramt',390],['ramt',1280],['simonov',390],['simonov',1280],['simonovCached',390],['newPlan',390],['studioPlan',390],['newPlan',1280],['studioPlan',1280],['studio',390],['newStage',1280],['maly',390],['maly',1280],['vak',390],['vak',1280],['mdm',360],['mdm',1280],['box',390],['box',1280],['hodzha',390],['hodzha',1280],['chto',360],['chto',1280],['control',360],['new',390],['new',1280],['empty',360],['empty',1280],['hidden',390],['bdt',390],['circus',1280]]) {
+ const shalom=arm==='shalom'||arm==='unknown'
  const mht=arm==='new'||arm==='control'
  const other=arm==='bdt'||arm==='circus'
  const planId=arm==='newPlan'?NEW_STAGE:arm==='studioPlan'?STUDIO:null
  const simonov=arm.startsWith('simonov')
  const alternate=arm==='ramt'||simonov||arm==='studio'||arm==='newStage'
- const file=arm==='ramt'?'ramt':alternate?'vak':arm==='maly'?'maly':arm==='mdm'||arm==='vak'?arm:arm==='box'?'circus':arm==='chto'?'bdt':mht?'mht':other?arm:'nations'
- const map=vakhtangovAdditionalMap(planId)??JSON.parse(readFileSync(process.argv[2]+'/'+file+'.json','utf8'))
+ const file=arm==='fold'?'vak':arm==='ramt'?'ramt':alternate?'vak':arm==='maly'?'maly':arm==='mdm'||arm==='vak'?arm:arm==='box'?'circus':arm==='chto'?'bdt':mht?'mht':other?arm:'nations'
+ const map=shalom?shalomMainMap(SHALOM_MAIN):vakhtangovAdditionalMap(planId)??JSON.parse(readFileSync(process.argv[2]+'/'+file+'.json','utf8'))
  const stageId=simonov?(arm==='simonovCached'?'5f3deede08192a003157dc74':width===390?'67166acb58f79d00302775b4':'5f3def9308192a003157dc78'):arm==='studio'?'5f3def3508192a003157dc76':arm==='newStage'?'5f3dee4f08192a003157dc71':map.stage_external_id
  if(arm==='simonovCached') { map.stage_external_id=stageId; map.layout_json.pbilet.layoutId='stale' }
  const dt='2035-02-20T16:00:00.000Z'
  const context={repertoireId:arm==='chto'?'6735c3a8569a15f2087ba45d':arm==='hodzha'?'6735c3a7569a15f2087b9049':'0123456789abcdef01234567',title:arm==='newPlan'?'Питер Пэн':arm==='studioPlan'?'Матрёнин двор':arm==='vak'?'Мадемуазель Нитуш':arm==='mdm'?'Всё будет Челентано':arm==='box'?'Лепота':arm==='chto'?'Что делать':arm==='hodzha'?'Ходжа Насреддин':'Тестовый спектакль',stageId,publicSlug:'fixture-show',beginDateTime:dt,
  venueLabel:map.title,checkoutHideSeatList:arm==='hidden',stageMap:arm==='simonov'?null:{svg_markup_deferred:true}}
- const rows=planId?[['партер',arm==='newPlan'?'12':'5',[arm==='newPlan'?'22':'7'],5100],['партер','2',['3','4'],6800],['партер','3',['2','3'],8500]]:alternate?[['партер','1',['1','2'],5100]]:arm==='maly'?[['ложа бельэтажа №3, левая сторона','1',['1'],5100],['ложа бельэтажа №1, левая сторона','1',['1'],6800]]:arm==='vak'?[['партер','17',['9'],5100],['партер откидное а','1',['А'],6800],['ложа бенуара 2 левая сторона','1',['1','2','3','7','8'],8500]]
+ const rows=arm==='unknown'?[['партер','5',['0','0центр'],5100],['партер','1',['0','0'],6800]]:
+   arm==='shalom'?[['партер','9',['26'],5100],['партер','2',['5','6'],6800],['партер','1',['7','8'],8500]]:
+   arm==='fold'?[['амфитеатр откидное','4',['Б'],5100],['амфитеатр','4',['1','2'],6800],['бельэтаж откидное','1',['А'],8500]]:
+   planId?[['партер',arm==='newPlan'?'12':'5',[arm==='newPlan'?'22':'7'],5100],['партер','2',['3','4'],6800],['партер','3',['2','3'],8500]]:alternate?[['партер','1',['1','2'],5100]]:arm==='maly'?[['ложа бельэтажа №3, левая сторона','1',['1'],5100],['ложа бельэтажа №1, левая сторона','1',['1'],6800]]:arm==='vak'?[['партер','17',['9'],5100],['партер откидное а','1',['А'],6800],['ложа бенуара 2 левая сторона','1',['1','2','3','7','8'],8500]]
   :arm==='box'?[['ложа а','3',['1','2','3','4','5','6','7','8'],12750],['сектор в','3',['40','41'],7650]]
   :arm==='mdm'?[['амфитеатр','23',['62','63','64','65'],6800],['амфитеатр','28',['49','50'],6800]]
   :mht?[
@@ -61,7 +66,7 @@ for (const [arm,width] of [['ramt',390],['ramt',1280],['simonov',390],['simonov'
   :[['партер','6',['18','19'],3400],['партер','6',['21'],5950],['партер','6',['21'],5800]]
  const data={context,sessions:[{eventDateTime:dt,minPrice:rows[0][3],seatCount:rows.reduce((n,r)=>n+r[2].length,0),offerCount:rows.length}],
   offersMeta:{scopedToSession:dt,cache:'hit'},offers:{Success:true,ResultData:rows.map(([Sector,Row,SeatList,price],j)=>({
-   Id:'fixture-'+j,EventDateTime:dt,Sector,Row,SeatList,AgentPrice:String(price)}))}}
+   Id:'fixture-'+j,Extra:arm==='unknown'&&!j?['строго парой']:[],EventDateTime:dt,Sector,Row,SeatList,AgentPrice:String(price)}))}}
   const page=await browser.newPage({viewport:{width,height:width===360?800:960},hasTouch:true,serviceWorkers:'block'})
   page.setDefaultTimeout(4500)
   const errors=[]
@@ -76,6 +81,18 @@ for (const [arm,width] of [['ramt',390],['ramt',1280],['simonov',390],['simonov'
     return r.fulfill({json:p.includes('/resolve-slug/')?context:p.endsWith('/page')?data:p.endsWith('/map')?(arm==='simonov'?null:map):{sections:[],items:[],reviews:[]}})
   })
   await page.goto('https://fixture.invalid/ticket/fixture-show')
+  if(arm==='unknown'){
+    const details=page.locator('[data-seat-confirmation]')
+    await details.waitFor({timeout:12000})
+    assert.match(await details.innerText(),/ряд 5.*5.100.*только парой/)
+    assert.equal(await page.locator('[data-unmapped-seats]').count(),0)
+    assert.equal(await page.getByRole('button',{name:/^(0|0центр)$/}).count(),0)
+    assert.equal(await page.locator('#ticket-request form').count(),1)
+    assert.deepEqual(errors,[])
+    console.log(arm,width,'OK')
+    await page.close()
+    continue
+  }
   if(alternate){
     await page.getByText(arm==='ramt'?'Список мест':(simonov?'Симоновская сцена':arm==='studio'?'Студия':'Новая сцена')+' · Выбор мест').waitFor({timeout:12000})
     assert.equal(await page.locator('#ticket-hall-map canvas').count(),0)
@@ -118,7 +135,7 @@ for (const [arm,width] of [['ramt',390],['ramt',1280],['simonov',390],['simonov'
     }
     assert.equal((await cart()).length,arm==='box'?2:4)
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
-  }else if(planId||arm==='hodzha'||arm==='chto'||arm==='vak'){
+  }else if(shalom||arm==='fold'||planId||arm==='hodzha'||arm==='chto'||arm==='vak'){
     await page.waitForTimeout(900)
     if(arm==='chto'){
       await block.getByText('План зала для «Что делать»').click()
@@ -133,7 +150,7 @@ for (const [arm,width] of [['ramt',390],['ramt',1280],['simonov',390],['simonov'
       if(planId&&process.env.HALL_SHOTS)await block.screenshot({path:process.env.HALL_SHOTS+'/'+arm+width+'-overview.png'})
       // Locate the leftmost orange seat after any automatic zoom.
       const canvas=block.locator('canvas').first()
-      if(planId){
+      if(planId||shalom||arm==='fold'){
         await canvas.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}))
         await page.waitForTimeout(300)
       }
@@ -155,9 +172,9 @@ for (const [arm,width] of [['ramt',390],['ramt',1280],['simonov',390],['simonov'
         await page.waitForTimeout(600)
       }
       const [seat]=await cart()
-      assert.equal(seat?.seat,planId?rows[0][2][0]:arm==='vak'?'9':'18')
-      assert.equal(seat.row,planId?rows[0][1]:arm==='vak'?'17':'6')
-      assert.equal(seat.priceKey,planId||arm==='vak'?'5100':'3400')
+      assert.equal(seat?.seat,shalom||arm==='fold'||planId?rows[0][2][0]:arm==='vak'?'9':'18')
+      assert.equal(seat.row,shalom||arm==='fold'||planId?rows[0][1]:arm==='vak'?'17':'6')
+      assert.equal(seat.priceKey,shalom||arm==='fold'||planId||arm==='vak'?'5100':'3400')
       assert.equal(seat.offerId,'fixture-0')
       if(process.env.HALL_SHOTS)await block.screenshot({path:process.env.HALL_SHOTS+'/'+arm+width+'.png'})
     }

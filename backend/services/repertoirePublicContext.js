@@ -1,3 +1,4 @@
+import { shalomMainMap } from '../services/shalomMainStage.js';
 import { isSimonovskaya, vakhtangovAdditionalMap } from '../services/vakhtangovAdditionalStages.js';
 import { preorderDescription } from '../lib/nutcrackerPreorder.js';
 /**
@@ -724,7 +725,7 @@ export async function getRepertoirePublicContext(repertoireId, opts = {}) {
   }
 
   try {
-    const alternate = vakhtangovAdditionalMap(stageId, deferStageHeavyFields);
+    const alternate = shalomMainMap(stageId, deferStageHeavyFields) ?? vakhtangovAdditionalMap(stageId, deferStageHeavyFields);
     if (alternate) {
       stageMap = alternate;
     } else if (

@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {vakhtangovSeats,vakhtangovSector} from './vakhtangovSeats';
+import {vakhtangovSeats,vakhtangovRow,vakhtangovSector} from './vakhtangovSeats';
 import {parseLayoutSeatPositions} from './svgNativeSeatLayout';
 import {buildLabeledSeatIndex,lookupLabeledSeat} from './hallSeatSeatLookup';
 import {readFileSync} from 'node:fs';
@@ -20,7 +20,7 @@ describe('Vakhtangov main hall', () => {
     const source = parseLayoutSeatPositions(layout);
     const fixed = vakhtangovSeats(layout,source);
     expect(source).toHaveLength(1044);
-    expect(fixed).toHaveLength(1053);
+    expect(fixed).toHaveLength(1055);
     const point = (p:{xPct:number,yPct:number}) => [Math.round(p.xPct*14.94),Math.round(p.yPct*12.92)].join(',');
     const all = new Set(layout.allSeatCoordinates.map(point));
     expect(new Set(fixed.map(point)).size).toBe(fixed.length);
@@ -36,6 +36,17 @@ describe('Vakhtangov main hall', () => {
       const box = lookupLabeledSeat(index,'ложа бенуара 2 левая сторона','1',seat);
       expect(box!.xPct).toBeGreaterThan(79);
     }
+    for(const [section,row,seat,x] of [
+      ['амфитеатр откидное','1','А',943],['амфитеатр','1','1',924],
+      ['амфитеатр откидное','4','Б',529],['амфитеатр','4','21',548],
+      ['бельэтаж откидное','1','А',1020],['ложа бенуара 1 левая сторона','0','5',1232],
+      ['партер','18','14',609],['ложа бенуара 3 правая сторона','3','8',349],
+    ] as const){
+      const hit = lookupLabeledSeat(index,vakhtangovSector(section,seat),vakhtangovRow(section,row,seat),seat);
+      expect(Math.round(hit!.xPct*14.94)).toBe(x);
+    }
+    expect(lookupLabeledSeat(index,'амфитеатр','4','22')).toBeNull();
+    expect(vakhtangovRow('партер','0')).toBe('0');
     const changed = {...layout, allSeatCoordinates:layout.allSeatCoordinates.slice(1)};
     expect(vakhtangovSeats(changed,source)).toBe(source);
   });
