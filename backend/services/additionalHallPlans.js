@@ -390,7 +390,34 @@ const smallOrd = numberedPlan('6557c5863bd226003014fbcb','Малый театр 
 const mask = numberedPlan('6b0040869cdb910030e37c59','Театр «Маска»',1232,1400,1150,172,maskSeats,[[616, 490, 'Балкон'], [616, 1120, 'Партер']]);
 const gubernsky = numberedPlan('66f15e6f09a369003081a002','Губернская сцена · Большой зал',864,1030,8,45,gubernskySeats,[[432, 790, 'Балкон']]);
 
+// VIPKassa, 02.01.2027, 19:00. Two different lines labelled row 4, neither is safe to match.
+const historical = build('60b862f1cffddd0030ca265d','Театр Табакова · Историческая сцена',524,588,510,({section,row,label})=>{
+  section('Партер',46,37,430,409);
+  for (const [r,y,count] of [[1,423,10],[2,390,10],[3,357,10],[6,258,11],[7,225,10],
+    [8,193,10],[9,160,10],[10,127,8],[11,94,8],[12,61,10]]) {
+    label(26,y,r);
+    row(r,count,y,n=>{
+      const column = r===6 ? n-1 : n;
+      return column>=9 && r!==12 ? 417+(column-9)*31 : Math.round(107.4+(column-1)*31.1);
+    });
+  }
+});
+
+// vk-stadium.ru/shemazala, numbered VIP Center only. Keep the standing floor unnumbered.
+const vipCenter = build('61ee2dfc594206004ea0247a','VK Stadium · VIP Center',820,570,18,({section,row,label})=>{
+  label(410,132,'Танцпол');
+  label(410,236,'VIP Center');
+  section('VIP Center',55,254,710,230);
+  for (let r=1;r<=6;r++) {
+    const y=284+(r-1)*32;
+    label(37,y,r);
+    row(r,45,y,n=>410+(n-23)*14.75);
+  }
+});
+
 const byShow = new Map([
+  ['6a38e68f46a4d000309ed012',['60b862f1cffddd0030ca265d',historical]],
+  ['6b071bd451b48d261fefb71e',['61ee2dfc594206004ea0247a',vipCenter]],
   ['6735c3a7569a15f2087b7b1d',['603ad0e413cd03003015d809',ordynka]], // snezhnaya-koroleva-malyy
   ['6735c3a7569a15f2087b7b4b',['603ad0e413cd03003015d809',ordynka]], // tartyuf
   ['6b192aabb1ec64b4967d629d',['6b1929e99cdb910030e37c83',rail]], // plohie-devchonki

@@ -184,6 +184,8 @@ for (const [stage,id,total,sector,row,seat,missing] of [
 }
 
 for (const [stage,id,sector,row,seat,total] of [
+  ['61ee2dfc594206004ea0247a', '6b071bd451b48d261fefb71e', 'vip center', '6', '35', 270],
+  ['60b862f1cffddd0030ca265d', '6a38e68f46a4d000309ed012', 'партер', '1', '6', 97],
   ['603ad0e413cd03003015d809', '6735c3a7569a15f2087b7b4f', 'партер', '2', '7', 298],
   ['6b1929e99cdb910030e37c83', '6b192aabb1ec64b4967d629d', 'партер', '11', '32', 739],
   ['6557c5863bd226003014fbcb', '697dd24146a4d000309ecc36', 'партер', '2', '7', 126],
@@ -215,6 +217,7 @@ for (const [stage,id,sector,row,seat,total] of [
     assert.equal(new Set(seats.map(s=>[s.xPct,s.yPct].join('|'))).size,total);
     assert(seats.every(s=>s.xPct>0&&s.xPct<100&&s.yPct>0&&s.yPct<100));
     assert(seats.some(s=>s.sector.toLowerCase()===sector&&s.row===row&&s.seat===seat));
+    if(total===97)assert(!seats.some(s=>['4','5'].includes(s.row)));
     if(total===231)assert(!seats.some(s=>s.sector==='партер'));
     if(total===34)assert(!seats.some(s=>s.sector==='основной сектор'));
   });

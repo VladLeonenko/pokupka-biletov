@@ -535,7 +535,13 @@ export function TicketCheckoutPage() {
     searchParams.get('stageId')?.trim() || ctx?.stageId?.trim() || null;
   const newSpace = stageIdEff === '6052f7c813cd03003015deb3';
   const guestStage = stageIdEff === '67166ff158f79d00302775bf';
-  const partialPlanNote = stageIdEff === '6b0040869cdb910030e37c59' && repertoireId === '6b004146d75a849eeddc4b7f'
+  const historicalShow = stageIdEff === '60b862f1cffddd0030ca265d' && repertoireId === '6a38e68f46a4d000309ed012';
+  const vipCenterShow = stageIdEff === '61ee2dfc594206004ea0247a' && repertoireId === '6b071bd451b48d261fefb71e';
+  const partialPlanNote = historicalShow
+    ? <Typography variant="body2" sx={{ px: 2, py: 1 }}>Расположение ориентировочное. Ряды 4 и 5 не показаны из-за расхождения в нумерации.</Typography>
+    : vipCenterShow
+    ? <Typography variant="body2" sx={{ px: 2, py: 1 }}>Показан только сектор VIP Center. Расстояние до сцены условное.</Typography>
+    : stageIdEff === '6b0040869cdb910030e37c59' && repertoireId === '6b004146d75a849eeddc4b7f'
     ? <Typography variant="body2" sx={{ px: 2, py: 1 }}>Расположение ориентировочное. Показаны первые два ряда партера и балкон.</Typography>
     : stageIdEff === '603ad0e413cd03003015d809'
     ? <Typography variant="body2" sx={{ px: 2, py: 1 }}>На схеме показан партер. Билеты в ложи без номера ложи доступны в списке.</Typography>
@@ -1457,7 +1463,7 @@ export function TicketCheckoutPage() {
     (!guestStage || productionLayout.productionDates?.includes((selectedSessionKey ?? defaultSessionKey ?? '').slice(0,10))));
   // The small stage also hosts a regular end-stage layout. Reject cached maps
   // from a different production in both directions.
-  const specialLayout = stageIdEff === '603ad0e413cd03003015d809' ||
+  const specialLayout = historicalShow || vipCenterShow || stageIdEff === '603ad0e413cd03003015d809' ||
     stageIdEff === '6b1929e99cdb910030e37c83' ||
     stageIdEff === '6557c5863bd226003014fbcb' ||
     stageIdEff === '639ca356d6cfc5004d20dd17' ||

@@ -1,7 +1,10 @@
 import {SMALL,NEW,KVN,LIVE,NEW_SPACE,TABAKOV_GUEST,resolveProductionPlan} from '../../backend/services/additionalHallPlans.js'
-const winterRooms = ['ordynka', 'rail', 'smallOrd', 'lensovet', 'svetlanov', 'durova', 'mask', 'moscowHall', 'bronnaya', 'gubernsky', 'folk']
+const finalRooms = ['historical','vipCenter']
+const winterRooms = [...finalRooms,'ordynka', 'rail', 'smallOrd', 'lensovet', 'svetlanov', 'durova', 'mask', 'moscowHall', 'bronnaya', 'gubernsky', 'folk']
 const additionalRooms = [...winterRooms,'hamletPlan', 'stravinsky', 'near', 'dodin', 'swallow', 'battle', 'black', 'morning', 'white', 'north']
 const cases = {
+ vipCenter:['61ee2dfc594206004ea0247a', '6b071bd451b48d261fefb71e', 'vip center', '6', '35'],
+ historical:['60b862f1cffddd0030ca265d', '6a38e68f46a4d000309ed012', 'партер', '1', '6'],
  ordynka:['603ad0e413cd03003015d809', '6735c3a7569a15f2087b7b4f', 'партер', '2', '7'],
  rail:['6b1929e99cdb910030e37c83', '6b192aabb1ec64b4967d629d', 'партер', '11', '32'],
  smallOrd:['6557c5863bd226003014fbcb', '697dd24146a4d000309ecc36', 'партер', '2', '7'],
@@ -102,7 +105,9 @@ for (const [arm,width] of [...Object.keys(cases).flatMap(k=>[[k,390],[k,1280]]),
  const dt=arm==='hockey'?'2026-12-22T20:30':arm==='guest'?'2027-01-28T19:00':'2035-02-20T16:00:00.000Z'
  const context={repertoireId:fixture?fixture[1]:arm==='chto'?'6735c3a8569a15f2087ba45d':arm==='hodzha'?'6735c3a7569a15f2087b9049':'0123456789abcdef01234567',title:arm==='newPlan'?'Питер Пэн':arm==='studioPlan'?'Матрёнин двор':arm==='vak'?'Мадемуазель Нитуш':arm==='mdm'?'Всё будет Челентано':arm==='box'?'Лепота':arm==='chto'?'Что делать':arm==='hodzha'?'Ходжа Насреддин':'Тестовый спектакль',stageId,publicSlug:'fixture-show',beginDateTime:dt,
  venueLabel:map.title,checkoutHideSeatList:arm==='hidden',stageMap:arm==='simonov'?null:{svg_markup_deferred:true}}
- const rows=arm==='moscowHall'?[['партер б','8',['15'],5100],['балкон, центр','12',['37','38'],6800]]:
+ const rows=arm==='vipCenter'?[['vip center','6',['35'],5100],['vip center','2',['20','21'],6800]]:
+   arm==='historical'?[['партер','1',['6'],5100],['партер','9',['3','4'],6800]]:
+   arm==='moscowHall'?[['партер б','8',['15'],5100],['балкон, центр','12',['37','38'],6800]]:
    arm==='bronnaya'?[['партер','10',['8'],5100],['балкон','1',['13','14'],6800]]:
    arm==='ordynka'?[['партер','2',['7'],5100],['ложа бенуара','1',['1','2'],6800]]:
    arm==='swallow'?[['амфитеатр','9',['8'],5100],['партер','11',['10','11'],6800]]:
