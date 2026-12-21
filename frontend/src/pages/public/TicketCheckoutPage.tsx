@@ -1451,7 +1451,13 @@ export function TicketCheckoutPage() {
   const verifiedShow = Boolean(repertoireId && productionLayout?.productionStage === stageIdEff &&
     productionLayout?.productionId === repertoireId &&
     (!guestStage || productionLayout.productionDates?.includes((selectedSessionKey ?? defaultSessionKey ?? '').slice(0,10))));
-  const requiresShow = guestStage || newSpace || otherStage === 'Симоновская сцена' || stageIdEff === '5f4d7fb59a3e0700303116be';
+  // The small stage also hosts a regular end-stage layout. Reject cached maps
+  // from a different production in both directions.
+  const specialLayout = stageIdEff === '6027aa90cd73ba0030c21d08' ||
+    stageIdEff === '6027aad2cd73ba0030c21d0c' || stageIdEff === '6910b34346a4d000309ec8ca' ||
+    (stageIdEff === '603ad47e13cd03003015d813' && (productionLayout?.productionId ||
+      repertoireId === '6735c3a7569a15f2087b7e81' || repertoireId === '6735c3a7569a15f2087b7e6c'));
+  const requiresShow = specialLayout || guestStage || newSpace || otherStage === 'Симоновская сцена' || stageIdEff === '5f4d7fb59a3e0700303116be';
   const wrongStage = (requiresShow && !verifiedShow) || (otherStage && (
     (stageLayout as {pbilet?:{layoutId?:string}} | null)?.pbilet?.layoutId === '1564' ||
     mapByStageId?.stage_external_id === '5f3dedaa08192a003157dc6d'

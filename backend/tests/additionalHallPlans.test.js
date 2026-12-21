@@ -37,7 +37,7 @@ for (const [stage,id,total] of [
   });
 }
 test('Do not borrow the regular plan for other productions',()=>{
-  for(const id of ['6735c3a7569a15f2087b7e81','6735c3a7569a15f2087b7e6c','6940391446a4d000309eca5e'])
+  for(const id of ['unknown','6940391446a4d000309eca5e'])
     assert.equal(productionPlan(SMALL,id),null);
   assert.equal(productionPlan(LIVE,'6ac73151e7a769003011e99e'),null);
 });
@@ -126,3 +126,38 @@ test('Guest performances use host coordinates but keep the supplier stage and da
   layout.seats.pop();
   assert.equal(await resolveProductionPlan(pool,TABAKOV_GUEST,id),null);
 });
+
+for (const [stage,id,total] of [
+  [SMALL,'6735c3a7569a15f2087b7e81',248],
+  [SMALL,'6735c3a7569a15f2087b7e6c',218],
+  ['6027aa90cd73ba0030c21d08','6735c3a8569a15f2087b93be',144],
+  ['6027aad2cd73ba0030c21d0c','6735c3a7569a15f2087b7e00',85],
+  ['6910b34346a4d000309ec8ca','6910b4f246a4d000309ec8cd',295],
+]) {
+  test('Production-specific numbered seats '+id,()=>{
+    assert.equal(productionPlan(stage,'unknown'),null);
+    assert.equal(productionPlan(NEW,id),null);
+    assert.equal(productionPlan(stage,id,true).layout_json,null);
+    const {seats,productionId,productionStage}=productionPlan(stage,id).layout_json;
+    assert.equal(productionId,id);
+    assert.equal(productionStage,stage);
+    assert.equal(seats.length,total);
+    assert.equal(new Set(seats.map(s=>[s.sector,s.row,s.seat].join('|'))).size,total);
+    assert.equal(new Set(seats.map(s=>[s.xPct,s.yPct].join('|'))).size,total);
+    assert(seats.every(s=>s.xPct>0&&s.xPct<100&&s.yPct>0&&s.yPct<100));
+    const at=(r,n,name='Партер')=>seats.find(s=>+s.row===r&&+s.seat===n&&s.sector===name);
+    if(total===248){
+      assert(!at(1,19,'Сектор Г'));
+      assert(at(1,5,'Сектор Г').xPct>at(1,5,'Сектор Б').xPct);
+      assert(at(5,20,'Сектор А').xPct<at(5,1,'Сектор А').xPct);
+      assert(at(4,12,'Сектор В').yPct>90);
+    }
+    if(total===218)assert(at(11,18)&&!at(1,17));
+    if(total===144)assert(at(11,6).xPct>at(11,7).xPct);
+    if(total===85){
+      assert(at(7,8,'Сектор Б')&&!at(7,8,'Сектор А'));
+      assert(at(2,1,'Сектор Б').xPct<at(2,1,'Сектор А').xPct);
+    }
+    if(total===295)assert(at(10,25).xPct<at(10,11).xPct);
+  });
+}

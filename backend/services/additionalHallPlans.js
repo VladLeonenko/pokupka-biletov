@@ -5,7 +5,7 @@ export const SMALL = '603ad47e13cd03003015d813';
 export const NEW = '6052f4a313cd03003015de9f';
 export const KVN = '5fc378c17da1fe003118c5dc';
 
-function build(stage, title, width, height, sceneY, draw) {
+function build(stage, title, width, height, sceneY, draw, sceneHeight = stage===LIVE ? 130 : 44) {
   const seats = [], hallMapLabels = [], sectors = [];
   function label(x, y, text) {
     hallMapLabels.push({x, y, text: String(text), plate: stage===LIVE, fontSize: stage===LIVE ? 48 : 12});
@@ -31,8 +31,8 @@ function build(stage, title, width, height, sceneY, draw) {
   const svg_markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
     <title>${title}</title><rect width="100%" height="100%" fill="#f5f5f5"/>
     <g id="bolshoi-new-stage-sector-outlines">${sectors.map(s=>`<path class="sector-contour" d="${s.path}" fill="white" data-sector="${s.label}"/>`).join('')}</g>
-    <g id="bolshoi-new-stage-scene"><rect x="${width/4}" y="${sceneY}" width="${width/2}" height="${stage===LIVE?130:44}" rx="8" fill="#e5e5e5"/>
-    <text x="${width/2}" y="${sceneY+(stage===LIVE?84:28)}" text-anchor="middle" font-family="system-ui" font-size="${stage===LIVE?54:18}" fill="#555">Сцена</text></g>
+    <g id="bolshoi-new-stage-scene"><rect x="${width/4}" y="${sceneY}" width="${width/2}" height="${sceneHeight}" rx="8" fill="#e5e5e5"/>
+    <text x="${width/2}" y="${sceneY+sceneHeight/2+(stage===LIVE?19:6)}" text-anchor="middle" font-family="system-ui" font-size="${stage===LIVE?54:18}" fill="#555">Сцена</text></g>
     <g id="bolshoi-new-stage-seats">${circles.join('')}</g></svg>`;
   return {stage_external_id:stage, place_external_id:null, title, svg_markup, external_plan_url:null,
     layout_json:{preserveHallViewBox:true, hallKind:'theater', layoutMode:'svgNative', preferLayoutSeatPositions:true,
@@ -191,7 +191,78 @@ const photo = newSpace(photoRows);
 const brother = newSpace(notebookRows.map((row,i)=>row.filter(([n,x,y])=>
   photoRows[i].some(([m,u,v])=>n===m && x===u && y===v)
 )));
+// Numbered plans and session coordinates from parter.moscow/events/6555,
+// /128991 and /293617. Keep the four sides of the arena separate.
+// Layout 984 also contains a disabled NOTUSE sector outside the viewBox.
+const centralPark = build(SMALL,'МХТ · Малая сцена',782,757,260,({section,row,place,label})=>{
+  section('Сектор А',181,44,420,188);
+  label(391,22,'Сектор А');
+  for(let r=1;r<=8;r++){
+    const y=237-22*r;
+    row(r,r===8?10:r===1?16:20,y,n=>601-20*n);
+    label(614,y,r);
+  }
+  for(const [name,x,step] of [['Сектор Б',84,-22],['Сектор Г',698,22]]){
+    section(name,Math.min(x,x+step)-14,299,50,248);
+    label(x+step/2,273,name);
+    for(let r=1;r<=2;r++){
+      const column=x+step*(r-1);
+      label(column,570,r);
+      label(column,294,r);
+      for(let n=1;n<=10+r;n++)place(r,n,column,533+10*r-20*n);
+    }
+  }
+  section('Сектор В',162,637,458,98);
+  label(391,617,'Сектор В');
+  [6,14,14,22].forEach((count,i)=>{
+    const y=652+i*22;
+    row(i+1,count,y,n=>391+(count+1-2*n)*10);
+    for(const dir of [-1,1])label(391+dir*(10*count+12),y,i+1);
+  });
+},326);
+
+function stalls(stage,title,w,h,scene,counts,rowY,firstX,dx) {
+  return build(stage,title,w,h,scene,({section,row,label})=>{
+    const firstY=rowY(0), lastY=rowY(counts.length-1);
+    section('Партер',30,Math.min(firstY,lastY)-14,w-60,Math.abs(lastY-firstY)+28);
+    counts.forEach((count,i)=>{
+      const y=rowY(i), x=firstX(i);
+      row(i+1,count,y,n=>x+dx*(n-1));
+      const end=x+dx*(count-1);
+      label(Math.min(x,end)-22,y,i+1);
+      label(Math.max(x,end)+22,y,i+1);
+    });
+  });
+}
+const edward = stalls(SMALL,'МХТ · Малая сцена',548,378,318,
+  [16,...Array(9).fill(20),22],i=>288-22*i,i=>i===10?64:84,20);
+// Row 12 is separated from 11 by a wider aisle.
+const europolis = stalls('6910b34346a4d000309ec8ca','Европолис Ростокино · Парковка',748,413,357,
+  [22,20,20,20,23,25,27,29,31,31,33,14],i=>i===11?68:330-22*i,
+  i=>[584,564,564,564,594,614,634,654,674,674,694,494][i],-20);
+
+// fomenki.ru/boxoffice/#61913140 and #59814302. Sector А rotates 180°.
+const masha = stalls('6027aa90cd73ba0030c21d08','Мастерская Фоменко · Новая сцена, Малый зал',
+  330,365,14,Array(12).fill(12),i=>92+22*i,()=>275,-20);
+const village = build('6027aad2cd73ba0030c21d0c','Мастерская Фоменко · Старая сцена, Зелёный зал',
+  250,420,188,({section,row,label})=>{
+    for(const dir of [-1,1]){
+      const name=dir===1?'Сектор А':'Сектор Б';
+      section(name,34,dir===1?236:42,182,142);
+      label(125,210+dir*188,name);
+      for(let r=2;r<=7;r++){
+        const y=210+dir*(48+22*(r-2));
+        row(r,r===7&&dir===-1?8:7,y,n=>115-dir*20*(n-4));
+        for(const x of [22,228])label(x,y,r);
+      }
+    }
+  });
 const byShow = new Map([
+  ['6735c3a7569a15f2087b7e81', [SMALL,centralPark]],
+  ['6735c3a7569a15f2087b7e6c', [SMALL,edward]],
+  ['6910b4f246a4d000309ec8cd', [europolis.stage_external_id,europolis]],
+  ['6735c3a8569a15f2087b93be', [masha.stage_external_id,masha]],
+  ['6735c3a7569a15f2087b7e00', [village.stage_external_id,village]],
   ['6735c3a7569a15f2087b8891', [NEW_SPACE, brother]],
   ['6735c3a7569a15f2087b888e', [NEW_SPACE, notebook]],
   ['693aca2646a4d000309ec9fc', [NEW_SPACE, photo]],
@@ -236,7 +307,7 @@ export function hasProductionPlans(stage) {
   return stage===TABAKOV_GUEST || plans.has(stage) || showStages.has(stage);
 }
 export function productionPlan(stage, repertoire, deferred=false) {
-  if (showStages.has(stage)) {
+  if (byShow.has(repertoire)) {
     const entry = byShow.get(repertoire);
     if (!entry || entry[0]!==stage) return null;
     const source = entry[1];

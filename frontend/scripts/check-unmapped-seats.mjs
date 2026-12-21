@@ -14,6 +14,11 @@ const cases = {
  stepped:['5f4d7fb59a3e0700303116be','6b08602b51b48d261ff66314','партер','7','6'],
  chamber:['5f3deede08192a003157dc74','6735c3a7569a15f2087b8afe','партер','12','4'],
  livePlan:[LIVE,'6941aa8d46a4d000309eca64','сектор 103','5','1'],
+ centralPark:[SMALL,'6735c3a7569a15f2087b7e81','сектор г','1','5'],
+ edward:[SMALL,'6735c3a7569a15f2087b7e6c','партер','11','16'],
+ village:['6027aad2cd73ba0030c21d0c','6735c3a7569a15f2087b7e00','сектор а','3','1'],
+ masha:['6027aa90cd73ba0030c21d08','6735c3a8569a15f2087b93be','партер','11','6'],
+ europolis:['6910b34346a4d000309ec8ca','6910b4f246a4d000309ec8cd','партер','10','25'],
  smallPlan:[SMALL,'6735c3a7569a15f2087b7e72','партер','10','22'],
  newMht:[NEW,'6940391446a4d000309eca5e','галерея','1','6'],
  kvnPlan:[KVN,'6a61c04946a4d000309ed102','партер, сектор а','17','16'],
@@ -88,6 +93,8 @@ for (const [arm,width] of [...Object.keys(cases).flatMap(k=>[[k,390],[k,1280]]),
  ]:arm==='chto'?[['партер','3',['9','10','11','12'],27200],['партер','2',['13','14'],27200]]:arm==='bdt'?[['партер','3',['9','10','11','12'],27200]]
   :arm==='circus'?[['ложа е','21',['10','11','12','13','14','15'],5100],['сектор в','3',['40','41'],7650]]
   :[['партер','6',['18','19'],3400],['партер','6',['21'],5950],['партер','6',['21'],5800]]
+ if(arm==='centralPark')rows.splice(1,2,['сектор б','1',['5'],6800],['сектор а','5',['10'],8500],['сектор г','1',['19'],10200])
+ if(arm==='village')rows.splice(1,2,['сектор б','3',['1','2'],6800],['сектор а','5',['5'],8500])
  if(arm==='stepped')rows.push(['партер','7',['7'],10200])
  if(arm==='smallPlan')rows.push(['партер','1',['19.20'],20400])
  const data={context,sessions:[{eventDateTime:dt,minPrice:rows[0][3],seatCount:rows.reduce((n,r)=>n+r[2].length,0),offerCount:rows.length}],
@@ -224,6 +231,8 @@ for (const [arm,width] of [...Object.keys(cases).flatMap(k=>[[k,390],[k,1280]]),
       if(arm==='chamber')assert.match(await block.innerText(),/начинается в Амфитеатре/)
       if(arm==='stepped'){
         assert.equal(await list.locator('button[aria-label*="место 7,"]').count(),1)
+      }else if(arm==='centralPark'){
+        assert.equal(await list.locator('button[aria-label*="место 19,"]').count(),1)
       }else if(arm==='smallPlan'){
         assert.equal(await list.locator('button[aria-label*="19.20"]').count(),1)
       }else assert.equal(await list.count(),0)
@@ -256,6 +265,13 @@ for (const [arm,width] of [...Object.keys(cases).flatMap(k=>[[k,390],[k,1280]]),
       assert.equal(seat.row,shalom||arm==='fold'||planId?rows[0][1]:arm==='vak'?'17':'6')
       assert.equal(seat.priceKey,shalom||arm==='fold'||planId||arm==='vak'?'5100':'3400')
       assert.equal(seat.offerId,'fixture-0')
+      if(arm==='centralPark'||arm==='village')assert.equal(seat.sector,rows[0][0])
+      if(arm==='centralPark'){
+        if(!await list.evaluate(e=>e.open))await list.locator('summary').click()
+        await list.getByRole('button',{name:/место 19,/}).click()
+        await page.waitForTimeout(300)
+        assert((await cart()).some(s=>s.seat==='19'&&s.row==='1'&&s.sector==='сектор г'&&s.offerId==='fixture-3'))
+      }
       if(arm==='stepped'){
         if(!await list.evaluate(e=>e.open))await list.locator('summary').click()
         await list.getByRole('button',{name:/место 7,/}).click()
