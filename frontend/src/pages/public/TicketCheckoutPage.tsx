@@ -1453,7 +1453,13 @@ export function TicketCheckoutPage() {
     (!guestStage || productionLayout.productionDates?.includes((selectedSessionKey ?? defaultSessionKey ?? '').slice(0,10))));
   // The small stage also hosts a regular end-stage layout. Reject cached maps
   // from a different production in both directions.
-  const specialLayout = stageIdEff === '66f1711109a369003081a03a' ||
+  const specialLayout = stageIdEff === '5fc3774c7da1fe003118c5d8' ||
+    stageIdEff === '60af38ff261aed00321035ae' ||
+    stageIdEff === '6ad23ff0e7a769003011e9d1' ||
+    stageIdEff === '6adf09809cdb910030e37c15' ||
+    stageIdEff === '6557ca9a3bd226003014fbd5' ||
+    stageIdEff === '6557ca3f3bd226003014fbd3' ||
+    stageIdEff === '66f1711109a369003081a03a' ||
     stageIdEff === '5eedcef80d3a2a00310b4c90' || stageIdEff === '5fd89ce97da1fe003118c7fc' ||
     stageIdEff === '6027aa90cd73ba0030c21d08' ||
     stageIdEff === '6027aad2cd73ba0030c21d0c' || stageIdEff === '6910b34346a4d000309ec8ca' ||

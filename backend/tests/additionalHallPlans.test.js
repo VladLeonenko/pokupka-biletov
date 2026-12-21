@@ -182,3 +182,29 @@ for (const [stage,id,total,sector,row,seat,missing] of [
     assert(!present(missing));
   });
 }
+
+for (const [stage,id,sector,row,seat,total] of [
+  ['5fc3774c7da1fe003118c5d8', '6735c3a8569a15f2087b9b83', 'партер', '7', '5', 100],
+  ['60af38ff261aed00321035ae', '6735c3a7569a15f2087b7fd4', 'партер', '2', '11', 488],
+  ['5fc3774c7da1fe003118c5d8', '6735c3a8569a15f2087b9b80', 'партер', '6', '2', 100],
+  ['6ad23ff0e7a769003011e9d1', '6b004265d75a849eeddc52ac', 'партер', '4', '13', 457],
+  ['6adf09809cdb910030e37c15', '6adf0a759cdb910030e37c18', 'амфитеатр', '9', '8', 231],
+  ['60af38ff261aed00321035ae', '6ac5dcd3e7a769003011e99b', 'партер', '2', '9', 488],
+  ['6557ca9a3bd226003014fbd5', '6735c3a8569a15f2087ba185', 'партер', '3', '6', 75],
+  ['6557ca9a3bd226003014fbd5', '6735c3a8569a15f2087ba186', 'партер', '3', '7', 34],
+  ['6557ca3f3bd226003014fbd3', '6ae0ab989cdb910030e37c1d', 'партер', '2', '1', 31],
+  ['6557ca9a3bd226003014fbd5', '6735c3a8569a15f2087ba18a', 'партер', '1', '1', 30],
+]) {
+  test('Production-specific seats '+id,()=>{
+    assert.equal(productionPlan(stage,'other'),null);
+    const {seats,productionId}=productionPlan(stage,id).layout_json;
+    assert.equal(productionId,id);
+    assert.equal(seats.length,total);
+    assert.equal(new Set(seats.map(s=>[s.sector,s.row,s.seat].join('|'))).size,total);
+    assert.equal(new Set(seats.map(s=>[s.xPct,s.yPct].join('|'))).size,total);
+    assert(seats.every(s=>s.xPct>0&&s.xPct<100&&s.yPct>0&&s.yPct<100));
+    assert(seats.some(s=>s.sector.toLowerCase()===sector&&s.row===row&&s.seat===seat));
+    if(total===231)assert(!seats.some(s=>s.sector==='партер'));
+    if(total===34)assert(!seats.some(s=>s.sector==='основной сектор'));
+  });
+}

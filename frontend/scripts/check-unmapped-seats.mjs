@@ -1,5 +1,16 @@
 import {SMALL,NEW,KVN,LIVE,NEW_SPACE,TABAKOV_GUEST,resolveProductionPlan} from '../../backend/services/additionalHallPlans.js'
+const additionalRooms = ['hamletPlan', 'stravinsky', 'near', 'dodin', 'swallow', 'battle', 'black', 'morning', 'white', 'north']
 const cases = {
+ hamletPlan:['5fc3774c7da1fe003118c5d8', '6735c3a8569a15f2087b9b83', 'партер', '7', '5'],
+ stravinsky:['60af38ff261aed00321035ae', '6735c3a7569a15f2087b7fd4', 'партер', '2', '11'],
+ near:['5fc3774c7da1fe003118c5d8', '6735c3a8569a15f2087b9b80', 'партер', '6', '2'],
+ dodin:['6ad23ff0e7a769003011e9d1', '6b004265d75a849eeddc52ac', 'партер', '4', '13'],
+ swallow:['6adf09809cdb910030e37c15', '6adf0a759cdb910030e37c18', 'амфитеатр', '9', '8'],
+ battle:['60af38ff261aed00321035ae', '6ac5dcd3e7a769003011e99b', 'партер', '2', '9'],
+ black:['6557ca9a3bd226003014fbd5', '6735c3a8569a15f2087ba185', 'партер', '3', '6'],
+ morning:['6557ca9a3bd226003014fbd5', '6735c3a8569a15f2087ba186', 'партер', '3', '7'],
+ white:['6557ca3f3bd226003014fbd3', '6ae0ab989cdb910030e37c1d', 'партер', '2', '1'],
+ north:['6557ca9a3bd226003014fbd5', '6735c3a8569a15f2087ba18a', 'партер', '1', '1'],
  hockey:['66f1711109a369003081a03a','6735c3a7569a15f2087b894c','сектор a0','13','12'],
  music:['5fd89ce97da1fe003118c7fc','6735c3a8569a15f2087b9659','1 амф серед','9','6'],
  grand:['5eedcef80d3a2a00310b4c90','6b057fdf51b48d261fe65a1e','бельэтаж левый','1','7'],
@@ -79,7 +90,9 @@ for (const [arm,width] of [...Object.keys(cases).flatMap(k=>[[k,390],[k,1280]]),
  const dt=arm==='hockey'?'2026-12-22T20:30':arm==='guest'?'2027-01-28T19:00':'2035-02-20T16:00:00.000Z'
  const context={repertoireId:fixture?fixture[1]:arm==='chto'?'6735c3a8569a15f2087ba45d':arm==='hodzha'?'6735c3a7569a15f2087b9049':'0123456789abcdef01234567',title:arm==='newPlan'?'Питер Пэн':arm==='studioPlan'?'Матрёнин двор':arm==='vak'?'Мадемуазель Нитуш':arm==='mdm'?'Всё будет Челентано':arm==='box'?'Лепота':arm==='chto'?'Что делать':arm==='hodzha'?'Ходжа Насреддин':'Тестовый спектакль',stageId,publicSlug:'fixture-show',beginDateTime:dt,
  venueLabel:map.title,checkoutHideSeatList:arm==='hidden',stageMap:arm==='simonov'?null:{svg_markup_deferred:true}}
- const rows=arm==='hockey'?[['сектор a0','13',['12'],5100],['сектор c2','1',['1','2','3','4'],6800]]:
+ const rows=arm==='swallow'?[['амфитеатр','9',['8'],5100],['партер','11',['10','11'],6800]]:
+   arm==='morning'?[['партер','3',['7'],5100],['основной сектор','1',['1','2','3','4'],6800]]:
+   arm==='hockey'?[['сектор a0','13',['12'],5100],['сектор c2','1',['1','2','3','4'],6800]]:
    arm==='music'?[['1 амф серед','9',['6'],5100],['партер','10',['11'],6800]]:
    arm==='promenade'?[['входной билет','-',['1','2','3','4'],5100]]:fixture?[[fixture[2],fixture[3],[fixture[4]],5100],[arm==='kvnPlan'?'партер, сектор б':'партер',arm==='kvnPlan'?'12':'2',['3','4'],6800],[arm==='kvnPlan'?'ложа центр':'партер','1',['5','6'],8500]]:arm==='unknown'?[['партер','5',['0','0центр'],5100],['партер','1',['0','0'],6800]]:
    arm==='shalom'?[['партер','9',['26'],5100],['партер','2',['5','6'],6800],['партер','1',['7','8'],8500]]:
@@ -236,6 +249,8 @@ for (const [arm,width] of [...Object.keys(cases).flatMap(k=>[[k,390],[k,1280]]),
       if(arm==='chamber')assert.match(await block.innerText(),/начинается в Амфитеатре/)
       if(arm==='stepped'){
         assert.equal(await list.locator('button[aria-label*="место 7,"]').count(),1)
+      }else if(arm==='swallow'||arm==='morning'){
+        assert.equal(await list.locator('button[aria-label*="место "]').count(),arm==='morning'?4:2)
       }else if(arm==='music'||arm==='hockey'){
         assert.equal(await list.locator('button[aria-label*="место "]').count(),arm==='music'?1:2)
         if(arm==='hockey')assert.match(await block.innerText(),/19:46/)
@@ -273,7 +288,7 @@ for (const [arm,width] of [...Object.keys(cases).flatMap(k=>[[k,390],[k,1280]]),
       assert.equal(seat.row,shalom||arm==='fold'||planId?rows[0][1]:arm==='vak'?'17':'6')
       assert.equal(seat.priceKey,shalom||arm==='fold'||planId||arm==='vak'?'5100':'3400')
       assert.equal(seat.offerId,'fixture-0')
-      if(['music','hockey','grand'].includes(arm)){
+      if(['music','hockey','grand',...additionalRooms].includes(arm)){
         assert.equal(seat.sector,rows[0][0])
         const plus=block.getByRole('button',{name:'Увеличить',exact:true})
         await plus.evaluate(e=>e.scrollIntoView({block:"center",behavior:"instant"}))
@@ -285,9 +300,9 @@ for (const [arm,width] of [...Object.keys(cases).flatMap(k=>[[k,390],[k,1280]]),
         await page.waitForTimeout(350)
         assert.equal(await list.count(),0)
         await chip(/5.100/).click()
-        if(arm!=='grand'){
+        if(['music','hockey','swallow','morning'].includes(arm)){
           if(!await list.evaluate(e=>e.open))await list.locator('summary').click()
-          const n=arm==='music'?'11':'1'
+          const n=arm==='music'?'11':arm==='swallow'?'10':'1'
           await list.getByRole('button',{name:new RegExp('место '+n+',')}).click()
           await page.waitForTimeout(350)
           assert((await cart()).some(s=>s.seat===n&&s.offerId==='fixture-1'&&s.priceKey==='6800'))

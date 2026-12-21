@@ -1,3 +1,4 @@
+import { okolo, hamlet, helikon, legnano } from './chamberSeats.js';
 import { ice, music, zar } from './concertAndIceSeats.js';
 const MEGA = '66f1711109a369003081a03a';
 const ZARYADYE = '5eedcef80d3a2a00310b4c90';
@@ -304,7 +305,97 @@ const grand = numberedPlan(ZARYADYE,'Зарядье · Большой зал',19
   [408,102,'Бельэтаж'],[1510,102,'Бельэтаж']
 ]);
 
+// The city widget reports coordinates relative to each sector.
+// Keep auxiliary seats separate even when their row numbers coincide.
+function cityHall(stage,title,points,opera) {
+  const scale=opera ? 1.5 : 2;
+  const width=opera ? 780 : 484;
+  return build(stage,title,width,opera?384:310,opera?8:254,({section,place,label})=>{
+    for (const name of new Set(points.map(p=>p[0]))) {
+      const seats=points.filter(p=>p[0]===name);
+      const xs=seats.map(p=>p[3]*scale+(opera?28:0));
+      const ys=seats.map(p=>p[4]*scale+(opera?75:33));
+      const x=Math.min(...xs), y=Math.min(...ys);
+      section(name,x-8,y-8,Math.max(...xs)-x+16,Math.max(...ys)-y+16);
+      seats.forEach(([,r,n],i)=>place(r,n,xs[i],ys[i]));
+    }
+    if (opera) label(390,370,'Партер');
+    else label(242,17,'Вход');
+  });
+}
+const stravinsky = cityHall('60af38ff261aed00321035ae','Геликон-опера · Зал «Стравинский»',helikon,true);
+const battle = cityHall(stravinsky.stage_external_id,stravinsky.title,legnano,true);
+const near = cityHall('5fc3774c7da1fe003118c5d8','Около дома Станиславского',okolo,false);
+const hamletPlan = cityHall(near.stage_external_id,near.title,hamlet,false);
+
+// parter.moscow/events/294011 · layout 16437, four February performances.
+const swallow = build('6adf09809cdb910030e37c15','Музей Москвы · Ласточка моя',508,381,329,({section,row,label})=>{
+  section('Амфитеатр',41,52,426,252);
+  label(254,30,'Амфитеатр');
+  for(let r=1;r<=11;r++){
+    row(r,21,311-22*r,n=>34+20*n);
+    label(26,311-22*r,r);
+  }
+});
+
+// mdtspb.com/events/kovarstvo-i-lyubov-25061 · layout 1945.
+const dodin = build('6ad23ff0e7a769003011e9d1','МДТ — Театр Европы · Основная сцена',979,535,482,({section,row,label,place})=>{
+  section('Бельэтаж',180,42,620,74);
+  label(490,24,'Бельэтаж');
+  for(let r=1;r<=3;r++) row(r,24+2*r,118.5-20*r,n=>(r===1?220.5:180.5)+20*n);
+  for(const [name,x,dx] of [['А',58.5,20],['Б',922.5,-20]]){
+    section('Ложа '+name,x-10+Math.min(0,dx*2),183,60,101);
+    label(x+dx,166,'Ложа '+name);
+    for(let i=0;i<15;i++)place(1,i+1,x+dx*(i%3),273.5-20*Math.floor(i/3));
+  }
+  section('Партер',160,187,660,273);
+  label(490,162,'Партер');
+  [20,24,29,29,29,29,29,29,30,30,27,26,12].forEach((count,i)=>{
+    const y=442.8-20*i;
+    const start=i===0?259.55:i===1?219.55:179.55;
+    const left=[10,12,14,14,14,14,14,14,14,14,13,13,8][i];
+    const right=i<8?519.55:i<10?499.55:i<12?539.55:359.55;
+    row(i+1,count,y,n=>n<=left?start+20*(n-1):right+20*(n-left-1)+(i===11&&n>19?20:0));
+    label(141,y,i+1);
+  });
+});
+
+const blackRoom = '6557ca9a3bd226003014fbd5';
+function ramtRoom(stage,counts,first,step,front,width){
+  return build(stage,stage===blackRoom?'РАМТ · Чёрная комната':'РАМТ · Белая комната',
+    width,front+113,front+56,({section,row,label})=>{
+      section('Партер',38,18,width-76,front);
+      counts.forEach((count,i)=>{
+        const y=front-i*(step===20?22:24);
+        row(i+1,count,y,n=>first[i]+step*(n-1));
+        label(22,y,i+1);
+      });
+    });
+}
+const morning = ramtRoom(blackRoom,[11,11,12],[61,61,61],20,83,342);
+const white = ramtRoom('6557ca3f3bd226003014fbd3',[9,11,11],[81,61,61],20,83,322);
+const black = ramtRoom(blackRoom,[15,15,15,15,15],[120,120,120,120,120],24,144,576);
+const north = ramtRoom(blackRoom,[10,10,10],[120,120,120],24,144,456);
+
 const byShow = new Map([
+  ['6735c3a8569a15f2087b9b83',['5fc3774c7da1fe003118c5d8',hamletPlan]], // gamlet-okolo-doma
+  ['6735c3a7569a15f2087b7fd4',['60af38ff261aed00321035ae',stravinsky]], // rozhdestvenskiy-bal-gelikon-opera
+  ['69eb5be146a4d000309ece98',['60af38ff261aed00321035ae',stravinsky]], // novogodniy-bal-knyagini-shahovskoy-gelikon-opera
+  ['6735c3a8569a15f2087b9b80',['5fc3774c7da1fe003118c5d8',near]], // revizor-okolo-doma
+  ['6735c3a8569a15f2087b9b82',['5fc3774c7da1fe003118c5d8',near]], // sirano-de-berzherak-okolo-doma
+  ['6735c3a7569a15f2087b8003',['60af38ff261aed00321035ae',stravinsky]], // cherevichki-gelikon-opera
+  ['678d1c0b58f79d00302782ce',['5fc3774c7da1fe003118c5d8',near]], // klouny-okolo-doma
+  ['68e3588e58f79d0030278c85',['5fc3774c7da1fe003118c5d8',near]], // doktor-zhivago-okolo-doma
+  ['6b10254ac00d2a32b9349d97',['5fc3774c7da1fe003118c5d8',near]], // myortvye-dushi
+  ['6b004265d75a849eeddc52ac',['6ad23ff0e7a769003011e9d1',dodin]], // kovarstvo-i-lyubov
+  ['6adf0a759cdb910030e37c18',['6adf09809cdb910030e37c15',swallow]], // lastochka-moya-muzey-moskvy
+  ['6735c3a7569a15f2087b7fd1',['60af38ff261aed00321035ae',stravinsky]], // malchishnik-gala-kontsert-gelikon-opera
+  ['6ac5dcd3e7a769003011e99b',['60af38ff261aed00321035ae',battle]], // bitva-pri-lenyano
+  ['6735c3a8569a15f2087ba185',['6557ca9a3bd226003014fbd5',black]], // volna-ramt
+  ['6735c3a8569a15f2087ba189',['6557ca9a3bd226003014fbd5',black]], // ostrov-sahalin-ramt
+  ['6735c3a8569a15f2087ba186',['6557ca9a3bd226003014fbd5',morning]], // korichnevoe-utro-ramt
+  ['6ae0ab989cdb910030e37c1d',['6557ca3f3bd226003014fbd3',white]], // ohota-na-snarka-ramt
+  ['6735c3a8569a15f2087ba18a',['6557ca9a3bd226003014fbd5',north]], // pyatirechie-ramt
   ['6735c3a7569a15f2087b894c',[MEGA,hockey]],
   ['6735c3a8569a15f2087b968b',[KZCH,philharmonic]],
   ['6735c3a8569a15f2087b9659',[KZCH,philharmonic]],
