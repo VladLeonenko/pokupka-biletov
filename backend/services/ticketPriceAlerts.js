@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { getRepertoireStorefrontAccess } from './repertoireStorefrontAccess.js';
 import ticketPool from '../ticketDb.js';
 import { getPublicOffersForRepertoire } from './getbiletOffersPublic.js';
 import { sendTransactionalMail } from './mail/transporter.js';
@@ -114,7 +115,7 @@ export function detectAlertReasons(prev, curr, alert = {}) {
 }
 
 function siteBaseUrl() {
-  return (process.env.SITE_URL || process.env.FRONTEND_URL || 'https://biletvsem.ru').replace(/\/$/, '');
+  return (process.env.SITE_URL || process.env.FRONTEND_URL || 'https://biletvsem.com').replace(/\/$/, '');
 }
 
 function reasonLabel(reason) {
@@ -134,8 +135,9 @@ function escapeHtml(s) {
 /** @param {Record<string, unknown>} alert @param {string[]} reasons @param {ReturnType<typeof computeOffersSnapshot>} snapshot */
 export async function sendTicketPriceAlertEmail(alert, reasons, snapshot) {
   const site = siteBaseUrl();
-  const path = alert.ticket_path?.trim() || `/ticket/${alert.repertoire_id}`;
-  const ticketUrl = path.startsWith('http') ? path : `${site}${path.startsWith('/') ? '' : '/'}${path}`;
+  const path = alert.ticket_path?.trim().split(/[?#]/)[0];
+  const ticketUrl = site + (/^\/ticket\/[a-zA-Z0-9_-]+$/.test(path)
+    ? path : '/ticket/' + encodeURIComponent(alert.repertoire_id));
   const unsubscribeUrl = `${site}/api/bilet/price-alert/unsubscribe/${alert.unsubscribe_token}`;
   const title = alert.event_title?.trim() || 'Мероприятие';
   const reasonText = reasons.map(reasonLabel).join(' · ');
@@ -178,6 +180,24 @@ export function normalizeAlertEmail(email) {
   return s;
 }
 
+// Keep the shared SEO snapshot semantics unchanged. Only alert subscribers
+// require a future start and explicit, saleable seats.
+function alertSnapshot({ payload, meta }, filters) {
+  if (!Array.isArray(payload?.ResultData) || payload.Success === false ||
+      ['bypass_error', 'miss_pending', 'cache_only_miss'].includes(meta?.cache)) {
+    throw new Error('Нет подтверждённых данных о билетах');
+  }
+  const now = Date.now();
+  const available = parseOfferRows(payload).filter(row => {
+    const seats = row.SeatList ?? row.seatList ?? row.Seats;
+    if (!seats?.length || /^(true|1)$/i.test(String(row.IsSoldOut))) return false;
+    const raw = String(row.EventDateTime ?? '').trim();
+    const local = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(raw);
+    return Date.parse(local ? raw + '+03:00' : raw) > now;
+  });
+  return computeOffersSnapshot({ ResultData: available }, { ...filters, requireSeats: true });
+}
+
 /**
  * @param {{
  *   email: string;
@@ -202,49 +222,30 @@ export async function createTicketPriceAlert(input) {
   }
 
   const token = crypto.randomBytes(24).toString('hex');
-  const { payload: data } = await getPublicOffersForRepertoire(repertoireId, { forceRefresh: false });
-  const snapshot = computeOffersSnapshot(data, {
-    session_dt: input.sessionDateTime,
-    zone_filter: input.zoneFilter,
-    max_price_rub: maxPriceRub,
-  });
-
-  const upd = await ticketPool.query(
-    `UPDATE ticket_price_alerts SET
-      event_title = COALESCE($3, event_title),
-      ticket_path = COALESCE($4, ticket_path),
-      max_price_rub = $5,
-      session_dt = $6,
-      zone_filter = $7,
-      last_snapshot_json = $8::jsonb,
-      active = TRUE,
-      updated_at = NOW()
-     WHERE email = $1 AND repertoire_id = $2
-       AND COALESCE(session_dt, '') = COALESCE($6, '')
-       AND COALESCE(zone_filter, '') = COALESCE($7, '')
-       AND (max_price_rub IS NOT DISTINCT FROM $5)
-     RETURNING *`,
-    [
-      email,
-      repertoireId,
-      input.eventTitle?.trim()?.slice(0, 300) || null,
-      input.ticketPath?.trim()?.slice(0, 500) || null,
-      maxPriceRub,
-      input.sessionDateTime?.trim() || null,
-      input.zoneFilter?.trim()?.slice(0, 120) || null,
-      JSON.stringify(snapshot),
-    ],
-  );
-
-  if (upd.rows.length > 0) {
-    return { alert: upd.rows[0], snapshot, created: false };
-  }
+  const session = input.sessionDateTime?.trim() || null;
+  const zone = input.zoneFilter?.trim()?.toLowerCase().slice(0, 120) || null;
+  const filters = { session_dt: session, zone_filter: zone, max_price_rub: maxPriceRub };
+  const offers = await getPublicOffersForRepertoire(repertoireId, { forceRefresh: false });
+  // An empty cache schedules a background fill. Preserve the request and let
+  // the next successful check establish availability.
+  const snapshot = offers.meta?.cache === 'miss_pending' ? null : alertSnapshot(offers, filters);
 
   const ins = await ticketPool.query(
     `INSERT INTO ticket_price_alerts (
       email, repertoire_id, event_title, ticket_path, max_price_rub,
       session_dt, zone_filter, last_snapshot_json, unsubscribe_token, active, updated_at
     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,TRUE,NOW())
+    ON CONFLICT (lower(email), repertoire_id, coalesce(session_dt, ''),
+      lower(coalesce(zone_filter, '')), coalesce(max_price_rub, -1))
+    DO UPDATE SET
+      active = TRUE, updated_at = NOW(),
+      event_title = COALESCE(EXCLUDED.event_title, ticket_price_alerts.event_title),
+      ticket_path = COALESCE(EXCLUDED.ticket_path, ticket_price_alerts.ticket_path),
+      last_snapshot_json = CASE WHEN ticket_price_alerts.active
+        THEN ticket_price_alerts.last_snapshot_json ELSE EXCLUDED.last_snapshot_json END,
+      last_notified_at = CASE WHEN ticket_price_alerts.active THEN ticket_price_alerts.last_notified_at END,
+      unsubscribe_token = CASE WHEN ticket_price_alerts.active
+        THEN ticket_price_alerts.unsubscribe_token ELSE EXCLUDED.unsubscribe_token END
     RETURNING *`,
     [
       email,
@@ -252,14 +253,13 @@ export async function createTicketPriceAlert(input) {
       input.eventTitle?.trim()?.slice(0, 300) || null,
       input.ticketPath?.trim()?.slice(0, 500) || null,
       maxPriceRub,
-      input.sessionDateTime?.trim() || null,
-      input.zoneFilter?.trim()?.slice(0, 120) || null,
+      session, zone,
       JSON.stringify(snapshot),
       token,
     ],
   );
 
-  return { alert: ins.rows[0], snapshot, created: true };
+  return { alert: ins.rows[0], snapshot, created: ins.rows[0].unsubscribe_token === token };
 }
 
 export async function unsubscribeTicketPriceAlert(token) {
@@ -278,63 +278,67 @@ export async function unsubscribeTicketPriceAlert(token) {
 export async function processTicketPriceAlerts(opts = {}) {
   const forceRefresh = Boolean(opts.forceRefresh);
   const alertsRes = await ticketPool.query(
-    `SELECT * FROM ticket_price_alerts WHERE active = TRUE ORDER BY repertoire_id, id`,
+    `SELECT id, repertoire_id, updated_at::text AS version FROM ticket_price_alerts WHERE active = TRUE ORDER BY repertoire_id, id`,
   );
   const alerts = alertsRes.rows;
   if (alerts.length === 0) {
     return { checked: 0, notified: 0, errors: 0 };
   }
 
-  /** @type {Map<string, unknown>} */
+  /** @type {Map<string, Promise<any>>} */
   const offersByRep = new Map();
   let notified = 0;
   let errors = 0;
 
-  for (const alert of alerts) {
+  for (const candidate of alerts) {
+    let client;
     try {
-      const rep = String(alert.repertoire_id);
+      const rep = String(candidate.repertoire_id);
       if (!offersByRep.has(rep)) {
-        const { payload } = await getPublicOffersForRepertoire(rep, { forceRefresh });
-        offersByRep.set(rep, payload);
+        offersByRep.set(rep, getRepertoireStorefrontAccess(rep).then(({ allowed }) =>
+          allowed ? getPublicOffersForRepertoire(rep, { forceRefresh }) : null));
       }
-      const offersPayload = offersByRep.get(rep);
-      const prev =
-        alert.last_snapshot_json && typeof alert.last_snapshot_json === 'object'
-          ? alert.last_snapshot_json
-          : null;
-      const curr = computeOffersSnapshot(offersPayload, alert);
-      const reasons = detectAlertReasons(prev, curr, alert);
-
-      const cooldownOk =
-        !alert.last_notified_at ||
-        Date.now() - new Date(alert.last_notified_at).getTime() >= TICKET_ALERT_COOLDOWN_MS;
-
-      if (reasons.length > 0 && cooldownOk && curr.totalSeats > 0) {
-        const mail = await sendTicketPriceAlertEmail(alert, reasons, curr);
-        if (mail.ok) {
-          await ticketPool.query(
-            `UPDATE ticket_price_alerts SET
-              last_notified_at = NOW(),
-              last_notify_reason = $2,
-              notify_count = notify_count + 1,
-              last_snapshot_json = $3::jsonb,
-              updated_at = NOW()
-             WHERE id = $1`,
-            [alert.id, reasons.join(','), JSON.stringify(curr)],
-          );
-          notified += 1;
+      const offers = await offersByRep.get(rep);
+      if (!offers) continue;
+      client = await ticketPool.connect();
+      await client.query('BEGIN');
+      // Recheck after loading offers. Skip a concurrent sender, a new
+      // subscription revision or an unsubscribe that completed meanwhile.
+      const { rows: [alert] } = await client.query(
+        `SELECT * FROM ticket_price_alerts WHERE id = $1 AND active AND updated_at = $2
+         FOR UPDATE SKIP LOCKED`, [candidate.id, candidate.version]);
+      if (!alert) {
+        await client.query('ROLLBACK');
+        continue;
+      }
+      const curr = alertSnapshot(offers, alert);
+      const reasons = detectAlertReasons(alert.last_snapshot_json, curr, alert);
+      if (reasons.length && curr.totalSeats > 0) {
+        if (alert.last_notified_at &&
+            Date.now() - new Date(alert.last_notified_at).getTime() < TICKET_ALERT_COOLDOWN_MS) {
+          await client.query('ROLLBACK');
           continue;
         }
-        errors += 1;
+        const mail = await sendTicketPriceAlertEmail(alert, reasons, curr);
+        if (!mail.ok) throw new Error('mail_failed');
+        await client.query(
+          `UPDATE ticket_price_alerts SET last_notified_at = NOW(), last_notify_reason = $2,
+           notify_count = notify_count + 1, last_snapshot_json = $3::jsonb, updated_at = NOW()
+           WHERE id = $1`, [alert.id, reasons.join(','), JSON.stringify(curr)]);
+        await client.query('COMMIT');
+        notified += 1;
+      } else {
+        await client.query(
+          'UPDATE ticket_price_alerts SET last_snapshot_json = $2::jsonb, updated_at = NOW() WHERE id = $1',
+          [alert.id, JSON.stringify(curr)]);
+        await client.query('COMMIT');
       }
-
-      await ticketPool.query(
-        `UPDATE ticket_price_alerts SET last_snapshot_json = $2::jsonb, updated_at = NOW() WHERE id = $1`,
-        [alert.id, JSON.stringify(curr)],
-      );
     } catch (e) {
+      if (client) await client.query('ROLLBACK').catch(() => {});
       errors += 1;
-      console.error('[ticketPriceAlerts] alert', alert.id, e instanceof Error ? e.message : e);
+      console.error('[ticketPriceAlerts]', candidate.id, e?.code || 'check_failed');
+    } finally {
+      client?.release();
     }
   }
 

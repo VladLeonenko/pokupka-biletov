@@ -1,0 +1,14 @@
+[Unit]
+Description=Biletvsem ticket availability notifications
+After=network-online.target postgresql.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/var/pokupka-biletov/backend
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node scripts/check-ticket-alerts.mjs
+TimeoutStartSec=15min
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true

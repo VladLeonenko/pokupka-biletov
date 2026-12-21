@@ -1,0 +1,10 @@
+[Unit]
+Description=Check Biletvsem ticket subscriptions every 10 minutes
+
+[Timer]
+OnActiveSec=15s
+OnUnitInactiveSec=10min
+AccuracySec=15s
+
+[Install]
+WantedBy=timers.target
