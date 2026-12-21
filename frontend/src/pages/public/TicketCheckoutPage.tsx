@@ -53,6 +53,7 @@ import {
   fetchRepertoirePageBundle,
   fetchStageMap,
   type NormalizedBiletEvent,
+  type RepertoireOfferSession,
 } from '@/services/biletPublicApi';
 import {
   eventCategoryPlaceholderUrl,
@@ -292,6 +293,31 @@ function sessionMatchesHint(entryKey: string, hint: string | null | undefined): 
   const ta = sessionDate(entryKey).getTime();
   const tb = sessionDate(hint).getTime();
   return Number.isFinite(ta) && Number.isFinite(tb) && ta === tb;
+}
+
+// Only compare verified calendar entries for Nitush and Anna Karenina (Maly).
+function cheaperDate(
+  repertoireId: string,
+  sessions: RepertoireOfferSession[] | undefined,
+  selected: string | null,
+  price: number | null,
+) {
+  if (repertoireId !== '6735c3a8569a15f2087b9a98' && repertoireId !== '68853b0c58f79d0030278bce') return null;
+  if (!sessions || !selected || !price || !Number.isFinite(price) || price <= 0) return null;
+  const now = Date.now();
+  const current = sessionDate(selected);
+  if (!(current.getTime() > now)) return null;
+  let best: { key: string; date: Date; price: number } | null = null;
+  for (const { eventDateTime, minPrice, offerCount, seatCount } of sessions) {
+    if (!minPrice || !Number.isFinite(minPrice) || minPrice <= 0 || minPrice >= price ||
+        !(offerCount > 0 && seatCount > 0)) continue;
+    const date = sessionDate(eventDateTime);
+    if (!(date.getTime() > now) || moscowDay(date) === moscowDay(current)) continue;
+    if (!best || minPrice < best.price || (minPrice === best.price && date < best.date)) {
+      best = { key: eventDateTime, date, price: minPrice };
+    }
+  }
+  return best;
 }
 
 function formatSessionCard(dt: string): { time: string; dateLine: string } {
@@ -1261,6 +1287,12 @@ export function TicketCheckoutPage() {
   const requestOnly = confirmOnly || Boolean(currentPage && (staleSchedule || currentPage.offersMeta?.offersFullCount === 0));
   const minPriceHero = currentPage?.seoEvent?.offers?.lowPrice ?? null;
 
+  const alternativeCard = useRef<HTMLButtonElement>(null);
+  const alternative = !currentPage || requestOnly || cart || seats.length || mapSelectedSeats.length ||
+    currentPage.context.repertoireId !== repertoireId || currentPage.offersMeta?.scopedToSession !== selectedSessionKey
+    ? null
+    : cheaperDate(repertoireId, currentPage.sessions, selectedSessionKey, minPriceHero);
+
   const isSupercupSportCheckout = isSupercupNnRepertoire(repertoireId);
 
   useEffect(() => {
@@ -2172,6 +2204,31 @@ export function TicketCheckoutPage() {
                       ) : null}
                     </Box>
                   ) : null}
+                  {alternative && (
+                    <Button
+                      type="button"
+                      variant="outlined"
+                      color="inherit"
+                      onClick={() => {
+                        // Use the calendar's own selection flow and reveal off-screen dates.
+                        alternativeCard.current?.focus({ preventScroll: true });
+                        alternativeCard.current?.scrollIntoView({ block: 'nearest', inline: 'center' });
+                        setSelectedSessionKey(alternative.key);
+                      }}
+                      sx={{
+                        mb: 1, px: 2, py: 1, minHeight: 44, gap: 1, flexWrap: 'wrap',
+                        borderRadius: '12px', textTransform: 'none', fontWeight: 700,
+                        color: '#813009', bgcolor: '#fff7ed', borderColor: '#f5bc91',
+                        '&:focus-visible': { outline: '2px solid currentColor', outlineOffset: 2 },
+                      }}
+                    >
+                      <span>Выбрать сеанс дешевле</span>
+                      <span>
+                        {alternative.date.toLocaleDateString('ru-RU', { timeZone: 'Europe/Moscow', day: 'numeric', month: 'long' })}
+                        {' в '}{formatSessionCard(alternative.key).time} — от {alternative.price.toLocaleString('ru-RU')} ₽
+                      </span>
+                    </Button>
+                  )}
                   <div className={styles.scheduleStrip}>
                     {allSessionsSorted.map(([dt, rows]) => {
                       const minP = staleSchedule ? null : minPriceForOffers(rows);
@@ -2181,6 +2238,7 @@ export function TicketCheckoutPage() {
                         <button
                           key={dt}
                           type="button"
+                          ref={alternative?.key === dt ? alternativeCard : undefined}
                           className={`${styles.scheduleCard} ${selected ? styles.scheduleCardSelected : ''}`}
                           onClick={() => setSelectedSessionKey(dt)}
                         >
