@@ -2,6 +2,7 @@
  * Каноническая схема основной сцены Театра им. Вахтангова (getbilet_stage_maps).
  */
 
+import { vakhtangovAdditionalMap } from '../services/vakhtangovAdditionalStages.js';
 import ticketPool from '../ticketDb.js';
 
 export const VAKHTANGOV_MAIN_STAGE_MAP_KEY =
@@ -11,7 +12,6 @@ export const VAKHTANGOV_MAIN_STAGE_MAP_KEY =
 
 const DEFAULT_VAKHTANGOV_MAIN_STAGE_IDS = new Set([
   VAKHTANGOV_MAIN_STAGE_MAP_KEY,
-  '5f3dee4f08192a003157dc71',
 ]);
 
 function parseEnvVakhtangovStageIds() {
@@ -52,7 +52,7 @@ export function looksLikeVakhtangovMainStageHall(...values) {
 /** @param {string | null | undefined} stageId */
 export function isVakhtangovMainStageId(stageId) {
   const sid = String(stageId || '').trim();
-  if (!sid) return false;
+  if (!sid || vakhtangovAdditionalMap(sid, true)) return false;
   if (DEFAULT_VAKHTANGOV_MAIN_STAGE_IDS.has(sid)) return true;
   return parseEnvVakhtangovStageIds().has(sid);
 }
@@ -77,6 +77,7 @@ export function vakhtangovMainStageMapKeyForRepertoire(repertoireId) {
  * @param {string | null | undefined} hall
  */
 export function shouldUseVakhtangovMainStageCanonicalMap(ctx, placeFromMapsVenue, hall) {
+  if (vakhtangovAdditionalMap(ctx?.stageId, true)) return false;
   if (vakhtangovMainStageMapKeyForRepertoire(ctx?.repertoireId)) return true;
   if (isVakhtangovMainStageId(ctx?.stageId)) return true;
   const hallText = hall || ctx?.hall || '';

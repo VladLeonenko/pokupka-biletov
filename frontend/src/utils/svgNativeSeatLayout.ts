@@ -658,6 +658,7 @@ export type SvgNativePlacement = {
   priceKey: string;
   /** Только ориентир: без выбора и брони */
   previewOnly?: boolean;
+  restrictedView?: boolean;
   ownOffer?: boolean;
 };
 

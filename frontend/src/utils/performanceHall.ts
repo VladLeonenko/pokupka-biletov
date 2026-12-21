@@ -1,0 +1,85 @@
+// Special seating applies only to these productions on these stages.
+export function performanceHall(repertoire: string, stage?: string | null) {
+  if (stage === '6052f80413cd03003015deb6' && repertoire === '6735c3a7569a15f2087b9049') return 'hodzha';
+  if (stage === '6396b7f0d6cfc5004d20db64' && repertoire === '6735c3a8569a15f2087ba45d') return 'chto';
+  return null;
+}
+
+// theatreofnations.ru/event/dc218fd939aed78c6b99f655fa3fb472/
+// Official coordinates (168 + 80*n) scaled to the existing 20px seat pitch.
+export function hodzhaHall(base: unknown) {
+  if (!base || typeof base !== 'object') return null;
+  const layout = base as Record<string, unknown>;
+  if (!Array.isArray(layout.seats) || layout.seats.length !== 105) return null;
+  const seats = Array.from({length:126}, (_, i) => ({
+    row:String(1 + Math.floor(i / 21)), seat:String(1 + i % 21), sector:'Партер',
+    xPct:100 * (50 + i % 21 * 20) / 520, yPct:100 * (50 + Math.floor(i / 21) * 20) / 190,
+  }));
+  const path = 'M34 34H466V166H34Z';
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 190" width="520" height="190">
+    <rect width="520" height="190" fill="#f5f5f5"/>
+    <g id="bolshoi-new-stage-sector-outlines"><path class="sector-contour" d="${path}" fill="white" data-sector="Партер"/></g>
+    <g id="bolshoi-new-stage-scene"><text x="250" y="26" text-anchor="middle" font-family="system-ui" font-size="16" fill="#777">Сцена</text></g>
+    <g id="bolshoi-new-stage-seats">${seats.map(s =>
+      `<circle cx="${Math.round(s.xPct*5.2)}" cy="${Math.round(s.yPct*1.9)}" r="2.4" place-name="Партер" row="${s.row}" place="${s.seat}" fill="#f97316"/>`
+    ).join('')}</g></svg>`;
+  return {svg, layout:{
+    ...layout, preserveHallViewBox:true, seats, allSeatCoordinates:seats.map(({xPct,yPct}) => ({xPct,yPct})),
+    pbilet:{hallWidth:520,hallHeight:190},
+    bolshoiNewStage:{hallWidth:520,hallHeight:190,transform:'identity',placeCount:126,sectorCount:1,sectorCounts:{Партер:126}},
+    hallMapLabels:[{x:250,y:100,text:'Партер',plate:false,fontSize:11}],
+    sectorMode:{enabled:true,source:'bolshoi-new-stage-afisha-outlines',sectors:[
+      {id:'партер',label:'Партер',path,fill:'#fff',accent:'#fff',totalSeats:126,maxQuantity:8},
+    ]},
+  }};
+}
+
+// Bileter performances 21470489–21470493 have identical floor plans.
+// Empty places have x/y only. Never assign a ticket number by array order.
+export function bdtOverview() {
+  const points: [number, number][] = [];
+  function line(y: number, x: number, count: number) {
+    for (let i=0; i<count; i++) points.push([x+50*i,y]);
+  }
+  for (let y=200; y<=1150; y+=50) {
+    if (y===600) continue;
+    if (y===1150) line(y,350,18);
+    else line(y,500,12);
+    if (y>=250 && y<=550) {
+      line(y,250,4);
+      line(y,1150,4);
+    }
+  }
+  for (let i=0;i<8;i++) {
+    points.push([75+i*25,970+i*40],[1475-i*25,970+i*40]);
+  }
+  [8,9,11,12,7].forEach((count,i) => {
+    line(1350+i*50,i===4 ? 200 : 700-count*50,count);
+    line(1350+i*50,i===4 ? 1050 : 900,count);
+  });
+  return points;
+}
+
+// Two distinct Vakhtangov stages can receive the main hall from the venue fallback.
+export function alternateVakhtangovStage(stage?: string | null) {
+  if (stage === '5f3dee4f08192a003157dc71') return 'Новая сцена';
+  if (stage === '5f3def3508192a003157dc76') return 'Студия';
+  return null;
+}
+
+export const MALY_MAIN = '603acf3513cd03003015d806';
+
+// seatMapKey discards № followed by digits. Keep the digits for every Maly box.
+export function malyBox(sector?: string) {
+  return sector?.trim().toLowerCase().match(/^ложа (?:бенуара|бельэтажа|первого яруса) №?\s*\d+, (?:левая|правая) сторона$/u)
+    ? sector.trim().toLowerCase().replace(/№\s*/, '') : undefined;
+}
+
+export function malyLayout(layout: unknown) {
+  const data = layout as { seats?: {sector?:string}[] } | null;
+  if (!Array.isArray(data?.seats)) return layout;
+  return {...data, seats:data.seats.map(s => {
+    const sector = malyBox(s?.sector);
+    return sector ? {...s, sector} : s;
+  })};
+}

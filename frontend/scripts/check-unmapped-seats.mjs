@@ -1,0 +1,239 @@
+// node scripts/check-unmapped-seats.mjs /path/to/fixtures (mht.json, nations.json, bdt.json, circus.json, vak.json, mdm.json, maly.json)
+// Only public layout data is needed. All offers and HTTP responses are fixtures.
+import {vakhtangovAdditionalMap, NEW_STAGE, STUDIO} from '../../backend/services/vakhtangovAdditionalStages.js'
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
+import {readFileSync} from 'node:fs';
+
+const { chromium } = createRequire(new URL('../../backend/package.json', import.meta.url))('playwright');
+const root = fileURLToPath(new URL('../', import.meta.url));
+const { outputFiles } = await build({
+  plugins:[{name:'fixture',setup(b){b.onLoad({filter:/CookieConsentModal\.tsx$/},()=>({contents:'export function CookieConsentModal(){return null}'}))}}],
+  absWorkingDir: root, write: false, minifySyntax: true, bundle: true, outdir: 'fixture', splitting: true, format: 'esm',
+  jsx: 'automatic', alias: { '@': root + 'src' }, external: ['/fonts/*', '/images/*'],
+  define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env': '{"PROD":true}' },
+  stdin: { resolveDir: root, loader: 'tsx', contents: `
+    import '@/styles/theme.css';
+    import '@/styles/global.css';
+    import {createRoot} from 'react-dom/client';
+    import {BrowserRouter} from 'react-router-dom';
+    import {QueryClient} from '@tanstack/react-query';
+    import createCache from '@emotion/cache';
+    import {PublicTicketsShell, ticketRoutes} from '@/ssr/PublicTicketsShell';
+    import {TicketCheckoutPage} from '@/pages/public/TicketCheckoutPage';
+    createRoot(document.getElementById('root')).render(<BrowserRouter>
+      <PublicTicketsShell emotionCache={createCache({key:'css'})} queryClient={new QueryClient()}
+        routes={ticketRoutes(TicketCheckoutPage)} />
+    </BrowserRouter>);
+  ` },
+});
+const files = new Map(outputFiles.map(f => [f.path.split('/').pop(), Buffer.from(f.contents)]));
+const browser=await chromium.launch({channel:'chrome'})
+try{
+
+for (const [arm,width] of [['newPlan',390],['studioPlan',390],['newPlan',1280],['studioPlan',1280],['studio',390],['newStage',1280],['maly',390],['maly',1280],['vak',390],['vak',1280],['mdm',360],['mdm',1280],['box',390],['box',1280],['hodzha',390],['hodzha',1280],['chto',360],['chto',1280],['control',360],['new',390],['new',1280],['empty',360],['empty',1280],['hidden',390],['bdt',390],['circus',1280]]) {
+ const mht=arm==='new'||arm==='control'
+ const other=arm==='bdt'||arm==='circus'
+ const planId=arm==='newPlan'?NEW_STAGE:arm==='studioPlan'?STUDIO:null
+ const alternate=arm==='studio'||arm==='newStage'
+ const file=alternate?'vak':arm==='maly'?'maly':arm==='mdm'||arm==='vak'?arm:arm==='box'?'circus':arm==='chto'?'bdt':mht?'mht':other?arm:'nations'
+ const map=vakhtangovAdditionalMap(planId)??JSON.parse(readFileSync(process.argv[2]+'/'+file+'.json','utf8'))
+ const stageId=arm==='studio'?'5f3def3508192a003157dc76':arm==='newStage'?'5f3dee4f08192a003157dc71':map.stage_external_id
+ const dt='2035-02-20T16:00:00.000Z'
+ const context={repertoireId:arm==='chto'?'6735c3a8569a15f2087ba45d':arm==='hodzha'?'6735c3a7569a15f2087b9049':'0123456789abcdef01234567',title:arm==='newPlan'?'Питер Пэн':arm==='studioPlan'?'Матрёнин двор':arm==='vak'?'Мадемуазель Нитуш':arm==='mdm'?'Всё будет Челентано':arm==='box'?'Лепота':arm==='chto'?'Что делать':arm==='hodzha'?'Ходжа Насреддин':'Тестовый спектакль',stageId,publicSlug:'fixture-show',beginDateTime:dt,
+ venueLabel:map.title,checkoutHideSeatList:arm==='hidden',stageMap:{svg_markup_deferred:true}}
+ const rows=planId?[['партер',arm==='newPlan'?'12':'5',[arm==='newPlan'?'22':'7'],5100],['партер','2',['3','4'],6800],['партер','3',['2','3'],8500]]:alternate?[['партер','1',['1','2'],5100]]:arm==='maly'?[['ложа бельэтажа №3, левая сторона','1',['1'],5100],['ложа бельэтажа №1, левая сторона','1',['1'],6800]]:arm==='vak'?[['партер','17',['9'],5100],['партер откидное а','1',['А'],6800],['ложа бенуара 2 левая сторона','1',['1','2','3','7','8'],8500]]
+  :arm==='box'?[['ложа а','3',['1','2','3','4','5','6','7','8'],12750],['сектор в','3',['40','41'],7650]]
+  :arm==='mdm'?[['амфитеатр','23',['62','63','64','65'],6800],['амфитеатр','28',['49','50'],6800]]
+  :mht?[
+  ['бенуар, ложа правая','0',['19','20'],4590],
+  ['партер, откидные а','18',['А'],5100],
+  ['балкон, левая сторона','3',['10','11'],16490],
+  ['бельэтаж, середина','3',['6'],27550],
+  ['ложа бельэтажа 1','1',['2','3'],39150],
+  ['ложа бельэтажа 5','1',['2','3'],36250],
+ ]:arm==='chto'?[['партер','3',['9','10','11','12'],27200],['партер','2',['13','14'],27200]]:arm==='bdt'?[['партер','3',['9','10','11','12'],27200]]
+  :arm==='circus'?[['ложа е','21',['10','11','12','13','14','15'],5100],['сектор в','3',['40','41'],7650]]
+  :[['партер','6',['18','19'],3400],['партер','6',['21'],5950],['партер','6',['21'],5800]]
+ const data={context,sessions:[{eventDateTime:dt,minPrice:rows[0][3],seatCount:rows.reduce((n,r)=>n+r[2].length,0),offerCount:rows.length}],
+  offersMeta:{scopedToSession:dt,cache:'hit'},offers:{Success:true,ResultData:rows.map(([Sector,Row,SeatList,price],j)=>({
+   Id:'fixture-'+j,EventDateTime:dt,Sector,Row,SeatList,AgentPrice:String(price)}))}}
+  const page=await browser.newPage({viewport:{width,height:width===360?800:960},hasTouch:true,serviceWorkers:'block'})
+  page.setDefaultTimeout(4500)
+  const errors=[]
+  page.on('pageerror',e=>{errors.push(e.message);console.log(e.message.slice(0,100))})
+  await page.addInitScript(arm=>{localStorage.setItem('bv_hall_v1',arm);window.trial=[];window.ym=(_id,action,params)=>{if(action==='params'&&params.hall_v1)window.trial.push(params.hall_v1)}},arm)
+  await page.route('**/*',r=>{
+    const req=r.request(),url=new URL(req.url()),p=url.pathname
+    if(/reserve|payment|hold|checkout|orders/.test(p)&&p.startsWith('/api/'))errors.push(p.slice(0,55))
+    if(url.origin!=='https://fixture.invalid'||req.method()!=='GET')return r.abort()
+    if(req.isNavigationRequest())return r.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/stdin.css"><div id="root"></div><script type="module" src="/stdin.js"></script>'})
+    if(files.has(p.slice(1)))return r.fulfill({contentType:p.endsWith('css')?'text/css':'text/javascript',body:files.get(p.slice(1))})
+    return r.fulfill({json:p.includes('/resolve-slug/')?context:p.endsWith('/page')?data:p.endsWith('/map')?map:{sections:[],items:[],reviews:[]}})
+  })
+  await page.goto('https://fixture.invalid/ticket/fixture-show')
+  if(alternate){
+    await page.getByText((arm==='studio'?'Студия':'Новая сцена')+' · Выбор мест').waitFor({timeout:12000})
+    assert.equal(await page.locator('#ticket-hall-map canvas').count(),0)
+    const seat=page.getByRole('button',{name:'1',exact:true}).first()
+    await seat.click()
+    await page.waitForTimeout(300)
+    assert(await page.getByText(/5.100/).count()>0)
+    assert.deepEqual(errors,[])
+    console.log(arm,width,'OK')
+    await page.close()
+    continue
+  }
+  const block=page.locator('#ticket-hall-map')
+
+  await block.evaluate(e=>e.scrollIntoView({block:'start'}))
+  if(arm!=='chto')await block.locator('canvas').first().waitFor({state:'attached',timeout:12000})
+  const list=block.locator('[data-unmapped-seats]')
+  const chip=price=>block.locator('button').filter({hasText:price}).first()
+  const cart=()=>page.evaluate(()=>JSON.parse(sessionStorage.getItem('ticket-cart-v1'))?.mapSelectedSeats??[])
+  if(arm==='maly'){
+    await page.waitForTimeout(700)
+    assert.equal(await list.count(),0)
+    for(const price of [/5.100/,/6.800/]){
+      await chip(price).click()
+      await page.waitForTimeout(300)
+      assert.equal(await list.count(),0)
+      await chip(price).click()
+    }
+  }else if(arm==='mdm'||arm==='box'){
+    await list.locator('button').first().waitFor()
+    assert.equal(await list.locator('button').count(),arm==='box'?8:6)
+    assert(await list.evaluate(e=>e.open))
+    if(process.env.HALL_SHOTS)await list.screenshot({path:process.env.HALL_SHOTS+'/'+arm+width+'.png'})
+    for(const n of arm==='box'?['1','8']:['64','65','49','50']){
+      await list.getByRole('button',{name:new RegExp('место '+n+',')}).click()
+      await page.waitForTimeout(300)
+      const item=(await cart()).find(s=>s.seat===n)
+      assert.equal(item?.row,arm==='box'?'3':Number(n)>60?'23':'28')
+      assert.equal(item.priceKey,arm==='box'?'12750':'6800')
+    }
+    assert.equal((await cart()).length,arm==='box'?2:4)
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  }else if(planId||arm==='hodzha'||arm==='chto'||arm==='vak'){
+    await page.waitForTimeout(900)
+    if(arm==='chto'){
+      await block.getByText('План зала для «Что делать»').click()
+      assert.equal(await block.locator('svg[role=img] circle').count(),400)
+      assert.equal(await list.locator('button').count(),6)
+      if(process.env.HALL_SHOTS)await block.screenshot({path:process.env.HALL_SHOTS+'/'+arm+width+'.png'})
+      await list.locator('button').first().click()
+      await page.waitForTimeout(300)
+      assert.equal((await cart())[0].seat,'9')
+    }else{
+      assert.equal(await list.count(),0)
+      if(planId&&process.env.HALL_SHOTS)await block.screenshot({path:process.env.HALL_SHOTS+'/'+arm+width+'-overview.png'})
+      // Locate the leftmost orange seat after any automatic zoom.
+      const canvas=block.locator('canvas').first()
+      if(planId){
+        await canvas.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}))
+        await page.waitForTimeout(300)
+      }
+      for(let attempt=0;attempt<3&&!(await cart()).length;attempt++){
+        const point=await canvas.evaluate(c=>{
+          const ctx=c.getContext('2d')
+          const pixels=ctx.getImageData(0,0,c.width,c.height).data
+          const box=c.getBoundingClientRect()
+          let left=c.width,right=0,top=c.height,bottom=0
+          for(let i=0;i<pixels.length;i+=4){
+            if(pixels[i]<240||pixels[i+1]>155||pixels[i+1]<70||pixels[i+2]>55)continue
+            const x=i/4%c.width,y=Math.floor(i/4/c.width)
+            left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y)
+          }
+          if(!right)throw Error('Missing orange seats')
+          return [box.x+(left+(bottom-top)/2)*box.width/c.width,box.y+(top+bottom)/2*box.height/c.height]
+        })
+        await page.mouse.click(...point)
+        await page.waitForTimeout(600)
+      }
+      const [seat]=await cart()
+      assert.equal(seat?.seat,planId?rows[0][2][0]:arm==='vak'?'9':'18')
+      assert.equal(seat.row,planId?rows[0][1]:arm==='vak'?'17':'6')
+      assert.equal(seat.priceKey,planId||arm==='vak'?'5100':'3400')
+      assert.equal(seat.offerId,'fixture-0')
+      if(process.env.HALL_SHOTS)await block.screenshot({path:process.env.HALL_SHOTS+'/'+arm+width+'.png'})
+    }
+  }else if(arm==='hidden'){
+    assert.equal(await list.count(),0)
+  }else if(other){
+    if(arm==='circus'){
+      assert(await list.evaluate(e=>e.open))
+      if(process.env.HALL_SHOTS)await list.screenshot({path:process.env.HALL_SHOTS+'/boxE'+width+'.png'})
+      await chip(/5.100/).click()
+    }
+    await list.locator('button').first().waitFor()
+    assert.equal(await list.locator('button').count(),arm==='bdt'?4:6)
+    await list.locator('button').first().click()
+    await page.waitForTimeout(300)
+    const [item]=await cart()
+    assert.equal(item.offerId,'fixture-0')
+    assert.equal(item.row,rows[0][1])
+    assert.equal(item.seat,rows[0][2][0])
+    assert.equal(item.priceKey,String(rows[0][3]))
+  }else{
+    await list.waitFor()
+    if(mht){
+      assert.equal(await page.getByText(/Ограниченный обзор · места 10, 11/).count(),1)
+      assert.equal(await list.locator('button').count(),1)
+      if(arm==='new'){
+        const trial=block.locator('[data-hall-trial=mht]')
+        await trial.waitFor()
+        for (const [price,box] of [[/39.150/,'1'],[/36.250/,'5']]) {
+          await chip(price).click()
+          await trial.getByText('ложа бельэтажа '+box+' · ряд 1 · места 2, 3').first().waitFor()
+          await chip(price).click()
+        }
+        await chip(/16.490/).click()
+        await trial.getByText('Возможен ограниченный обзор').first().waitFor()
+        await chip(/16.490/).click()
+        await chip(/4.590/).click()
+        await trial.getByText(/места 19, 20/).first().waitFor()
+        if(process.env.HALL_SHOTS)await trial.screenshot({path:process.env.HALL_SHOTS+'/pair'+width+'.png'})
+        await trial.getByRole('button',{name:'Выбрать места',exact:true}).first().click()
+        await page.waitForTimeout(300)
+        const pair=await cart()
+        assert.deepEqual(pair.map(s=>s.seat).sort(),['19','20'])
+        assert(pair.every(s=>s.sector==='бенуар, ложа правая'&&s.row==='0'&&s.priceKey==='4590'))
+        await chip(/4.590/).click()
+      }
+      await chip(/27.550/).click()
+    }else{
+      assert(await list.evaluate(e=>e.open))
+      assert.equal(await list.locator('button').count(),3)
+      await chip(/3.400/).click()
+      assert.equal(await list.locator('button').count(),2)
+    }
+    const seat=list.locator('button').first()
+    await seat.click()
+    await page.waitForTimeout(300)
+    const expected=mht?'6':'18'
+    assert((await cart()).some(s=>s.seat===expected&&s.offerId===(mht?'fixture-3':'fixture-0')&&s.priceKey===(mht?'27550':'3400')))
+    assert.equal(await seat.getAttribute('aria-pressed'),'true')
+    if(!mht){
+      await chip(/5.950/).click()
+      assert.equal(await list.locator('button').count(),3)
+    }
+    await seat.click()
+    await page.waitForTimeout(300)
+    assert(!(await cart()).some(s=>s.seat===expected))
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+    if(process.env.HALL_SHOTS)await list.screenshot({path:process.env.HALL_SHOTS+'/'+arm+width+'.png'})
+  }
+  if(arm==='empty'&&width===1280){
+    await block.getByRole('button',{name:'На весь экран'}).first().click()
+    const dialog=page.getByRole('dialog').last()
+    await dialog.locator('[data-unmapped-seats] button').first().click()
+    await page.waitForTimeout(300)
+    assert.equal((await cart())[0].seat,'18')
+  }
+  assert.deepEqual(errors,[])
+  console.log(arm,width,'OK')
+  await page.close()
+}
+}finally{await browser.close()}

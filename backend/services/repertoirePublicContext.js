@@ -1,3 +1,4 @@
+import { vakhtangovAdditionalMap } from '../services/vakhtangovAdditionalStages.js';
 import { preorderDescription } from '../lib/nutcrackerPreorder.js';
 /**
  * Публичный контекст мероприятия по repertoire id: медиа из кэша/getbilet_events и схема зала.
@@ -723,7 +724,10 @@ export async function getRepertoirePublicContext(repertoireId, opts = {}) {
   }
 
   try {
-    if (
+    const alternate = vakhtangovAdditionalMap(stageId, deferStageHeavyFields);
+    if (alternate) {
+      stageMap = alternate;
+    } else if (
       shouldUseVakhtangovMainStageCanonicalMap(
         {
           title,

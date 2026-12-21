@@ -71,7 +71,7 @@ export default function Trial({prepaidNutcracker,stage,layout,placements,sectors
     const i=g.items[0],inCart=selectedIds.includes(i.id);
     return <section className={css.card} key={identity(g)}>
       <strong>{describe(g)}</strong>
-      {g.items.some(s=>s.seat&&/ограниченн/i.test(s.label))&&<small>Возможен ограниченный обзор</small>}
+      {g.items.some(s=>s.seat&&(s.restrictedView||/ограниченн/i.test(s.label)))&&<small>Возможен ограниченный обзор</small>}
       {i.photo&&<details><summary>Пример вида из сектора</summary><img loading="lazy" src={i.photo} alt={'Пример вида · '+i.label}/><small>Точка съёмки не подтверждена</small></details>}
       {item&&big&&!item.whole&& !inCart&&<label>Билетов <input type="number" min={1} max={item.cap} value={amount} onChange={e=>setQty(Math.max(1,Math.min(item.cap,Math.floor(+e.target.value||1))))}/></label>}
       <div className={css.row}><b>{rub(g.cost)} {i.whole?'за ложу':g.qty>1?'за '+g.qty:'за билет'}</b>
@@ -89,7 +89,7 @@ export default function Trial({prepaidNutcracker,stage,layout,placements,sectors
       <div>
         <MapCanvas plan={layout as ComponentProps<typeof MapCanvas>['plan']} historical={big} items={items} selected={selectedIds} picks={card?.items||[]} onPick={pick} focus={focused} fallback={classic}/>
         <div className={css.row}><small>Синие — в продаже · Оранжевые — выбраны</small><button type="button" onClick={()=>setList(!list)}>{list?'Скрыть':'Список'}</button></div>
-        {list&&<div className={css.list}>{items.map(i=><button type="button" key={i.id} onClick={()=>pick(i)}>{describe({items:[i],qty:1,cost:i.price})} · {rub(i.price)}</button>)}</div>}
+        {list&&<div className={css.list}>{items.map(i=><button type="button" key={i.id} onClick={()=>pick(i)}>{describe({items:[i],qty:1,cost:i.price})}{i.restrictedView&&" · Ограниченный обзор"} · {rub(i.price)}</button>)}</div>}
       </div>
       <div>
         {lines.map(s=><div className={css.row} key={s.key}><span>{s.sector} · {big?s.boxWhole?'ложа целиком':selected.filter(o=>o.sector===s.sector).length+' бил.':'ряд '+s.row+', место '+s.seat}</span><button type="button" disabled={busy} onClick={()=>remove(s)}>Убрать</button></div>)}

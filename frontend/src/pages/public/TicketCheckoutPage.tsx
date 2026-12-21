@@ -89,6 +89,9 @@ import {
   type ZoneFilterId,
   type OfferRowLike,
 } from '@/utils/ticketOfferFilters';
+import { isMhtChekhovMainStageId } from '@/constants/getbiletStages';
+import { performanceHall, hodzhaHall, alternateVakhtangovStage } from '@/utils/performanceHall';
+import { mhtRestrictedSeats } from '@/utils/mhtSeatAliases';
 import type { HallSelectedSeat } from '@/components/tickets/TicketHallInteractiveBlock';
 import {
   TicketPriceFilterCarousel,
@@ -1303,7 +1306,7 @@ export function TicketCheckoutPage() {
     resolvedEventFromSlug?.isoDate,
   ]);
 
-  const hallSvg = useMemo(() => {
+  const stageSvg = useMemo(() => {
     if (isFootballStadiumStageEarly) {
       const fromMap = mapByStageId?.svg_markup?.trim();
       if (fromMap) return fromMap;
@@ -1333,7 +1336,7 @@ export function TicketCheckoutPage() {
     ctx?.stageMap?.svg_markup,
   ]);
 
-  const layoutJsonForStage = useMemo(() => {
+  const stageLayout = useMemo(() => {
     if (!stageIdEff) return ctx?.stageMap?.layout_json;
     const ctxLayout =
       ctx?.stageId === stageIdEff ? (ctx?.stageMap?.layout_json as Record<string, unknown> | null) : null;
@@ -1379,6 +1382,33 @@ export function TicketCheckoutPage() {
     ctx?.stageMap,
     ctx?.stageMap?.layout_json,
   ]);
+
+  const production = performanceHall(repertoireId, stageIdEff);
+  const specialMap = useMemo(
+    () => production === 'hodzha' && stageSvg ? hodzhaHall(stageLayout) : null,
+    [production, stageSvg, stageLayout],
+  );
+  const otherStage = alternateVakhtangovStage(stageIdEff);
+  const wrongStage = otherStage && (
+    (stageLayout as {pbilet?:{layoutId?:string}} | null)?.pbilet?.layoutId === '1564' ||
+    mapByStageId?.stage_external_id === '5f3dedaa08192a003157dc6d'
+  );
+  const hallSvg = wrongStage ? null : specialMap?.svg ?? stageSvg;
+  const layoutJsonForStage = specialMap?.layout ?? stageLayout;
+
+  const restrictedSeat = useMemo(
+    () => isMhtChekhovMainStageId(stageIdEff) ? mhtRestrictedSeats(layoutJsonForStage) : null,
+    [stageIdEff, layoutJsonForStage],
+  );
+  function viewWarning(row: OfferRow, seats: string[]) {
+    if (!restrictedSeat) return null;
+    const restricted = seats.filter(seat => restrictedSeat(row.Sector, row.Row, seat));
+    return restricted.length ? (
+      <Typography variant="body2" sx={{ fontWeight: 700, mb: 1 }}>
+        Ограниченный обзор · {restricted.length === 1 ? 'место' : 'места'} {restricted.join(', ')}
+      </Typography>
+    ) : null;
+  }
 
   const seatSelectionDisabledUi = useMemo(() => {
     const lj = layoutJsonForStage;
@@ -2204,6 +2234,8 @@ export function TicketCheckoutPage() {
                           hallSvgHtml={hallSvg!}
                           layoutJson={layoutJsonForStage}
                           stageExternalId={stageIdEff}
+                          bdtAmphitheatre={production === 'chto'}
+                          allowUnmappedSeats={!hideSeatListUi && !prepaid}
                           offers={offersForMap}
                           getPriceKey={(o) => priceKey(o as OfferRow)}
                           colorForSeat={colorSeat}
@@ -2524,7 +2556,7 @@ export function TicketCheckoutPage() {
                 }}
               >
                 <Typography variant="subtitle2" sx={{ fontWeight: 800, mb: 1.5 }}>
-                  Список мест
+                  {wrongStage ? otherStage + ' · Выбор мест' : 'Список мест'}
                 </Typography>
                 {groupedOfferRowsForList.map(([dt, rows]) => (
                   <Paper key={dt} className={styles.session} elevation={0} sx={{ mb: 1.5 }}>
@@ -2550,6 +2582,7 @@ export function TicketCheckoutPage() {
                                 {Number(pk).toLocaleString('ru-RU')} ₽
                               </span>
                             </div>
+                            {viewWarning(row, seatList)}
                             <div className={styles.seatRow}>
                               {seatless ? (
                                 <Typography variant="caption" color="text.secondary" sx={{ lineHeight: 1.45 }}>
@@ -2638,6 +2671,7 @@ export function TicketCheckoutPage() {
                                   {Number(pk).toLocaleString('ru-RU')} ₽
                                 </span>
                               </div>
+                              {viewWarning(row, seatList)}
                               <div className={styles.seatRow}>
                                 {seatless ? (
                                   <Typography variant="caption" color="text.secondary" sx={{ lineHeight: 1.45 }}>
@@ -2838,6 +2872,8 @@ export function TicketCheckoutPage() {
                           hallSvgHtml={hallSvg!}
                           layoutJson={layoutJsonForStage}
                           stageExternalId={stageIdEff}
+                          bdtAmphitheatre={production === 'chto'}
+                          allowUnmappedSeats={!hideSeatListUi && !prepaid}
                           offers={offersForMap}
                           getPriceKey={(o) => priceKey(o as OfferRow)}
                           colorForSeat={colorSeat}

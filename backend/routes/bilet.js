@@ -1,3 +1,4 @@
+import { vakhtangovAdditionalMap } from '../services/vakhtangovAdditionalStages.js';
 import express from 'express';
 import crypto from 'crypto';
 import fs from 'node:fs/promises';
@@ -635,6 +636,8 @@ router.get('/preview/luzhniki-football-stadium', async (req, res) => {
 router.get('/stage/:stageId/map', async (req, res) => {
   try {
     const stageId = requireNonEmptyString(req.params.stageId, 'stageId');
+    const alternate = vakhtangovAdditionalMap(stageId);
+    if (alternate) return sendPublicJson(req,res,alternate,{ cacheSeconds:60, staleSeconds:120 });
     const repertoireId =
       typeof req.query.repertoireId === 'string' ? req.query.repertoireId.trim() : '';
     const forcedMapKey = footballStadiumStageMapKeyForRepertoire(repertoireId);

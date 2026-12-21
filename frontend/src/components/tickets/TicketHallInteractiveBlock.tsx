@@ -27,6 +27,10 @@ import {
   stadiumSeatCanvasRadiusPx,
   theaterSeatRadiusPx,
 } from '../../utils/hallSeatRadiusPx';
+import { BdtOverview, UnmappedSeats } from './UnmappedSeats';
+import { VAKHTANGOV_MAIN, vakhtangovSeats, vakhtangovSector } from '@/utils/vakhtangovSeats';
+import { MALY_MAIN, malyBox, malyLayout } from '@/utils/performanceHall';
+import { mhtRestrictedAmphitheatre, buildMhtSeatAliases, mhtBoxLabel, preserveMhtBoxNumbers } from '@/utils/mhtSeatAliases';
 import { isMhtChekhovMainStageId } from '../../constants/getbiletStages';
 import styles from './TicketHallInteractiveBlock.module.css';
 
@@ -757,6 +761,8 @@ function pointMiddle(a: Point, b: Point): Point {
 const Trial=lazy(()=>import('./trial/Trial'));
 
 type Props = {
+  bdtAmphitheatre?: boolean;
+  allowUnmappedSeats?: boolean;
   trialSession?: string | null;
   hallSvgHtml: string;
   layoutJson: unknown;
@@ -818,6 +824,8 @@ type Props = {
  */
 export function TicketHallInteractiveBlock({
   trialSession,
+  bdtAmphitheatre = false,
+  allowUnmappedSeats = false,
   hallSvgHtml,
   layoutJson,
   offers,
@@ -908,7 +916,14 @@ export function TicketHallInteractiveBlock({
     () => parseUniformHallSeatAppearance(layoutJson),
     [layoutJson],
   );
-  const layoutSeats = useMemo(() => parseLayoutSeatPositions(layoutJson), [layoutJson]);
+  const isVakhtangov = stageExternalId === VAKHTANGOV_MAIN;
+  const isMaly = stageExternalId === MALY_MAIN;
+  const isMdm = stageExternalId === '60c084f7cffddd0030ca28b7';
+  const isGreatCircus = stageExternalId === '656b3e2f3bd226003014fde6';
+  const layoutSeats = useMemo(() => {
+    const seats = parseLayoutSeatPositions(isMhtChekhovHall ? preserveMhtBoxNumbers(layoutJson) : isMaly ? malyLayout(layoutJson) : layoutJson);
+    return isVakhtangov ? vakhtangovSeats(layoutJson, seats) : seats;
+  }, [isMhtChekhovHall, isVakhtangov, isMaly, layoutJson]);
   const sellableSeatsFromLayout = useMemo(
     () => parseLayoutSeatPositions(
       layoutJson && typeof layoutJson === 'object'
@@ -1020,8 +1035,10 @@ export function TicketHallInteractiveBlock({
    * Иначе при preferLayoutSeatPositions отдавался сырой SVG со style 1200×218 → «тонкая полоска».
    */
   const svgGeometryFromParsedCircles = useMemo(
-    () => (nativeProcessed?.seats?.length ?? 0) >= 2,
-    [nativeProcessed],
+    // These maps supply percentages and row labels in the original SVG viewBox.
+    () => !(layoutJson as { preserveHallViewBox?: boolean } | null)?.preserveHallViewBox &&
+      (nativeProcessed?.seats?.length ?? 0) >= 2,
+    [nativeProcessed, layoutJson],
   );
   const useSvgNative =
     layoutMode !== 'grid' &&
@@ -1083,10 +1100,18 @@ export function TicketHallInteractiveBlock({
     return boxes;
   }, [maskFieldBackgroundDots, hallMapFieldMasks, svgViewBox.width, svgViewBox.height]);
 
-  const { nativePlacements } = useMemo(() => {
+  const mhtAlias = useMemo(
+    () => isMhtChekhovHall ? buildMhtSeatAliases(nativeSeats) : null,
+    [isMhtChekhovHall, nativeSeats],
+  );
+  const allowList = allowUnmappedSeats && !seatSelectionDisabled && !hallPreviewSectorCheckout &&
+    !pbiletCategoryCheckout && !isStadiumScaleHallLayout(layoutJson);
+  const listOnly = bdtAmphitheatre && allowList;
+  const { nativePlacements, unmapped } = useMemo(() => {
+    const unmapped = new Map<string, HallSelectedSeat>();
     if (!useSvgNative || nativeSeats.length < 2) {
       return {
-        nativePlacements: [] as SvgNativePlacement[],
+        nativePlacements: [] as SvgNativePlacement[], unmapped,
       };
     }
 
@@ -1096,7 +1121,6 @@ export function TicketHallInteractiveBlock({
       const sellableFromApi = parseLayoutSeatPositions(
         layoutRecord ? { seats: layoutRecord.sellableSeats } : null,
       );
-      const sellableFromLiveOffers = layoutRecord?.sellableSeatsFromLiveOffers === true;
 
       const layoutIndex = buildLabeledSeatIndex(nativeSeats);
       for (const s of sellableFromApi) {
@@ -1127,6 +1151,7 @@ export function TicketHallInteractiveBlock({
 
       const placements: SvgNativePlacement[] = [];
       const placedBySvgKey = new Map<string, number>();
+      const unplacedOffers = new Map<string, HallOfferRow>();
 
       const pushPlacement = (
         hit: SvgNativeSeat,
@@ -1155,6 +1180,7 @@ export function TicketHallInteractiveBlock({
           title: `${sectorLabel}, ${rowLabel} ряд, место ${seat}, цена ${formatRub(nextPrice)}`,
           priceKey,
           ownOffer,
+          restrictedView: isMhtChekhovHall && (/ограниченной видимостью/i.test(hit.sector) || mhtRestrictedAmphitheatre(hit.sector,hit.row,hit.seat)),
         };
         if (existingIdx != null) {
           const prev = placements[existingIdx];
@@ -1176,7 +1202,7 @@ export function TicketHallInteractiveBlock({
         placements.push(nextPlacement);
       };
 
-      if (sellableFromApi.length > 0) {
+      if (!listOnly && sellableFromApi.length > 0) {
         for (const hit of sellableFromApi) {
           let matched: { offer: OfferLike; seat: string; list: string[] } | undefined;
           for (const key of labeledSeatLookupKeys(hit.sector, hit.row, hit.seat)) {
@@ -1189,31 +1215,33 @@ export function TicketHallInteractiveBlock({
           if (!matched) continue;
           pushPlacement(hit, matched.offer, matched.seat, matched.list);
         }
-        /** sellableSeats с API частичны — добираем strict match по layout.seats (pbilet). */
-        for (const offer of offers) {
-          const list = Array.isArray(offer.SeatList) ? offer.SeatList.map(String) : [];
-          if (list.length === 0) continue;
-          const oid = String(offer.Id ?? '');
-          if (!oid) continue;
-          for (const seat of list) {
-            if (!seat.trim()) continue;
-            const hit = lookupLabeledSeat(layoutIndex, offer.Sector, offer.Row, seat);
-            if (!hit) continue;
+      }
+      // A partial API overlay still needs the ordinary layout lookup.
+      for (const offer of offers) {
+        const list = Array.isArray(offer.SeatList) ? offer.SeatList.map(String) : [];
+        const offerId = String(offer.Id ?? '');
+        if (!offerId) continue;
+        for (const seat of list) {
+          if (!seat.trim()) continue;
+          const box = isMhtChekhovHall ? mhtBoxLabel(offer.Sector) : isMaly ? malyBox(offer.Sector) : undefined;
+          const hit = listOnly ? null : box
+            ? layoutIndex.get(labeledSeatLookupKeys(box, offer.Row, seat)[0])
+            : lookupLabeledSeat(layoutIndex, isVakhtangov ? vakhtangovSector(offer.Sector, seat) : offer.Sector, offer.Row, seat)
+              ?? mhtAlias?.(offer.Sector, offer.Row, seat);
+          if (hit) {
             pushPlacement(hit, offer, seat, list);
-          }
-        }
-      } else {
-        for (const offer of offers) {
-          const list = Array.isArray(offer.SeatList) ? offer.SeatList.map(String) : [];
-          if (list.length === 0) continue;
-          const oid = String(offer.Id ?? '');
-          if (!oid) continue;
-
-          for (const seat of list) {
-            if (!seat.trim()) continue;
-            const hit = lookupLabeledSeat(layoutIndex, offer.Sector, offer.Row, seat);
-            if (!hit) continue;
-            pushPlacement(hit, offer, seat, list);
+          } else if (allowList && offer.Sector?.trim() && !isZoneOnlySector(offer.Sector)) {
+            const row = String(offer.Row ?? '');
+            const key = selectionSeatKey(offerId, row, seat);
+            const price = Number(getPriceKey(offer));
+            if (Number.isFinite(price) && price > 0) {
+              // Apply the same seller priority as the map, without folding seat letters.
+              const identity = JSON.stringify([offer.Sector.trim().toLowerCase(), row.trim(), seat.trim()]);
+              const previous = unplacedOffers.get(identity);
+              if (previous && !shouldReplaceMappedOffer(previous, offer, getPriceKey)) continue;
+              unplacedOffers.set(identity, offer);
+              unmapped.set(identity, { key, offerId, sector: offer.Sector, row, seat, priceKey: String(price) });
+            }
           }
         }
       }
@@ -1260,7 +1288,7 @@ export function TicketHallInteractiveBlock({
           : placements;
 
       return {
-        nativePlacements: merged,
+        nativePlacements: merged, unmapped,
       };
     }
 
@@ -1270,9 +1298,16 @@ export function TicketHallInteractiveBlock({
         ? mergeGrayHallUnmatchedPlacements(placements, nativeSeats)
         : placements;
     return {
-      nativePlacements: mergedNonSector,
+      nativePlacements: mergedNonSector, unmapped,
     };
   }, [
+    allowList,
+    listOnly,
+    isMaly,
+    isVakhtangov,
+    isMhtChekhovHall,
+    isZoneOnlySector,
+    mhtAlias,
     colorForSeat,
     getPriceKey,
     grayHallWhenNoOffers,
@@ -2591,7 +2626,7 @@ export function TicketHallInteractiveBlock({
         showSeatInfo(probe, {
           key: best.key,
           offerId: best.offerId,
-          sector: best.sectorLabel,
+          sector: best.restrictedView ? best.sectorLabel + ' · Ограниченный обзор' : best.sectorLabel,
           row: best.rowLabel,
           seat: best.seat,
           priceKey: best.priceKey,
@@ -4067,8 +4102,46 @@ export function TicketHallInteractiveBlock({
       ) : null}
     </div>
   );
-  if (!eligible || !stage || !onSelectionChange) return original;
+  const missing = [...unmapped.values()].filter(s => seatPassesPriceFilter(s.priceKey));
+  // Keep the entire offer selectable together, even if its last seat has no point.
+  const offerIds = new Set(missing.map(s => s.offerId));
+  const companions: HallSelectedSeat[] = isMdm && missing.length ? nativePlacements
+    .filter(p => !p.previewOnly && offerIds.has(p.offerId) && seatPassesPriceFilter(p.priceKey))
+    .map(p => ({ key:p.key, offerId:p.offerId, sector:p.sectorLabel, row:p.rowLabel, seat:p.seat, priceKey:p.priceKey })) : [];
+  const listSeats = companions.length ? [...companions, ...missing].sort((a,b) =>
+    a.row.localeCompare(b.row,'ru',{numeric:true}) || a.seat.localeCompare(b.seat,'ru',{numeric:true})) : missing;
+  const circusBoxes = isGreatCircus && missing.some(s => /^ложа [ае]$/i.test(s.sector.trim()));
+  const fallbackList = missing.length > 0 && onSelectionChange ? (
+    <UnmappedSeats
+      key={JSON.stringify([activePriceKeys, missing[0].offerId])}
+      listOnly={listOnly}
+      seats={listSeats}
+      mappedKeys={companions.length ? new Set(companions.map(s => s.key)) : undefined}
+      circusBoxes={circusBoxes}
+      busy={reservePending}
+      selected={parentSelectedSeats ?? selectedSeatDetails}
+      expanded={isMdm || circusBoxes || !!activePriceKeySet || !nativePlacements.some(p => !p.previewOnly && p.offerId)}
+      onToggle={seat => {
+        const current = parentSelectedSeats ?? selectedSeatDetails;
+        const next = current.some(s => s.key === seat.key)
+          ? current.filter(s => s.key !== seat.key)
+          : [...current, seat];
+        setSelectedSeatDetails(next);
+        onSelectionChange(next);
+      }}
+    />
+  ) : null;
+  if (listOnly && onSelectionChange && unmapped.size) {
+    return <div style={{width:'100%',overflowY:'auto'}}>
+      {fallbackList ?? <p>По выбранной цене мест нет</p>}
+      <BdtOverview />
+    </div>;
+  }
+  if (!eligible || !stage || !onSelectionChange) {
+    return allowList ? <>{fallbackList}{original}</> : original;
+  }
   return <div ref={experiment.marker} style={{width:'100%',minWidth:0}}>
+    {fallbackList}
     {experiment.show ? <Fallback stage={stage} fallback={original}>
       <Suspense fallback={original}>
         <Trial prepaidNutcracker={prepaidNutcracker} key={trialSession} stage={stage} layout={layoutJson} placements={nativePlacements}

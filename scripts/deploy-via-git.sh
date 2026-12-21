@@ -29,9 +29,11 @@ BRANCH="${1:-main}"
 echo "🚀 Деплой через git (ветка: $BRANCH)"
 echo ""
 
-# Chat-only release. Run after a fast-forward to the reviewed main commit.
+# Chat or seating release. Run after a fast-forward to the reviewed main commit.
 # Keep the current site live while building. No migrations, seeds or monitor restarts.
-if [ "${2:-}" = "--chat-only" ]; then
+if [[ "${2:-}" == "--chat-only" || "${2:-}" == "--halls-only" ]]; then
+  scope=chat
+  if [[ "$2" == "--halls-only" ]]; then scope=halls; fi
   base="${3:?previous commit required}"
   [[ "$BRANCH" == main && "$(git branch --show-current)" == main ]]
   [[ "$base" =~ ^[0-9a-f]{40}$ ]]
@@ -39,15 +41,31 @@ if [ "${2:-}" = "--chat-only" ]; then
   test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
   git merge-base --is-ancestor "$base" HEAD
   while IFS= read -r file; do
+    if [[ "$scope" == halls ]]; then
+      case "$file" in
+        backend/routes/bilet.js|backend/services/repertoirePublicContext.js|backend/services/stageMapLookup.js|backend/services/vakhtangovMainStageMap.js|backend/services/vakhtangovAdditionalStages.js|backend/tests/vakhtangovAdditionalStages.test.js|\
+        frontend/scripts/check-unmapped-seats.mjs|frontend/src/components/tickets/TicketHallInteractiveBlock.tsx|frontend/src/components/tickets/UnmappedSeats.tsx|frontend/src/components/tickets/UnmappedSeats.module.css|\
+        frontend/src/components/tickets/trial/Trial.tsx|frontend/src/components/tickets/trial/choices.ts|frontend/src/pages/public/TicketCheckoutPage.tsx|frontend/src/utils/svgNativeSeatLayout.ts|\
+        frontend/src/utils/hallIntegrity.test.ts|frontend/src/utils/mhtSeatAliases.ts|frontend/src/utils/mhtSeatAliases.test.ts|frontend/src/utils/performanceHall.ts|frontend/src/utils/performanceHall.test.ts|\
+        frontend/src/utils/vakhtangovSeats.ts|frontend/src/utils/vakhtangovSeats.test.ts|scripts/deploy-via-git.sh) ;;
+        *) echo "Unexpected release file: $file"; exit 1 ;;
+      esac
+      git diff --quiet HEAD -- "$file"
+      continue
+    fi
     case "$file" in
       backend/lib/theatreAI.js|backend/lib/theatreExamples.js|backend/lib/theatreEncoder.js|backend/lib/theatreKnowledge.js|backend/lib/theatreRepertoire.js|backend/lib/nutcrackerPreorder.js|backend/services/repertoirePublicContext.js|frontend/src/components/tickets/trial/Trial.tsx|backend/lib/chatSalesReply.js|backend/lib/ticketConsultant.js|backend/services/chatTicketInventory.js|backend/routes/chat.js|backend/scripts/ticket-consultant.test.mjs|frontend/src/components/chat/ChatWidget.tsx|frontend/src/pages/chat/ChatViewPage.tsx|frontend/src/services/chatApi.ts|frontend/src/ssr/PublicTicketsShell.tsx|frontend/src/utils/nutcrackerPreorder.ts|frontend/src/pages/public/TicketCheckoutPage.tsx|frontend/src/components/tickets/TicketHallInteractiveBlock.tsx|frontend/src/components/tickets/TicketPurchaseDialog.tsx|frontend/src/components/tickets/TicketHoldTimer.tsx|frontend/src/components/tickets/TicketCartStickyBar.tsx|scripts/deploy-via-git.sh) ;;
       *) echo "Unexpected release file: $file"; exit 1 ;;
     esac
     git diff --quiet HEAD -- "$file"
   done < <(git diff --name-only "$base" HEAD)
-  node --test backend/scripts/ticket-consultant.test.mjs
-  stage=$(mktemp -d "/var/tmp/bilet-chat-release.XXXXXXXX")
-  echo "Chat release backup: $stage"
+  if [[ "$scope" == halls ]]; then
+    node --test backend/tests/vakhtangovAdditionalStages.test.js
+  else
+    node --test backend/scripts/ticket-consultant.test.mjs
+  fi
+  stage=$(mktemp -d "/var/tmp/bilet-$scope-release.XXXXXXXX")
+  echo "$scope release backup: $stage"
   git archive HEAD frontend | tar -xf - -C "$stage"
   ln -s "$PROJECT_ROOT/frontend/node_modules" "$stage/frontend/node_modules"
   for config in .env .env.local .env.production .env.production.local; do
@@ -65,7 +83,7 @@ if [ "${2:-}" = "--chat-only" ]; then
     mv "$stage/frontend/$bundle" "frontend/$bundle"
   done
   pm2 restart bilet-backend
-  echo "Chat release ready: $(git rev-parse --short HEAD)"
+  echo "$scope release ready: $(git rev-parse --short HEAD)"
   exit 0
 fi
 

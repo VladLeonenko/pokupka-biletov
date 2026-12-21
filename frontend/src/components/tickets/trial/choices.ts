@@ -1,12 +1,12 @@
 import type { SvgNativePlacement } from '@/utils/svgNativeSeatLayout';
 import type { HallSelectedSeat, SectorSummary } from '../TicketHallInteractiveBlock';
-export type Item={id:string;label:string;x:number;y:number;price:number;cap:number;whole?:boolean;path?:Path2D;seat?:HallSelectedSeat;zone?:SectorSummary;photo?:string};
+export type Item={id:string;label:string;x:number;y:number;price:number;cap:number;whole?:boolean;path?:Path2D;seat?:HallSelectedSeat;restrictedView?:boolean;zone?:SectorSummary;photo?:string};
 export type Group={items:Item[];qty:number;cost:number};
 export const rub=(n:number)=>n.toLocaleString('ru-RU')+' ₽';
 
 export function seatItems(placements:SvgNativePlacement[]):Item[]{
   return placements.filter(p=>!p.previewOnly&&p.offerId&&p.available.includes(p.seat)&&Number(p.priceKey)>0&&Number.isFinite(Number(p.priceKey))).map(p=>({
-    id:p.key,label:p.sectorLabel,price:Number(p.priceKey),cap:1,x:p.xPct*2.31,y:p.yPct*2.41,
+    id:p.key,label:p.sectorLabel,restrictedView:p.restrictedView,price:Number(p.priceKey),cap:1,x:p.xPct*2.31,y:p.yPct*2.41,
     seat:{offerId:p.offerId,key:p.key,row:p.rowLabel,seat:p.seat,sector:p.sectorLabel,priceKey:p.priceKey}
   }));
 }
