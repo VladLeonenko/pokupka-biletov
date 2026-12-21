@@ -89,3 +89,17 @@ export function malyLayout(layout: unknown) {
     return sector ? {...s, sector} : s;
   })};
 }
+
+// RAMT 1659 has unnumbered sector outlines. Generic "партер" ties all
+// three sections, and one tier label contains a typo. Never guess a side.
+export function ramtNeedsList(stage: string | null | undefined, layout: unknown,
+  offers: readonly {Sector?: string | null}[]) {
+  if (stage !== '5f4d7f1d9a3e0700303116ba') return false;
+  const plan = layout as {pbilet?:{layoutId?:string}, seats?:unknown[],
+    sectorMode?:{sectors?:{label?:string}[]}} | null;
+  if (plan?.pbilet?.layoutId !== '1659' || plan.seats?.length) return false;
+  const sectors = plan.sectorMode?.sectors;
+  if (!Array.isArray(sectors)) return false;
+  const labels = new Set(sectors.map(s => s.label?.trim().toLowerCase()));
+  return offers.some(o => !!o.Sector && !labels.has(o.Sector.trim().toLowerCase()));
+}

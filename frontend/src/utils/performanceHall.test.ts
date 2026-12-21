@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {bdtOverview, hodzhaHall, performanceHall} from './performanceHall';
+import {ramtNeedsList, bdtOverview, hodzhaHall, performanceHall} from './performanceHall';
 
 describe('production-specific seating', () => {
   const nations = '6052f80413cd03003015deb6';
@@ -37,4 +37,15 @@ describe('production-specific seating', () => {
     expect(points.filter(([,y])=>y===250)).toHaveLength(20);
     expect(points.filter(([,y])=>y===200)).toHaveLength(12);
   });
+});
+
+it('keeps exact RAMT sections and avoids guessing a side for unlabelled seats',()=>{
+  const stage = '5f4d7f1d9a3e0700303116ba';
+  const layout = {pbilet:{layoutId:'1659'},sectorMode:{sectors:[{label:'Партер, середина'}]}};
+  const generic = [{Sector:'партер'}];
+  expect(ramtNeedsList(stage,layout,generic)).toBe(true);
+  expect(ramtNeedsList(stage,layout,[{Sector:'партер, середина'}])).toBe(false);
+  expect(ramtNeedsList(stage,layout,[{Sector:'1 ярус, правая сторона, места с ограниченной видимостью'}])).toBe(true);
+  expect(ramtNeedsList(stage,{...layout,seats:[{}]},generic)).toBe(false);
+  expect(ramtNeedsList('other',layout,generic)).toBe(false);
 });

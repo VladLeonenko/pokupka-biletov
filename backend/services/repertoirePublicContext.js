@@ -828,8 +828,8 @@ export async function getRepertoirePublicContext(repertoireId, opts = {}) {
     venueResolved,
   );
 
-  // Discard venue-level fallbacks, retain a future exact stage plan.
-  if (isSimonovskaya(stageId) && stageMap?.stage_external_id !== stageId) stageMap = null;
+  // Even the exact DB keys can contain unrelated plans. Require verified production layouts.
+  if (isSimonovskaya(stageId)) stageMap = null;
   const externalPlanUrl =
     stageMap && typeof stageMap.external_plan_url === 'string' && stageMap.external_plan_url.trim()
       ? stageMap.external_plan_url.trim()

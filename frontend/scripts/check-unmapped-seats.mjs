@@ -1,4 +1,4 @@
-// node scripts/check-unmapped-seats.mjs /path/to/fixtures (mht.json, nations.json, bdt.json, circus.json, vak.json, mdm.json, maly.json)
+// node scripts/check-unmapped-seats.mjs /path/to/fixtures (mht.json, nations.json, bdt.json, circus.json, vak.json, mdm.json, maly.json, ramt.json)
 // Only public layout data is needed. All offers and HTTP responses are fixtures.
 import {vakhtangovAdditionalMap, NEW_STAGE, STUDIO} from '../../backend/services/vakhtangovAdditionalStages.js'
 import assert from 'node:assert/strict';
@@ -33,15 +33,16 @@ const files = new Map(outputFiles.map(f => [f.path.split('/').pop(), Buffer.from
 const browser=await chromium.launch({channel:'chrome'})
 try{
 
-for (const [arm,width] of [['simonov',390],['simonov',1280],['simonovCached',390],['newPlan',390],['studioPlan',390],['newPlan',1280],['studioPlan',1280],['studio',390],['newStage',1280],['maly',390],['maly',1280],['vak',390],['vak',1280],['mdm',360],['mdm',1280],['box',390],['box',1280],['hodzha',390],['hodzha',1280],['chto',360],['chto',1280],['control',360],['new',390],['new',1280],['empty',360],['empty',1280],['hidden',390],['bdt',390],['circus',1280]]) {
+for (const [arm,width] of [['ramt',390],['ramt',1280],['simonov',390],['simonov',1280],['simonovCached',390],['newPlan',390],['studioPlan',390],['newPlan',1280],['studioPlan',1280],['studio',390],['newStage',1280],['maly',390],['maly',1280],['vak',390],['vak',1280],['mdm',360],['mdm',1280],['box',390],['box',1280],['hodzha',390],['hodzha',1280],['chto',360],['chto',1280],['control',360],['new',390],['new',1280],['empty',360],['empty',1280],['hidden',390],['bdt',390],['circus',1280]]) {
  const mht=arm==='new'||arm==='control'
  const other=arm==='bdt'||arm==='circus'
  const planId=arm==='newPlan'?NEW_STAGE:arm==='studioPlan'?STUDIO:null
  const simonov=arm.startsWith('simonov')
- const alternate=simonov||arm==='studio'||arm==='newStage'
- const file=alternate?'vak':arm==='maly'?'maly':arm==='mdm'||arm==='vak'?arm:arm==='box'?'circus':arm==='chto'?'bdt':mht?'mht':other?arm:'nations'
+ const alternate=arm==='ramt'||simonov||arm==='studio'||arm==='newStage'
+ const file=arm==='ramt'?'ramt':alternate?'vak':arm==='maly'?'maly':arm==='mdm'||arm==='vak'?arm:arm==='box'?'circus':arm==='chto'?'bdt':mht?'mht':other?arm:'nations'
  const map=vakhtangovAdditionalMap(planId)??JSON.parse(readFileSync(process.argv[2]+'/'+file+'.json','utf8'))
  const stageId=simonov?(arm==='simonovCached'?'5f3deede08192a003157dc74':width===390?'67166acb58f79d00302775b4':'5f3def9308192a003157dc78'):arm==='studio'?'5f3def3508192a003157dc76':arm==='newStage'?'5f3dee4f08192a003157dc71':map.stage_external_id
+ if(arm==='simonovCached') { map.stage_external_id=stageId; map.layout_json.pbilet.layoutId='stale' }
  const dt='2035-02-20T16:00:00.000Z'
  const context={repertoireId:arm==='chto'?'6735c3a8569a15f2087ba45d':arm==='hodzha'?'6735c3a7569a15f2087b9049':'0123456789abcdef01234567',title:arm==='newPlan'?'Питер Пэн':arm==='studioPlan'?'Матрёнин двор':arm==='vak'?'Мадемуазель Нитуш':arm==='mdm'?'Всё будет Челентано':arm==='box'?'Лепота':arm==='chto'?'Что делать':arm==='hodzha'?'Ходжа Насреддин':'Тестовый спектакль',stageId,publicSlug:'fixture-show',beginDateTime:dt,
  venueLabel:map.title,checkoutHideSeatList:arm==='hidden',stageMap:arm==='simonov'?null:{svg_markup_deferred:true}}
@@ -76,7 +77,7 @@ for (const [arm,width] of [['simonov',390],['simonov',1280],['simonovCached',390
   })
   await page.goto('https://fixture.invalid/ticket/fixture-show')
   if(alternate){
-    await page.getByText((simonov?'Симоновская сцена':arm==='studio'?'Студия':'Новая сцена')+' · Выбор мест').waitFor({timeout:12000})
+    await page.getByText(arm==='ramt'?'Список мест':(simonov?'Симоновская сцена':arm==='studio'?'Студия':'Новая сцена')+' · Выбор мест').waitFor({timeout:12000})
     assert.equal(await page.locator('#ticket-hall-map canvas').count(),0)
     const seat=page.getByRole('button',{name:'1',exact:true}).first()
     await seat.click()

@@ -90,7 +90,7 @@ import {
   type OfferRowLike,
 } from '@/utils/ticketOfferFilters';
 import { isMhtChekhovMainStageId } from '@/constants/getbiletStages';
-import { performanceHall, hodzhaHall, alternateVakhtangovStage } from '@/utils/performanceHall';
+import { performanceHall, hodzhaHall, alternateVakhtangovStage, ramtNeedsList } from '@/utils/performanceHall';
 import { mhtRestrictedSeats } from '@/utils/mhtSeatAliases';
 import type { HallSelectedSeat } from '@/components/tickets/TicketHallInteractiveBlock';
 import {
@@ -1389,11 +1389,16 @@ export function TicketCheckoutPage() {
     [production, stageSvg, stageLayout],
   );
   const otherStage = alternateVakhtangovStage(stageIdEff);
-  const wrongStage = otherStage && (
+  const ramtList = stageIdEff === '5f4d7f1d9a3e0700303116ba' && ramtNeedsList(
+    stageIdEff, stageLayout, (listableOffers as OfferRow[]).filter(
+      o => (o.EventDateTime ?? '_') === (selectedSessionKey ?? defaultSessionKey),
+    ),
+  );
+  const wrongStage = otherStage === 'Симоновская сцена' || (otherStage && (
     (stageLayout as {pbilet?:{layoutId?:string}} | null)?.pbilet?.layoutId === '1564' ||
     mapByStageId?.stage_external_id === '5f3dedaa08192a003157dc6d'
-  );
-  const hallSvg = wrongStage ? null : specialMap?.svg ?? stageSvg;
+  ));
+  const hallSvg = wrongStage || ramtList ? null : specialMap?.svg ?? stageSvg;
   const layoutJsonForStage = specialMap?.layout ?? stageLayout;
 
   const restrictedSeat = useMemo(
