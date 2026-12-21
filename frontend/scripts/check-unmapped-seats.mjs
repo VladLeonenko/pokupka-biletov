@@ -116,7 +116,9 @@ for (const [arm,width] of [...Object.keys(cases).flatMap(k=>[[k,390],[k,1280]]),
       await page.getByText('Билетов · 2').first().waitFor()
       await page.getByRole('button',{name:'Убрать билет',exact:true}).first().click()
       await page.getByText('Билетов · 1').first().waitFor()
-      assert(!/ряд -/.test(await page.locator('body').innerText()))
+      assert(!/ряд -|Подряд на ряду|Не у прохода/.test(await page.locator('body').innerText()))
+      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+      assert(await page.getByText('Билетов · 1').first().evaluate(e=>e.offsetHeight<34))
     }
     assert.deepEqual(errors,[])
     console.log(arm,width,'OK')

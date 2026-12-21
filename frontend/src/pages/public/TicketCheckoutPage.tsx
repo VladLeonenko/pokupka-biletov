@@ -763,7 +763,7 @@ export function TicketCheckoutPage() {
 
   const filteredOffers = useMemo(() => {
     // Большой (zone preorder со схемы): фильтр зона/цена/проход не нужен — только схема.
-    if (zonePreorderHallEarly) return listableOffers as OfferRow[];
+    if (zonePreorderHallEarly || promenade) return listableOffers as OfferRow[];
     if (isFootballStadiumStage) {
       if (stadiumSectorFilter === 'all') return listableOffers as OfferRow[];
       return (listableOffers as OfferRow[]).filter(
@@ -779,6 +779,7 @@ export function TicketCheckoutPage() {
     return filterOffers(listableOffers as OfferRowLike[], state) as OfferRow[];
   }, [
     zonePreorderHallEarly,
+    promenade,
     isFootballStadiumStage,
     listableOffers,
     filterState,
@@ -2271,7 +2272,7 @@ export function TicketCheckoutPage() {
             }}
           >
             <Typography variant="h6" sx={{ fontWeight: 800, letterSpacing: '0.04em' }}>
-              Выберите места
+              {promenade ? 'Выберите количество билетов' : 'Выберите места'}
             </Typography>
           </Box>
 
@@ -2382,7 +2383,7 @@ export function TicketCheckoutPage() {
             </Paper>
           ) : null}
 
-          {!isLoading && !isError && listableOffers.length > 0 && !zonePreorderHall && (
+          {!isLoading && !isError && listableOffers.length > 0 && !zonePreorderHall && !promenade && (
             <Paper variant="outlined" sx={{ p: 2, mb: 2 }}>
               <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1.5 }}>
                 Фильтр
@@ -2704,7 +2705,7 @@ export function TicketCheckoutPage() {
                             {viewWarning(row, seatList)}
                             <div className={styles.seatRow}>
                               {promenade && !seatless ? (
-                                <Box sx={{display:'flex',alignItems:'center',gap:2}}>
+                                <Box sx={{display:'flex',alignItems:'center',gap:1,fontSize:'1rem',whiteSpace:'nowrap','& button':{minWidth:42,minHeight:44}}}>
                                   <Button variant="outlined" aria-label="Убрать билет" disabled={!active || !seats.length}
                                     onClick={() => toggleSeat(oid,seats[seats.length-1],seatList)}>−</Button>
                                   <span aria-live="polite">Билетов · {active ? seats.length : 0}</span>
