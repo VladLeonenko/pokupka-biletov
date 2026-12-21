@@ -535,7 +535,11 @@ export function TicketCheckoutPage() {
     searchParams.get('stageId')?.trim() || ctx?.stageId?.trim() || null;
   const newSpace = stageIdEff === '6052f7c813cd03003015deb3';
   const guestStage = stageIdEff === '67166ff158f79d00302775bf';
-  const partialPlanNote = newSpace && repertoireId === '6735c3a7569a15f2087b8891'
+  const partialPlanNote = stageIdEff === '6b0040869cdb910030e37c59' && repertoireId === '6b004146d75a849eeddc4b7f'
+    ? <Typography variant="body2" sx={{ px: 2, py: 1 }}>Расположение ориентировочное. Показаны первые два ряда партера и балкон.</Typography>
+    : stageIdEff === '603ad0e413cd03003015d809'
+    ? <Typography variant="body2" sx={{ px: 2, py: 1 }}>На схеме показан партер. Билеты в ложи без номера ложи доступны в списке.</Typography>
+    : newSpace && repertoireId === '6735c3a7569a15f2087b8891'
     ? <Typography variant="body2" sx={{ px: 2, py: 1 }}>Расположение мест ориентировочное. Показана общая часть двух схем зала.</Typography>
     : null;
   const promenade = newSpace && repertoireId === '6735c3a7569a15f2087b8890';
@@ -1453,7 +1457,18 @@ export function TicketCheckoutPage() {
     (!guestStage || productionLayout.productionDates?.includes((selectedSessionKey ?? defaultSessionKey ?? '').slice(0,10))));
   // The small stage also hosts a regular end-stage layout. Reject cached maps
   // from a different production in both directions.
-  const specialLayout = stageIdEff === '5fc3774c7da1fe003118c5d8' ||
+  const specialLayout = stageIdEff === '603ad0e413cd03003015d809' ||
+    stageIdEff === '6b1929e99cdb910030e37c83' ||
+    stageIdEff === '6557c5863bd226003014fbcb' ||
+    stageIdEff === '639ca356d6cfc5004d20dd17' ||
+    stageIdEff === '5f5f29bedfdc28003038f107' ||
+    stageIdEff === '5f917bba35dae10030191e22' ||
+    stageIdEff === '6b0040869cdb910030e37c59' ||
+    stageIdEff === '656a40763bd226003014fd52' ||
+    stageIdEff === '656b34263bd226003014fdaa' ||
+    stageIdEff === '66f15e6f09a369003081a002' ||
+    stageIdEff === '6993101446a4d000309ecc60' ||
+    stageIdEff === '5fc3774c7da1fe003118c5d8' ||
     stageIdEff === '60af38ff261aed00321035ae' ||
     stageIdEff === '6ad23ff0e7a769003011e9d1' ||
     stageIdEff === '6adf09809cdb910030e37c15' ||

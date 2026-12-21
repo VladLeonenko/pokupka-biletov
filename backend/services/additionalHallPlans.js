@@ -1,3 +1,4 @@
+import { moscowHallSeats, railSeats, folkSeats, svetlanovSeats, durovaSeats, lensovetSeats, bronnayaSeats, ordynkaSeats, smallOrdSeats, maskSeats, gubernskySeats } from './winterHallSeats.js';
 import { okolo, hamlet, helikon, legnano } from './chamberSeats.js';
 import { ice, music, zar } from './concertAndIceSeats.js';
 const MEGA = '66f1711109a369003081a03a';
@@ -290,7 +291,7 @@ function numberedPlan(stage, title, width, height, sceneY, sceneHeight, areas, l
     }
     for (const args of labels) label(...args);
   }, sceneHeight);
-  plan.layout_json.numberedSeatRadius = stage===MEGA ? 7 : stage===ZARYADYE ? 8 : 2.86;
+  plan.layout_json.numberedSeatRadius = stage===MEGA ? 7 : stage===ZARYADYE ? 8 : width>=1200 ? 6 : 2.86;
   return plan;
 }
 const hockey = numberedPlan(MEGA,'Мегаспорт · Хоккей',6736,5113,1990,1132,ice,[]);
@@ -377,7 +378,34 @@ const white = ramtRoom('6557ca3f3bd226003014fbd3',[9,11,11],[81,61,61],20,83,322
 const black = ramtRoom(blackRoom,[15,15,15,15,15],[120,120,120,120,120],24,144,576);
 const north = ramtRoom(blackRoom,[10,10,10],[120,120,120],24,144,456);
 
+const moscowHall = numberedPlan('656a40763bd226003014fd52','КЗ Москва · Высоцкий. Рождение легенды',2000,1900,1810,68,moscowHallSeats,[[1000, 863, 'Партер Б'], [1000, 436, 'Балкон']]);
+const rail = numberedPlan('6b1929e99cdb910030e37c83','ЦДКЖ · Зрительный зал',1422,659,596,50,railSeats,[[711, 222, 'Бельэтаж']]);
+const folk = numberedPlan('6993101446a4d000309ecc60','Русская песня · Основная сцена',1765,1181,45,77,folkSeats,[]);
+const svetlanov = numberedPlan('5f5f29bedfdc28003038f107','Дом музыки · Светлановский зал',2156,1845,330,300,svetlanovSeats,[]);
+const durova = numberedPlan('5f917bba35dae10030191e22','Театр Терезы Дуровой · Основная сцена',962,1018,957,48,durovaSeats,[]);
+const lensovet = numberedPlan('639ca356d6cfc5004d20dd17','Театр имени Ленсовета · Большая сцена',868,1092,1030,48,lensovetSeats,[]);
+const bronnaya = numberedPlan('656b34263bd226003014fdaa','Театр на Бронной · Основная сцена',550,824,16,44,bronnayaSeats,[]);
+const ordynka = numberedPlan('603ad0e413cd03003015d809','Малый театр · Сцена на Ордынке',648,509,14,44,ordynkaSeats,[[324, 488, 'Партер']]);
+const smallOrd = numberedPlan('6557c5863bd226003014fbcb','Малый театр · Малая сцена на Ордынке',400,336,24,44,smallOrdSeats,[]);
+const mask = numberedPlan('6b0040869cdb910030e37c59','Театр «Маска»',1232,1400,1150,172,maskSeats,[[616, 490, 'Балкон'], [616, 1120, 'Партер']]);
+const gubernsky = numberedPlan('66f15e6f09a369003081a002','Губернская сцена · Большой зал',864,1030,8,45,gubernskySeats,[[432, 790, 'Балкон']]);
+
 const byShow = new Map([
+  ['6735c3a7569a15f2087b7b1d',['603ad0e413cd03003015d809',ordynka]], // snezhnaya-koroleva-malyy
+  ['6735c3a7569a15f2087b7b4b',['603ad0e413cd03003015d809',ordynka]], // tartyuf
+  ['6b192aabb1ec64b4967d629d',['6b1929e99cdb910030e37c83',rail]], // plohie-devchonki
+  ['697dd24146a4d000309ecc36',['6557c5863bd226003014fbcb',smallOrd]], // zaschita-luzhina-malyy
+  ['6735c3a7569a15f2087b7b22',['603ad0e413cd03003015d809',ordynka]], // svadba-svadba-svadba
+  ['6735c3a7569a15f2087b7b4f',['603ad0e413cd03003015d809',ordynka]], // vsegda-zovite-dolli-malyy
+  ['6ac5dadde7a769003011e997',['639ca356d6cfc5004d20dd17',lensovet]], // tri-sestry-lensoveta
+  ['6735c3a8569a15f2087b922f',['5f5f29bedfdc28003038f107',svetlanov]], // kubanskiy-kazachiy-hor-dom-muzyki
+  ['6b004191d75a849eeddc4c98',['5f917bba35dae10030191e22',durova]], // zakroy-glaza-i-smotri-3
+  ['6b004146d75a849eeddc4b7f',['6b0040869cdb910030e37c59',mask]], // zakroy-glaza-i-smotri
+  ['6aff0064d75a849eedd57c23',['656a40763bd226003014fd52',moscowHall]], // vysotskiy-rozhdenie-legendy
+  ['6b1c48b6caedc786d298aa3a',['656b34263bd226003014fdaa',bronnaya]], // krovavaya-svadba
+  ['6735c3a8569a15f2087b935f',['66f15e6f09a369003081a002',gubernsky]], // huligan-ispoved-moskovskiy-gubernskiy
+  ['6993108846a4d000309ecc62',['6993101446a4d000309ecc60',folk]], // tihiy-don
+  ['6b0860cb51b48d261ff66aa2',['639ca356d6cfc5004d20dd17',lensovet]], // teatr
   ['6735c3a8569a15f2087b9b83',['5fc3774c7da1fe003118c5d8',hamletPlan]], // gamlet-okolo-doma
   ['6735c3a7569a15f2087b7fd4',['60af38ff261aed00321035ae',stravinsky]], // rozhdestvenskiy-bal-gelikon-opera
   ['69eb5be146a4d000309ece98',['60af38ff261aed00321035ae',stravinsky]], // novogodniy-bal-knyagini-shahovskoy-gelikon-opera

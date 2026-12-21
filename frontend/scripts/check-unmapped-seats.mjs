@@ -1,6 +1,18 @@
 import {SMALL,NEW,KVN,LIVE,NEW_SPACE,TABAKOV_GUEST,resolveProductionPlan} from '../../backend/services/additionalHallPlans.js'
-const additionalRooms = ['hamletPlan', 'stravinsky', 'near', 'dodin', 'swallow', 'battle', 'black', 'morning', 'white', 'north']
+const winterRooms = ['ordynka', 'rail', 'smallOrd', 'lensovet', 'svetlanov', 'durova', 'mask', 'moscowHall', 'bronnaya', 'gubernsky', 'folk']
+const additionalRooms = [...winterRooms,'hamletPlan', 'stravinsky', 'near', 'dodin', 'swallow', 'battle', 'black', 'morning', 'white', 'north']
 const cases = {
+ ordynka:['603ad0e413cd03003015d809', '6735c3a7569a15f2087b7b4f', 'партер', '2', '7'],
+ rail:['6b1929e99cdb910030e37c83', '6b192aabb1ec64b4967d629d', 'партер', '11', '32'],
+ smallOrd:['6557c5863bd226003014fbcb', '697dd24146a4d000309ecc36', 'партер', '2', '7'],
+ lensovet:['639ca356d6cfc5004d20dd17', '6b0860cb51b48d261ff66aa2', 'партер', '1', '8'],
+ svetlanov:['5f5f29bedfdc28003038f107', '6735c3a8569a15f2087b922f', 'партер', '1', '11'],
+ durova:['5f917bba35dae10030191e22', '6b004191d75a849eeddc4c98', 'партер', '5', '12'],
+ mask:['6b0040869cdb910030e37c59', '6b004146d75a849eeddc4b7f', 'партер', '1', '13'],
+ moscowHall:['656a40763bd226003014fd52', '6aff0064d75a849eedd57c23', 'партер б', '8', '15'],
+ bronnaya:['656b34263bd226003014fdaa', '6b1c48b6caedc786d298aa3a', 'партер', '9', '10'],
+ gubernsky:['66f15e6f09a369003081a002', '6735c3a8569a15f2087b935f', 'балкон', '1', '26'],
+ folk:['6993101446a4d000309ecc60', '6993108846a4d000309ecc62', 'партер', '2', '7'],
  hamletPlan:['5fc3774c7da1fe003118c5d8', '6735c3a8569a15f2087b9b83', 'партер', '7', '5'],
  stravinsky:['60af38ff261aed00321035ae', '6735c3a7569a15f2087b7fd4', 'партер', '2', '11'],
  near:['5fc3774c7da1fe003118c5d8', '6735c3a8569a15f2087b9b80', 'партер', '6', '2'],
@@ -90,7 +102,10 @@ for (const [arm,width] of [...Object.keys(cases).flatMap(k=>[[k,390],[k,1280]]),
  const dt=arm==='hockey'?'2026-12-22T20:30':arm==='guest'?'2027-01-28T19:00':'2035-02-20T16:00:00.000Z'
  const context={repertoireId:fixture?fixture[1]:arm==='chto'?'6735c3a8569a15f2087ba45d':arm==='hodzha'?'6735c3a7569a15f2087b9049':'0123456789abcdef01234567',title:arm==='newPlan'?'Питер Пэн':arm==='studioPlan'?'Матрёнин двор':arm==='vak'?'Мадемуазель Нитуш':arm==='mdm'?'Всё будет Челентано':arm==='box'?'Лепота':arm==='chto'?'Что делать':arm==='hodzha'?'Ходжа Насреддин':'Тестовый спектакль',stageId,publicSlug:'fixture-show',beginDateTime:dt,
  venueLabel:map.title,checkoutHideSeatList:arm==='hidden',stageMap:arm==='simonov'?null:{svg_markup_deferred:true}}
- const rows=arm==='swallow'?[['амфитеатр','9',['8'],5100],['партер','11',['10','11'],6800]]:
+ const rows=arm==='moscowHall'?[['партер б','8',['15'],5100],['балкон, центр','12',['37','38'],6800]]:
+   arm==='bronnaya'?[['партер','10',['8'],5100],['балкон','1',['13','14'],6800]]:
+   arm==='ordynka'?[['партер','2',['7'],5100],['ложа бенуара','1',['1','2'],6800]]:
+   arm==='swallow'?[['амфитеатр','9',['8'],5100],['партер','11',['10','11'],6800]]:
    arm==='morning'?[['партер','3',['7'],5100],['основной сектор','1',['1','2','3','4'],6800]]:
    arm==='hockey'?[['сектор a0','13',['12'],5100],['сектор c2','1',['1','2','3','4'],6800]]:
    arm==='music'?[['1 амф серед','9',['6'],5100],['партер','10',['11'],6800]]:
@@ -249,7 +264,7 @@ for (const [arm,width] of [...Object.keys(cases).flatMap(k=>[[k,390],[k,1280]]),
       if(arm==='chamber')assert.match(await block.innerText(),/начинается в Амфитеатре/)
       if(arm==='stepped'){
         assert.equal(await list.locator('button[aria-label*="место 7,"]').count(),1)
-      }else if(arm==='swallow'||arm==='morning'){
+      }else if(arm==='swallow'||arm==='morning'||arm==='ordynka'){
         assert.equal(await list.locator('button[aria-label*="место "]').count(),arm==='morning'?4:2)
       }else if(arm==='music'||arm==='hockey'){
         assert.equal(await list.locator('button[aria-label*="место "]').count(),arm==='music'?1:2)
@@ -300,7 +315,7 @@ for (const [arm,width] of [...Object.keys(cases).flatMap(k=>[[k,390],[k,1280]]),
         await page.waitForTimeout(350)
         assert.equal(await list.count(),0)
         await chip(/5.100/).click()
-        if(['music','hockey','swallow','morning'].includes(arm)){
+        if(['music','hockey','swallow','morning','ordynka'].includes(arm)){
           if(!await list.evaluate(e=>e.open))await list.locator('summary').click()
           const n=arm==='music'?'11':arm==='swallow'?'10':'1'
           await list.getByRole('button',{name:new RegExp('место '+n+',')}).click()
