@@ -10,6 +10,7 @@ import {
   fetchBiletEventsLite,
   fetchBiletVenues,
   fetchMinPrices,
+  ticketCheckoutHref,
   fetchVenueReviews,
   filterEventsClient,
   isEventActual,
@@ -127,6 +128,12 @@ export function VenueLandingPage() {
     () => uniqueEvents.slice(0, visibleCount),
     [uniqueEvents, visibleCount],
   );
+  const program = useMemo(() => {
+    if (!['teatr-im-vahtangova', 'mht-im-chehova', 'teatr-natsiy'].includes(venueCanon)
+      || uniqueEvents.length <= PAGE_SIZE) return [];
+    return uniqueEvents.filter(e => e.publicSlug && e.title)
+      .sort((a, b) => a.title.localeCompare(b.title, 'ru'));
+  }, [uniqueEvents, venueCanon]);
   const hasMore = visibleCount < uniqueEvents.length;
 
   const repertoireIds = useMemo(() => {
@@ -453,6 +460,18 @@ export function VenueLandingPage() {
 
           {!showSkeleton && visibleEvents.length > 0 && (
             <>
+              {program.length > 0 && (
+                <details className={styles.faqItem}>
+                  <summary>Спектакли по алфавиту</summary>
+                  <ul className={styles.similarList}>
+                    {program.map(event => (
+                      <li key={event.id}>
+                        <Link reloadDocument to={ticketCheckoutHref(event)}>{event.title}</Link>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
               <div className={styles.grid}>
                 {visibleEvents.map((ev, i) => (
                   <EventPosterCard key={ev.id} event={ev} priority={i < 4} />

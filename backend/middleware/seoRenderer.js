@@ -42,6 +42,7 @@ import {
   lookupStaticLandingSeo,
 } from '../lib/seo-site-meta-catalog.js';
 import { resolveVenueLandingSeo } from '../lib/venue-landing-seo.js';
+import { venueProgram, appendProgram } from '../lib/venue-program.js';
 import { VENUE_LABELS } from '../lib/venue-labels.js';
 import { canonicalizeVenueSlug } from '../utils/venueSlug.js';
 import { ogImageMetaTags, pickShareImage, SITE_SHARE_IMAGE } from '../lib/ogShareMeta.js';
@@ -759,8 +760,11 @@ async function generateSeoTags(url, sessionHint, socialBot) {
         const venueLabel =
           filterSeo.h1 || VENUE_LABELS[canon] || VENUE_LABELS[rawSlug] || filterSeo.h1;
         try {
-          const enriched = await enrichVenueLandingSsr(venueLabel);
-          venueEvents = enriched.events || [];
+          const [enriched, program] = await Promise.all([
+            enrichVenueLandingSsr(venueLabel),
+            venueProgram(canon),
+          ]);
+          venueEvents = appendProgram(enriched.events || [], program);
           venueOgImage = enriched.posterUrl || null;
           venueReviewsLd = enriched.reviewsSchema || null;
           filterSeo =
