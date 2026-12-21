@@ -1,0 +1,11 @@
+[Unit]
+Description=Check Biletvsem disk reserve and free inodes
+
+[Service]
+Type=oneshot
+WorkingDirectory=/var/pokupka-biletov
+ExecStart=/usr/bin/python3 scripts/release-storage.py monitor
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+SyslogLevel=warning

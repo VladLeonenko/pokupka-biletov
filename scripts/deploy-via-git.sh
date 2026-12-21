@@ -29,23 +29,16 @@ BRANCH="${1:-main}"
 echo "🚀 Деплой через git (ветка: $BRANCH)"
 echo ""
 
-# PostgreSQL shares the system disk on Biletvsem. A staged release has used
-# ~450 MiB, plus transient build output. Leave at least 1 GiB for live writes.
-check_release_space() {
-  local required_kib="$1" path available
-  for path in /var/tmp "$PROJECT_ROOT"; do
-    available=$(df -Pk "$path" | awk 'NR==2 {print $4}')
-    if [[ ! "$available" =~ ^[0-9]+$ ]] || (( available < required_kib )); then
-      echo "Release stopped: need ${required_kib} KiB free on $path, found ${available:-unknown}." >&2
-      return 1
-    fi
-  done
-}
+# Keep concurrent releases from spending the same disk reserve. Close the lock
+# descriptor in the child so PM2 workers cannot retain it after the build.
+if [[ "${BILETVSEM_LOCKED:-}" != 1 ]]; then
+  exec flock -n -E 75 --close /run/lock/biletvsem-deploy.lock env BILETVSEM_LOCKED=1 bash "$PROJECT_ROOT/scripts/deploy-via-git.sh" "$@"
+fi
+python3 scripts/release-storage.py prepare
 
 # Chat, seating or venue copy release. Run after a fast-forward to the reviewed main commit.
 # Keep the current site live while building. No migrations, seeds or monitor restarts.
 if [[ "${2:-}" == "--chat-only" || "${2:-}" == "--halls-only" || "${2:-}" == "--venue-copy-only" ]]; then
-  check_release_space 2097152
   scope=chat
   if [[ "$2" == "--halls-only" ]]; then scope=halls; fi
   if [[ "$2" == "--venue-copy-only" ]]; then scope=venue-copy; fi
@@ -89,7 +82,9 @@ if [[ "${2:-}" == "--chat-only" || "${2:-}" == "--halls-only" || "${2:-}" == "--
   else
     node --test backend/scripts/ticket-consultant.test.mjs
   fi
-  stage=$(mktemp -d "/var/tmp/bilet-$scope-release.XXXXXXXX")
+  stage=$(mktemp -d "/var/lib/biletvsem-releases/$scope-XXXXXXXX")
+  # Only discard build inputs before the first move. Preserve partial swaps.
+  trap 'if [[ ! -e "$stage/dist" && ! -e "$stage/dist-ssr" ]]; then rm -rf -- "$stage/frontend"; rmdir "$stage" || true; fi' EXIT
   echo "$scope release backup: $stage"
   git archive HEAD frontend | tar -xf - -C "$stage"
   ln -s "$PROJECT_ROOT/frontend/node_modules" "$stage/frontend/node_modules"
@@ -102,13 +97,17 @@ if [[ "${2:-}" == "--chat-only" || "${2:-}" == "--halls-only" || "${2:-}" == "--
   test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
   # Retain old lazy chunks for tabs opened before the release.
   cp -an frontend/dist/assets/. "$stage/frontend/dist/assets/"
-  check_release_space 1048576
+  python3 scripts/release-storage.py before-swap
   chown -R www-data:www-data "$stage/frontend/dist" "$stage/frontend/dist-ssr"
   for bundle in dist-ssr dist; do
     mv "frontend/$bundle" "$stage/$bundle"
     mv "$stage/frontend/$bundle" "frontend/$bundle"
   done
+  trap - EXIT
+  rm -rf -- "$stage/frontend"
   pm2 restart bilet-backend
+  printf '%s\n' "$base" > "$stage/.ready"
+  python3 scripts/release-storage.py rotate
   echo "$scope release ready: $(git rev-parse --short HEAD)"
   exit 0
 fi
