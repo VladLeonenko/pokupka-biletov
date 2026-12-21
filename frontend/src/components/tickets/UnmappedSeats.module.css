@@ -28,3 +28,20 @@
 .note { margin: 0 14px 12px; font-weight: 400; }
 .overview { display: block; width: min(100%, 350px); margin: 0 auto; }
 .numbers[data-compact=true] button { min-width: 48px; padding-inline: 8px; }
+
+.batch {
+  display:block;
+  margin-top:10px;
+  min-height:44px;
+  padding:8px 14px;
+  border:1px solid #ff5100;
+  border-radius:12px;
+  color:#9b3400;
+  background:#fff6f1;
+  font:inherit;
+  cursor:pointer;
+}
+.batch[aria-pressed=true] { background:#171717; color:white; border-color:#171717; }
+.batch:disabled { opacity:.6; cursor:wait; }
+
+.rows[data-full=true] { max-height: none; overflow: visible; }

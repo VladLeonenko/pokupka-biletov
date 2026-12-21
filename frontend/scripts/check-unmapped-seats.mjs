@@ -34,14 +34,14 @@ const files = new Map(outputFiles.map(f => [f.path.split('/').pop(), Buffer.from
 const browser=await chromium.launch({channel:'chrome'})
 try{
 
-for (const [arm,width] of [['shalom',390],['unknown',390],['fold',390],['shalom',1280],['unknown',1280],['fold',1280],['ramt',390],['ramt',1280],['simonov',390],['simonov',1280],['simonovCached',390],['newPlan',390],['studioPlan',390],['newPlan',1280],['studioPlan',1280],['studio',390],['newStage',1280],['maly',390],['maly',1280],['vak',390],['vak',1280],['mdm',360],['mdm',1280],['box',390],['box',1280],['hodzha',390],['hodzha',1280],['chto',360],['chto',1280],['control',360],['new',390],['new',1280],['empty',360],['empty',1280],['hidden',390],['bdt',390],['circus',1280]]) {
+for (const [arm,width] of [['mismatch',390],['mismatch',1280],['shalom',390],['unknown',390],['fold',390],['shalom',1280],['unknown',1280],['fold',1280],['ramt',390],['ramt',1280],['simonov',390],['simonov',1280],['simonovCached',390],['newPlan',390],['studioPlan',390],['newPlan',1280],['studioPlan',1280],['studio',390],['newStage',1280],['maly',390],['maly',1280],['vak',390],['vak',1280],['mdm',360],['mdm',1280],['box',390],['box',1280],['hodzha',390],['hodzha',1280],['chto',360],['chto',1280],['control',360],['new',390],['new',1280],['empty',360],['empty',1280],['hidden',390],['bdt',390],['circus',1280]]) {
  const shalom=arm==='shalom'||arm==='unknown'
  const mht=arm==='new'||arm==='control'
  const other=arm==='bdt'||arm==='circus'
  const planId=arm==='newPlan'?NEW_STAGE:arm==='studioPlan'?STUDIO:null
  const simonov=arm.startsWith('simonov')
  const alternate=arm==='ramt'||simonov||arm==='studio'||arm==='newStage'
- const file=arm==='fold'?'vak':arm==='ramt'?'ramt':alternate?'vak':arm==='maly'?'maly':arm==='mdm'||arm==='vak'?arm:arm==='box'?'circus':arm==='chto'?'bdt':mht?'mht':other?arm:'nations'
+ const file=arm==='mismatch'?'circus':arm==='fold'?'vak':arm==='ramt'?'ramt':alternate?'vak':arm==='maly'?'maly':arm==='mdm'||arm==='vak'?arm:arm==='box'?'circus':arm==='chto'?'bdt':mht?'mht':other?arm:'nations'
  const map=shalom?shalomMainMap(SHALOM_MAIN):vakhtangovAdditionalMap(planId)??JSON.parse(readFileSync(process.argv[2]+'/'+file+'.json','utf8'))
  const stageId=simonov?(arm==='simonovCached'?'5f3deede08192a003157dc74':width===390?'67166acb58f79d00302775b4':'5f3def9308192a003157dc78'):arm==='studio'?'5f3def3508192a003157dc76':arm==='newStage'?'5f3dee4f08192a003157dc71':map.stage_external_id
  if(arm==='simonovCached') { map.stage_external_id=stageId; map.layout_json.pbilet.layoutId='stale' }
@@ -52,6 +52,7 @@ for (const [arm,width] of [['shalom',390],['unknown',390],['fold',390],['shalom'
    arm==='shalom'?[['партер','9',['26'],5100],['партер','2',['5','6'],6800],['партер','1',['7','8'],8500]]:
    arm==='fold'?[['амфитеатр откидное','4',['Б'],5100],['амфитеатр','4',['1','2'],6800],['бельэтаж откидное','1',['А'],8500]]:
    planId?[['партер',arm==='newPlan'?'12':'5',[arm==='newPlan'?'22':'7'],5100],['партер','2',['3','4'],6800],['партер','3',['2','3'],8500]]:alternate?[['партер','1',['1','2'],5100]]:arm==='maly'?[['ложа бельэтажа №3, левая сторона','1',['1'],5100],['ложа бельэтажа №1, левая сторона','1',['1'],6800]]:arm==='vak'?[['партер','17',['9'],5100],['партер откидное а','1',['А'],6800],['ложа бенуара 2 левая сторона','1',['1','2','3','7','8'],8500]]
+  :arm==='mismatch'?[['сектор в','22',['82','83','84','85'],5100],['сектор б','22',['82','83'],7650],['ложа е','2',['4'],10000]]
   :arm==='box'?[['ложа а','3',['1','2','3','4','5','6','7','8'],12750],['сектор в','3',['40','41'],7650]]
   :arm==='mdm'?[['амфитеатр','23',['62','63','64','65'],6800],['амфитеатр','28',['49','50'],6800]]
   :mht?[
@@ -112,7 +113,30 @@ for (const [arm,width] of [['shalom',390],['unknown',390],['fold',390],['shalom'
   const list=block.locator('[data-unmapped-seats]')
   const chip=price=>block.locator('button').filter({hasText:price}).first()
   const cart=()=>page.evaluate(()=>JSON.parse(sessionStorage.getItem('ticket-cart-v1'))?.mapSelectedSeats??[])
-  if(arm==='maly'){
+  if(['mismatch','mdm','chto'].includes(arm)){
+    const start=arm==='mismatch'?82:arm==='mdm'?62:9
+    const button=list.getByRole('button',{name:new RegExp('Выбрать места '+start+'–'+(start+3))})
+    await button.waitFor({timeout:12000})
+    assert((await button.innerText()).replace(/\s/g,'').includes(String(rows[0][3]*4)+' ₽'.trim()))
+    await button.click()
+    await page.waitForTimeout(300)
+    const group=await cart()
+    assert.deepEqual(group.map(s=>s.seat),rows[0][2])
+    assert(group.every(s=>s.offerId==='fixture-0'&&s.row===rows[0][1]&&s.sector===rows[0][0]))
+    await list.getByRole('button',{name:/Снять выбор/}).click()
+    await page.waitForTimeout(300)
+    assert.equal((await cart()).length,0)
+  }
+  if(arm==='mismatch'){
+    const zoom=await block.getByRole('button',{name:'Увеличить',exact:true}).boundingBox()
+    const surface=await block.locator('canvas').first().boundingBox()
+    assert(zoom && surface && zoom.y+zoom.height < surface.y+surface.height*0.35)
+    if(process.env.HALL_SHOTS)await block.screenshot({path:process.env.HALL_SHOTS+'/mismatch'+width+'.png'})
+    assert.equal(await list.locator('button[aria-label]').count(),4)
+    assert.equal(await list.getByText(/Сектор в · ряд 22/i).count(),1)
+    assert.equal(await list.getByText(/Сектор б · ряд 22/i).count(),0)
+    assert.equal(await list.getByText(/ложа е/i).count(),0)
+  }else if(arm==='maly'){
     await page.waitForTimeout(700)
     assert.equal(await list.count(),0)
     for(const price of [/5.100/,/6.800/]){
@@ -123,7 +147,7 @@ for (const [arm,width] of [['shalom',390],['unknown',390],['fold',390],['shalom'
     }
   }else if(arm==='mdm'||arm==='box'){
     await list.locator('button').first().waitFor()
-    assert.equal(await list.locator('button').count(),arm==='box'?8:6)
+    assert.equal(await list.locator('button[aria-label]').count(),arm==='box'?8:6)
     assert(await list.evaluate(e=>e.open))
     if(process.env.HALL_SHOTS)await list.screenshot({path:process.env.HALL_SHOTS+'/'+arm+width+'.png'})
     for(const n of arm==='box'?['1','8']:['64','65','49','50']){
@@ -145,9 +169,9 @@ for (const [arm,width] of [['shalom',390],['unknown',390],['fold',390],['shalom'
     if(arm==='chto'){
       await block.getByText('План зала для «Что делать»').click()
       assert.equal(await block.locator('svg[role=img] circle').count(),400)
-      assert.equal(await list.locator('button').count(),6)
+      assert.equal(await list.locator('button[aria-label]').count(),6)
       if(process.env.HALL_SHOTS)await block.screenshot({path:process.env.HALL_SHOTS+'/'+arm+width+'.png'})
-      await list.locator('button').first().click()
+      await list.getByRole('button',{name:/место 9,/}).click()
       await page.waitForTimeout(300)
       assert.equal((await cart())[0].seat,'9')
     }else{

@@ -1,5 +1,6 @@
 import {describe, expect, it} from 'vitest';
-import {ramtNeedsList, bdtOverview, hodzhaHall, performanceHall} from './performanceHall';
+import {readFileSync} from 'node:fs';
+import {circusHall,exactCircusKey,ramtNeedsList, bdtOverview, hodzhaHall, performanceHall} from './performanceHall';
 
 describe('production-specific seating', () => {
   const nations = '6052f80413cd03003015deb6';
@@ -48,4 +49,33 @@ it('keeps exact RAMT sections and avoids guessing a side for unlabelled seats',(
   expect(ramtNeedsList(stage,layout,[{Sector:'1 ярус, правая сторона, места с ограниченной видимостью'}])).toBe(true);
   expect(ramtNeedsList(stage,{...layout,seats:[{}]},generic)).toBe(false);
   expect(ramtNeedsList('other',layout,generic)).toBe(false);
+});
+
+it('keeps circus sectors distinct and never folds seat suffixes',()=>{
+  expect(exactCircusKey('Сектор В','22',82)).not.toBe(exactCircusKey('Сектор Б',22,'82'));
+  expect(exactCircusKey(' сектор в ','22','82')).toBe(exactCircusKey('Сектор В',22,82));
+  expect(circusHall({},'')).toBeNull();
+});
+it.runIf(process.env.CIRCUS_MAP)('aligns the arena, including box E row 2 seat 4, with Intickets',()=>{
+  const data=JSON.parse(readFileSync(process.env.CIRCUS_MAP!, 'utf8'));
+  const rotated=circusHall(data.layout_json,data.svg_markup)!;
+  const seats=rotated.layout.seats;
+  expect(seats).toHaveLength(3287);
+  expect(new Set(seats.map(p=>exactCircusKey(p.sector,p.row,p.seat))).size).toBe(3287);
+  const target=seats.find(s=>s.sector==='Ложа Е'&&s.row==='2'&&s.seat==='4')!;
+  expect(target.xPct).toBeCloseTo(61.01);
+  expect(target.yPct).toBeCloseTo(94.37);
+  for (const label of rotated.layout.hallMapLabels) {
+    const a=('rotate' in label ? Number(label.rotate) : 0)*Math.PI/180;
+    const overlapped=seats.some(s=>{
+      const dx=s.xPct*21.67-label.x,dy=s.yPct*21.66-label.y;
+      return Math.abs(dx*Math.cos(a)+dy*Math.sin(a))<label.fontSize*3.4 &&
+        Math.abs(dy*Math.cos(a)-dx*Math.sin(a))<label.fontSize*0.7;
+    });
+    expect(overlapped).toBe(false);
+  }
+  expect(rotated.svg).toContain('Манеж');
+  expect(rotated.svg).toContain('Оркестр');
+  expect(rotated.layout.sectorMode.sectors.every(s=>rotated.svg.includes(s.path))).toBe(true);
+  expect(circusHall(rotated.layout,rotated.svg)).toBeNull();
 });

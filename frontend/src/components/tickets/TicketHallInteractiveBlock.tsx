@@ -29,7 +29,7 @@ import {
 } from '../../utils/hallSeatRadiusPx';
 import { BdtOverview, UnmappedSeats } from './UnmappedSeats';
 import { VAKHTANGOV_MAIN, vakhtangovRow, vakhtangovSeats, vakhtangovSector } from '@/utils/vakhtangovSeats';
-import { SHALOM_MAIN, MALY_MAIN, malyBox, malyLayout } from '@/utils/performanceHall';
+import { exactCircusKey, GREAT_CIRCUS, SHALOM_MAIN, MALY_MAIN, malyBox, malyLayout } from '@/utils/performanceHall';
 import { mhtRestrictedAmphitheatre, buildMhtSeatAliases, mhtBoxLabel, preserveMhtBoxNumbers } from '@/utils/mhtSeatAliases';
 import { isMhtChekhovMainStageId } from '../../constants/getbiletStages';
 import styles from './TicketHallInteractiveBlock.module.css';
@@ -919,7 +919,7 @@ export function TicketHallInteractiveBlock({
   const isVakhtangov = stageExternalId === VAKHTANGOV_MAIN;
   const isMaly = stageExternalId === MALY_MAIN;
   const isMdm = stageExternalId === '60c084f7cffddd0030ca28b7';
-  const isGreatCircus = stageExternalId === '656b3e2f3bd226003014fde6';
+  const isGreatCircus = stageExternalId === GREAT_CIRCUS;
   const layoutSeats = useMemo(() => {
     const seats = parseLayoutSeatPositions(isMhtChekhovHall ? preserveMhtBoxNumbers(layoutJson) : isMaly ? malyLayout(layoutJson) : layoutJson);
     return isVakhtangov ? vakhtangovSeats(layoutJson, seats) : seats;
@@ -1122,6 +1122,8 @@ export function TicketHallInteractiveBlock({
         layoutRecord ? { seats: layoutRecord.sellableSeats } : null,
       );
 
+      const circusIndex = isGreatCircus ? new Map([...nativeSeats,...sellableFromApi].map(s =>
+        [exactCircusKey(s.sector,s.row,s.seat),s] as const)) : null;
       const layoutIndex = buildLabeledSeatIndex(nativeSeats);
       for (const s of sellableFromApi) {
         for (const key of labeledSeatLookupKeys(s.sector, s.row, s.seat)) {
@@ -1204,7 +1206,7 @@ export function TicketHallInteractiveBlock({
         placements.push(nextPlacement);
       };
 
-      if (!listOnly && sellableFromApi.length > 0) {
+      if (!listOnly && !circusIndex && sellableFromApi.length > 0) {
         for (const hit of sellableFromApi) {
           let matched: { offer: OfferLike; seat: string; list: string[] } | undefined;
           for (const key of labeledSeatLookupKeys(hit.sector, hit.row, hit.seat)) {
@@ -1226,7 +1228,9 @@ export function TicketHallInteractiveBlock({
         for (const seat of list) {
           if (!seat.trim()) continue;
           const box = isMhtChekhovHall ? mhtBoxLabel(offer.Sector) : isMaly ? malyBox(offer.Sector) : undefined;
-          const hit = listOnly ? null : box
+          const hit = listOnly ? null : circusIndex
+            ? circusIndex.get(exactCircusKey(offer.Sector,offer.Row,seat))
+            : box
             ? layoutIndex.get(labeledSeatLookupKeys(box, offer.Row, seat)[0])
             : lookupLabeledSeat(layoutIndex, isVakhtangov ? vakhtangovSector(offer.Sector, seat) : offer.Sector, isVakhtangov ? vakhtangovRow(offer.Sector, offer.Row, seat) : offer.Row, seat)
               ?? mhtAlias?.(offer.Sector, offer.Row, seat);
@@ -1304,6 +1308,7 @@ export function TicketHallInteractiveBlock({
     };
   }, [
     allowList,
+    isGreatCircus,
     listOnly,
     isMaly,
     isVakhtangov,
@@ -3096,7 +3101,7 @@ export function TicketHallInteractiveBlock({
   const eligible = Boolean(supported && variant==='page' && trialSession && onSelectionChange && !ownSeatsFocusNonce);
   const experiment=useExperiment(stage,eligible);
   // The Shalom gallery runs along the right edge, behind the default controls.
-  const topControls = stageExternalId === SHALOM_MAIN;
+  const topControls = stageExternalId === SHALOM_MAIN || isGreatCircus;
   const original=(
     <div className={rootClass} style={hallViewportStyle}>
       <div className={styles.toolbar} style={topControls ? {top: 10, transform: 'none'} : undefined}>
@@ -4114,7 +4119,7 @@ export function TicketHallInteractiveBlock({
     .map(p => ({ key:p.key, offerId:p.offerId, sector:p.sectorLabel, row:p.rowLabel, seat:p.seat, priceKey:p.priceKey })) : [];
   const listSeats = companions.length ? [...companions, ...missing].sort((a,b) =>
     a.row.localeCompare(b.row,'ru',{numeric:true}) || a.seat.localeCompare(b.seat,'ru',{numeric:true})) : missing;
-  const circusBoxes = isGreatCircus && missing.some(s => /^ложа [ае]$/i.test(s.sector.trim()));
+  const circusBoxes = isGreatCircus && missing.length > 0 && missing.every(s => /^ложа [ае]$/i.test(s.sector.trim()));
   const fallbackList = missing.length > 0 && onSelectionChange ? (
     <UnmappedSeats
       key={JSON.stringify([activePriceKeys, missing[0].offerId])}
@@ -4122,14 +4127,16 @@ export function TicketHallInteractiveBlock({
       seats={listSeats}
       mappedKeys={companions.length ? new Set(companions.map(s => s.key)) : undefined}
       circusBoxes={circusBoxes}
+      circus={isGreatCircus}
+      mdm={isMdm}
       busy={reservePending}
       selected={parentSelectedSeats ?? selectedSeatDetails}
-      expanded={isMdm || circusBoxes || !!activePriceKeySet || !nativePlacements.some(p => !p.previewOnly && p.offerId)}
-      onToggle={seat => {
+      expanded={isMdm || isGreatCircus || !!activePriceKeySet || !nativePlacements.some(p => !p.previewOnly && p.offerId)}
+      onToggle={group => {
         const current = parentSelectedSeats ?? selectedSeatDetails;
-        const next = current.some(s => s.key === seat.key)
-          ? current.filter(s => s.key !== seat.key)
-          : [...current, seat];
+        const keys = new Set(group.map(s => s.key));
+        const retained = current.filter(s => !keys.has(s.key));
+        const next = current.length - retained.length === keys.size ? retained : [...retained, ...group];
         setSelectedSeatDetails(next);
         onSelectionChange(next);
       }}

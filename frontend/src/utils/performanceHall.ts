@@ -110,3 +110,54 @@ export function needsSeatConfirmation(stage: string | null | undefined, seats: s
   return (stage === SHALOM_MAIN || stage === '5f3dedaa08192a003157dc6d') &&
     seats.some(n => /^0(?:\s*центр)?$/iu.test(n.trim()));
 }
+
+export const GREAT_CIRCUS = '656b3e2f3bd226003014fde6';
+
+// The operator's Intickets plan faces the orchestra at the bottom.
+// Rotate the known 3233 geometry as a unit, leaving text upright.
+export function circusHall(base: unknown, svg: string) {
+  type Point = {xPct:number; yPct:number; sector:string; row:string; seat:string};
+  type Label = {x:number; y:number; text:string; fontSize:number};
+  const source = base as {pbilet?:{hallWidth:number;hallHeight:number};seats?:Point[];
+    hallMapLabels?:Label[];sectorMode?:{sectors?:{path:string;label:string}[]};
+    sellableSeats?:unknown[];allSeatCoordinates?:unknown[]} | null;
+  const w=2167, h=2166;
+  const paths=source?.sectorMode?.sectors;
+  if (source?.pbilet?.hallWidth!==w || source.pbilet.hallHeight!==h ||
+      source.seats?.length!==3287 || paths?.length!==8 || source.hallMapLabels?.length!==8 ||
+      source.sellableSeats?.length || source.allSeatCoordinates?.length ||
+      !source.seats.some(s=>s.sector==='Ложа Е' && s.row==='2' && s.seat==='4' && s.xPct<50 && s.yPct<10) ||
+      !svg.includes('>Сцена</text>') || svg.includes('<circle')) return null;
+  const sectors=[];
+  for(const sector of paths) {
+    // All paths in this import use absolute pairs, including cubic control points.
+    if (!/^[MLCZ0-9.\s-]+$/.test(sector.path) || !svg.includes('d="'+sector.path+'"')) return null;
+    let axis=0;
+    const path=sector.path.replace(/-?\d+(?:\.\d+)?/g, n=>String((axis++%2?h:w)-Number(n)));
+    if (axis%2) return null;
+    sectors.push({...sector,path});
+    svg=svg.replace('d="'+sector.path+'"','d="'+path+'"');
+  }
+  const seats=source.seats.map(s=>({...s,xPct:100-s.xPct,yPct:100-s.yPct}));
+  // Keep the sector names outside the outer row (radius <= 1025).
+  const angles:Record<string,number>={'Сектор А':145,'Сектор Б':-155,'Сектор В':-113,
+    'Сектор Г':-67,'Сектор Д':-25,'Сектор Е':35};
+  const labels=source.hallMapLabels.map(l=>{
+    const angle=angles[l.text];
+    if (angle==null) return {...l,x:w-l.x,y:2100,fontSize:32};
+    const rad=angle*Math.PI/180;
+    return {...l,x:w/2+1068*Math.cos(rad),y:h/2+1068*Math.sin(rad),
+      rotate:angle+(angle<0?90:-90),fontSize:40};
+  });
+  svg=svg.replace(/<g id="bolshoi-new-stage-sector-labels"[^>]*>[\s\S]*?<\/g>/,'')
+    .replace(/<g id="bolshoi-new-stage-scene">[\s\S]*?<\/g>/,
+      '<g id="bolshoi-new-stage-scene" text-anchor="middle" fill="#777" font-family="system-ui"><ellipse cx="1083" cy="1083" rx="434" ry="434" fill="white" stroke="#e4e4e4" stroke-width="12"/><text x="1083" y="1100" font-size="54">Манеж</text><text x="1083" y="2115" font-size="32">Оркестр</text></g>');
+  return {svg,layout:{...source,preserveHallViewBox:true,seats,hallMapLabels:labels,
+    sectorMode:{...source.sectorMode,sectors}}};
+}
+
+// Cyrillic В is a separate sector from Б. Transliteration may resolve В to B and then Б.
+export function exactCircusKey(sector:unknown,row:unknown,seat:unknown) {
+  return JSON.stringify([String(sector??'').trim().toLowerCase().replace(/\s+/g,' '),
+    String(row??'').trim(),String(seat??'').trim()]);
+}

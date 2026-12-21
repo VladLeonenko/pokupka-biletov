@@ -90,7 +90,7 @@ import {
   type OfferRowLike,
 } from '@/utils/ticketOfferFilters';
 import { isMhtChekhovMainStageId } from '@/constants/getbiletStages';
-import { performanceHall, hodzhaHall, alternateVakhtangovStage, ramtNeedsList, SHALOM_MAIN, needsSeatConfirmation } from '@/utils/performanceHall';
+import { performanceHall, hodzhaHall, circusHall, GREAT_CIRCUS, alternateVakhtangovStage, ramtNeedsList, SHALOM_MAIN, needsSeatConfirmation } from '@/utils/performanceHall';
 import { mhtRestrictedSeats } from '@/utils/mhtSeatAliases';
 import type { HallSelectedSeat } from '@/components/tickets/TicketHallInteractiveBlock';
 import {
@@ -1395,8 +1395,9 @@ export function TicketCheckoutPage() {
 
   const production = performanceHall(repertoireId, stageIdEff);
   const specialMap = useMemo(
-    () => production === 'hodzha' && stageSvg ? hodzhaHall(stageLayout) : null,
-    [production, stageSvg, stageLayout],
+    () => stageIdEff === GREAT_CIRCUS && stageSvg ? circusHall(stageLayout,stageSvg) :
+      production === 'hodzha' && stageSvg ? hodzhaHall(stageLayout) : null,
+    [stageIdEff, production, stageSvg, stageLayout],
   );
   const otherStage = alternateVakhtangovStage(stageIdEff);
   const ramtList = stageIdEff === '5f4d7f1d9a3e0700303116ba' && ramtNeedsList(
