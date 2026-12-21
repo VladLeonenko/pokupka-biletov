@@ -1,5 +1,6 @@
 import {SMALL,NEW,KVN,LIVE,NEW_SPACE,TABAKOV_GUEST,resolveProductionPlan} from '../../backend/services/additionalHallPlans.js'
 const cases = {
+ brother:[NEW_SPACE,'6735c3a7569a15f2087b8891','партер','4','8'],
  notebook:[NEW_SPACE,'6735c3a7569a15f2087b888e','партер','1','15'],
  photo:[NEW_SPACE,'693aca2646a4d000309ec9fc','партер','3','13'],
  guest:[TABAKOV_GUEST,'6735c3a8569a15f2087ba5c4','бельэтаж','1','15'],
@@ -218,6 +219,7 @@ for (const [arm,width] of [...Object.keys(cases).flatMap(k=>[[k,390],[k,1280]]),
       await page.waitForTimeout(300)
       assert.equal((await cart())[0].seat,'9')
     }else{
+      if(arm==='brother')assert.match(await block.innerText(),/Расположение мест ориентировочное/)
       if(arm==='detective')assert.match(await block.innerText(),/Ограниченный обзор · ряд 1, место 10/)
       if(arm==='chamber')assert.match(await block.innerText(),/начинается в Амфитеатре/)
       if(arm==='stepped'){

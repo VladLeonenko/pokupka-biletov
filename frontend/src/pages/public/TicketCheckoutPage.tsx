@@ -535,6 +535,9 @@ export function TicketCheckoutPage() {
     searchParams.get('stageId')?.trim() || ctx?.stageId?.trim() || null;
   const newSpace = stageIdEff === '6052f7c813cd03003015deb3';
   const guestStage = stageIdEff === '67166ff158f79d00302775bf';
+  const partialPlanNote = newSpace && repertoireId === '6735c3a7569a15f2087b8891'
+    ? <Typography variant="body2" sx={{ px: 2, py: 1 }}>Расположение мест ориентировочное. Показана общая часть двух схем зала.</Typography>
+    : null;
   const promenade = newSpace && repertoireId === '6735c3a7569a15f2087b8890';
   const contextHallSvgTrimmed =
     ctx?.stageId === stageIdEff ? ctx?.stageMap?.svg_markup?.trim() ?? '' : '';
@@ -2314,6 +2317,7 @@ export function TicketCheckoutPage() {
                   На весь экран
                 </Button>
               </Box>
+              {partialPlanNote}
               {reserveError ? (
                 <Alert severity="warning" sx={{ mx: 2, mb: 1 }}>
                   {reserveError}
@@ -2984,6 +2988,7 @@ export function TicketCheckoutPage() {
                 </FormControl>
               </Box>
             ) : null}
+            {showHallMapShell && partialPlanNote}
             {showHallMapShell ? (
               <Box sx={{ flex: '1 1 auto', minHeight: 0, display: 'flex', flexDirection: 'column', px: 0 }}>
                 {hallMapReady ? (

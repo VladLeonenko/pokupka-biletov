@@ -97,7 +97,15 @@ test('New Space has two different 69-seat plans with gaps in numbering',()=>{
   assert(!photo.some(s=>s.row==='1'&&s.seat==='15'));
   assert(photo.some(s=>s.row==='2'&&s.seat==='17'));
   assert(!notebook.some(s=>s.row==='2'&&s.seat==='17'));
-  for(const id of ['6735c3a7569a15f2087b8890','6735c3a7569a15f2087b8891','unknown'])
+  const common=productionPlan(NEW_SPACE,'6735c3a7569a15f2087b8891').layout_json.seats;
+  assert.equal(common.length,63);
+  for (const seat of common) {
+    for (const plan of [notebook,photo])
+      assert.deepEqual(seat,plan.find(s=>s.row===seat.row && s.seat===seat.seat));
+  }
+  for(const [row,numbers] of [[4,[5,6,7,8]],[1,[3,4,5,6]],[3,[5,6]]])
+    for(const n of numbers) assert(common.some(s=>+s.row===row && +s.seat===n));
+  for(const id of ['6735c3a7569a15f2087b8890','unknown'])
     assert.equal(productionPlan(NEW_SPACE,id),null);
 });
 
