@@ -1,4 +1,4 @@
-import { hasProductionPlans, productionPlan } from '../services/additionalHallPlans.js';
+import { hasProductionPlans, resolveProductionPlan } from '../services/additionalHallPlans.js';
 import { shalomMainMap } from '../services/shalomMainStage.js';
 import { vakhtangovAdditionalMap } from '../services/vakhtangovAdditionalStages.js';
 import { preorderDescription } from '../lib/nutcrackerPreorder.js';
@@ -831,7 +831,7 @@ export async function getRepertoirePublicContext(repertoireId, opts = {}) {
   );
 
   // Even the exact DB keys can contain unrelated plans. Require verified production layouts.
-  if (hasProductionPlans(stageId)) stageMap = productionPlan(stageId, repertoireId, deferStageHeavyFields);
+  if (hasProductionPlans(stageId)) stageMap = await resolveProductionPlan(ticketPool, stageId, repertoireId, deferStageHeavyFields);
   const externalPlanUrl =
     stageMap && typeof stageMap.external_plan_url === 'string' && stageMap.external_plan_url.trim()
       ? stageMap.external_plan_url.trim()

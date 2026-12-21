@@ -81,3 +81,40 @@ test('Only Detective has restricted-view seats, and chamber row 12 starts to the
   const chamber=productionPlan(simonovChamber,shows[4][1]).layout_json;
   assert(chamber.seats.filter(s=>s.row==='12').every(s=>s.xPct>50));
 });
+
+import { NEW_SPACE, TABAKOV_GUEST, resolveProductionPlan } from '../services/additionalHallPlans.js';
+
+test('New Space has two different 69-seat plans with gaps in numbering',()=>{
+  const notebook=productionPlan(NEW_SPACE,'6735c3a7569a15f2087b888e').layout_json.seats;
+  const photo=productionPlan(NEW_SPACE,'693aca2646a4d000309ec9fc').layout_json.seats;
+  for (const seats of [notebook,photo]) {
+    assert.equal(new Set(seats.map(s=>s.row+':'+s.seat)).size,69);
+    assert.equal(new Set(seats.map(s=>s.xPct+':'+s.yPct)).size,69);
+    assert(seats.every(s=>s.xPct>0&&s.xPct<100&&s.yPct>0&&s.yPct<100));
+    assert(!seats.some(s=>s.row==='3'&&+s.seat<4));
+  }
+  assert(notebook.some(s=>s.row==='1'&&s.seat==='15'));
+  assert(!photo.some(s=>s.row==='1'&&s.seat==='15'));
+  assert(photo.some(s=>s.row==='2'&&s.seat==='17'));
+  assert(!notebook.some(s=>s.row==='2'&&s.seat==='17'));
+  for(const id of ['6735c3a7569a15f2087b8890','6735c3a7569a15f2087b8891','unknown'])
+    assert.equal(productionPlan(NEW_SPACE,id),null);
+});
+
+test('Guest performances use host coordinates but keep the supplier stage and dates',async()=>{
+  const id='6735c3a8569a15f2087ba5c4';
+  const layout={layoutMode:'svgNative',seats:Array(686).fill({})};
+  const pool={query:async(sql,params)=>{
+    assert.deepEqual(params,['6027bcf4cd73ba0030c21d38']);
+    return {rows:[{svg_markup:'<svg/>',layout_json:layout}]};
+  }};
+  assert.equal(await resolveProductionPlan(null,TABAKOV_GUEST,'other'),null);
+  assert.equal((await resolveProductionPlan(null,TABAKOV_GUEST,id,true)).svg_markup_deferred,true);
+  const map=await resolveProductionPlan(pool,TABAKOV_GUEST,id);
+  assert.equal(map.stage_external_id,TABAKOV_GUEST);
+  assert.equal(map.layout_json.productionId,id);
+  assert.deepEqual(map.layout_json.productionDates,['2027-01-28','2027-02-10','2027-02-27']);
+  assert.equal(layout.productionId,undefined);
+  layout.seats.pop();
+  assert.equal(await resolveProductionPlan(pool,TABAKOV_GUEST,id),null);
+});

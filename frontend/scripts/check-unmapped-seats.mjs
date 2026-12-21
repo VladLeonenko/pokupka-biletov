@@ -1,5 +1,10 @@
-import {SMALL,NEW,KVN,LIVE,productionPlan} from '../../backend/services/additionalHallPlans.js'
+import {SMALL,NEW,KVN,LIVE,NEW_SPACE,TABAKOV_GUEST,resolveProductionPlan} from '../../backend/services/additionalHallPlans.js'
 const cases = {
+ notebook:[NEW_SPACE,'6735c3a7569a15f2087b888e','партер','1','15'],
+ photo:[NEW_SPACE,'693aca2646a4d000309ec9fc','партер','3','13'],
+ guest:[TABAKOV_GUEST,'6735c3a8569a15f2087ba5c4','бельэтаж','1','15'],
+ guestFuture:[TABAKOV_GUEST,'6735c3a8569a15f2087ba5c4','бельэтаж','1','1'],
+ promenade:[NEW_SPACE,'6735c3a7569a15f2087b8890','входной билет','-','1'],
  detective:['5f4d7fb59a3e0700303116be','6735c3a7569a15f2087b8dd5','партер','1','10'],
  ring:['5f4d7fb59a3e0700303116be','6735c3a7569a15f2087b8dce','партер','9','3'],
  tanya:['5f3def9308192a003157dc78','693ac9f446a4d000309ec9fa','партер','3','28'],
@@ -12,7 +17,7 @@ const cases = {
  newMht:[NEW,'6940391446a4d000309eca5e','галерея','1','6'],
  kvnPlan:[KVN,'6a61c04946a4d000309ed102','партер, сектор а','17','16'],
 }
-// node scripts/check-unmapped-seats.mjs /path/to/fixtures (mht.json, nations.json, bdt.json, circus.json, vak.json, mdm.json, maly.json, ramt.json)
+// node scripts/check-unmapped-seats.mjs /path/to/fixtures (mht.json, nations.json, bdt.json, circus.json, vak.json, mdm.json, maly.json, ramt.json, host.json [Современник])
 // Only public layout data is needed. All offers and HTTP responses are fixtures.
 import {SHALOM_MAIN,shalomMainMap} from '../../backend/services/shalomMainStage.js'
 import {vakhtangovAdditionalMap, NEW_STAGE, STUDIO} from '../../backend/services/vakhtangovAdditionalStages.js'
@@ -57,13 +62,15 @@ for (const [arm,width] of [...Object.keys(cases).flatMap(k=>[[k,390],[k,1280]]),
  const simonov=arm.startsWith('simonov')
  const alternate=arm==='ramt'||simonov||arm==='studio'||arm==='newStage'
  const file=arm==='mismatch'?'circus':arm==='fold'?'vak':arm==='ramt'?'ramt':alternate?'vak':arm==='maly'?'maly':arm==='mdm'||arm==='vak'?arm:arm==='box'?'circus':arm==='chto'?'bdt':mht?'mht':other?arm:'nations'
- const map=fixture?productionPlan(...fixture.slice(0,2)):shalom?shalomMainMap(SHALOM_MAIN):vakhtangovAdditionalMap(planId)??JSON.parse(readFileSync(process.argv[2]+'/'+file+'.json','utf8'))
+ const map=fixture?await resolveProductionPlan({
+    query:async()=>({rows:[JSON.parse(readFileSync(process.argv[2]+'/host.json','utf8'))]})
+ },fixture[0],fixture[1])??{stage_external_id:fixture[0],title:'Театр Наций'}:shalom?shalomMainMap(SHALOM_MAIN):vakhtangovAdditionalMap(planId)??JSON.parse(readFileSync(process.argv[2]+'/'+file+'.json','utf8'))
  const stageId=simonov?(arm==='simonovCached'?'5f3deede08192a003157dc74':width===390?'67166acb58f79d00302775b4':'5f3def9308192a003157dc78'):arm==='studio'?'5f3def3508192a003157dc76':arm==='newStage'?'5f3dee4f08192a003157dc71':map.stage_external_id
  if(arm==='simonovCached') { map.stage_external_id=stageId; map.layout_json.pbilet.layoutId='stale' }
- const dt='2035-02-20T16:00:00.000Z'
+ const dt=arm==='guest'?'2027-01-28T19:00':'2035-02-20T16:00:00.000Z'
  const context={repertoireId:fixture?fixture[1]:arm==='chto'?'6735c3a8569a15f2087ba45d':arm==='hodzha'?'6735c3a7569a15f2087b9049':'0123456789abcdef01234567',title:arm==='newPlan'?'Питер Пэн':arm==='studioPlan'?'Матрёнин двор':arm==='vak'?'Мадемуазель Нитуш':arm==='mdm'?'Всё будет Челентано':arm==='box'?'Лепота':arm==='chto'?'Что делать':arm==='hodzha'?'Ходжа Насреддин':'Тестовый спектакль',stageId,publicSlug:'fixture-show',beginDateTime:dt,
  venueLabel:map.title,checkoutHideSeatList:arm==='hidden',stageMap:arm==='simonov'?null:{svg_markup_deferred:true}}
- const rows=fixture?[[fixture[2],fixture[3],[fixture[4]],5100],[arm==='kvnPlan'?'партер, сектор б':'партер',arm==='kvnPlan'?'12':'2',['3','4'],6800],[arm==='kvnPlan'?'ложа центр':'партер','1',['5','6'],8500]]:arm==='unknown'?[['партер','5',['0','0центр'],5100],['партер','1',['0','0'],6800]]:
+ const rows=arm==='promenade'?[['входной билет','-',['1','2','3','4'],5100]]:fixture?[[fixture[2],fixture[3],[fixture[4]],5100],[arm==='kvnPlan'?'партер, сектор б':'партер',arm==='kvnPlan'?'12':'2',['3','4'],6800],[arm==='kvnPlan'?'ложа центр':'партер','1',['5','6'],8500]]:arm==='unknown'?[['партер','5',['0','0центр'],5100],['партер','1',['0','0'],6800]]:
    arm==='shalom'?[['партер','9',['26'],5100],['партер','2',['5','6'],6800],['партер','1',['7','8'],8500]]:
    arm==='fold'?[['амфитеатр откидное','4',['Б'],5100],['амфитеатр','4',['1','2'],6800],['бельэтаж откидное','1',['А'],8500]]:
    planId?[['партер',arm==='newPlan'?'12':'5',[arm==='newPlan'?'22':'7'],5100],['партер','2',['3','4'],6800],['партер','3',['2','3'],8500]]:alternate?[['партер','1',['1','2'],5100]]:arm==='maly'?[['ложа бельэтажа №3, левая сторона','1',['1'],5100],['ложа бельэтажа №1, левая сторона','1',['1'],6800]]:arm==='vak'?[['партер','17',['9'],5100],['партер откидное а','1',['А'],6800],['ложа бенуара 2 левая сторона','1',['1','2','3','7','8'],8500]]
@@ -99,6 +106,23 @@ for (const [arm,width] of [...Object.keys(cases).flatMap(k=>[[k,390],[k,1280]]),
     return r.fulfill({json:p.includes('/resolve-slug/')?context:p.endsWith('/page')?data:p.endsWith('/map')?(arm==='simonov'?null:map):{sections:[],items:[],reviews:[]}})
   })
   await page.goto('https://fixture.invalid/ticket/fixture-show')
+  if(arm==='promenade'||arm==='guestFuture'){
+    await page.getByText(arm==='promenade'?'Спектакль-променад · Без закреплённых мест':'Список мест').first().waitFor()
+    assert.equal(await page.locator('#ticket-hall-map canvas').count(),0)
+    if(arm==='promenade'){
+      const plus=page.getByRole('button',{name:'Добавить билет',exact:true}).first()
+      await plus.click()
+      await plus.click()
+      await page.getByText('Билетов · 2').first().waitFor()
+      await page.getByRole('button',{name:'Убрать билет',exact:true}).first().click()
+      await page.getByText('Билетов · 1').first().waitFor()
+      assert(!/ряд -/.test(await page.locator('body').innerText()))
+    }
+    assert.deepEqual(errors,[])
+    console.log(arm,width,'OK')
+    await page.close()
+    continue
+  }
   if(arm==='unknown'){
     const details=page.locator('[data-seat-confirmation]')
     await details.waitFor({timeout:12000})

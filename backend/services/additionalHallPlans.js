@@ -153,7 +153,40 @@ detective.layout_json.restrictedStalls = ['1:10','2:11','2:12','3:10','3:11','4:
 const ring = smallStage([9,8,7,7,7,7,7,5,3],i=>i===8?222:221,282);
 const line = smallStage([30,30],()=>641,702);
 const stepped = smallStage([9,9,8,8,7,7,6,5],()=>221,282);
+// Numbered plans from the theatre's own ticket widget. Keep gaps in row numbers.
+// https://theatreofnations.ru/event/0a79c76952c4278e4076be8f36531e60/
+// https://theatreofnations.ru/event/a846ddf160e43f4e2eb5ffab920e52e0/
+export const NEW_SPACE = '6052f7c813cd03003015deb3';
+function newSpace(rows) {
+  return build(NEW_SPACE,'Театр Наций · Новое Пространство',504,262,16,({section,place,label})=>{
+    section('Партер',30,74,444,148);
+    rows.forEach((seats,i)=>{
+      for (const [n,x,y] of seats) place(i+1,n,x,y);
+      const left = seats[0], right = seats.at(-1);
+      label(left[1]-21,left[2],i+1);
+      label(right[1]+21,right[2],i+1);
+    });
+  });
+}
+const notebook = newSpace([
+  [[17,56,93],[16,76,94],[15,127,98],[14,147,98],[13,167,98],[12,187,98],[11,207,98],[10,227,98],[9,247,98],[8,267,98],[7,287,98],[6,307,98],[5,327,98],[4,347,98],[3,409,94],[2,429,94],[1,449,94]],
+  [[13,167,118],[12,187,118],[11,207,118],[10,227,118],[9,247,118],[8,267,118],[7,287,118],[6,307,118],[5,327,118],[4,347,118],[3,409,114],[2,429,114],[1,449,114]],
+  [[17,56,133],[16,76,134],[15,127,138],[14,147,138],[13,167,138],[12,187,138],[11,207,138],[10,227,138],[9,247,138],[8,267,138],[7,287,138],[6,307,138],[5,327,138],[4,347,138]],
+  [[8,207,158],[7,227,158],[6,247,158],[5,267,158],[4,287,158],[3,307,158],[2,327,158],[1,347,158]],
+  [[9,187,178],[8,207,178],[7,227,178],[6,247,178],[5,267,178],[4,287,178],[3,307,178],[2,327,178],[1,347,178]],
+  [[8,207,198],[7,227,198],[6,247,198],[5,267,198],[4,287,198],[3,307,198],[2,327,198],[1,347,198]],
+]);
+const photo = newSpace([
+  [[17,56,93],[16,76,94],[13,167,98],[12,187,98],[11,207,98],[10,227,98],[9,247,98],[8,267,98],[7,287,98],[6,307,98],[5,327,98],[4,347,98],[3,409,94],[2,429,94],[1,449,94]],
+  [[17,56,113],[16,76,114],[13,167,118],[12,187,118],[11,207,118],[10,227,118],[9,247,118],[8,267,118],[7,287,118],[6,307,118],[5,327,118],[4,347,118],[3,409,114],[2,429,114],[1,449,114]],
+  [[13,167,138],[12,187,138],[11,207,138],[10,227,138],[9,247,138],[8,267,138],[7,287,138],[6,307,138],[5,327,138],[4,347,138]],
+  [[10,167,158],[9,187,158],[8,207,158],[7,227,158],[6,247,158],[5,267,158],[4,287,158],[3,307,158],[2,327,158],[1,347,158]],
+  [[9,187,178],[8,207,178],[7,227,178],[6,247,178],[5,267,178],[4,287,178],[3,307,178],[2,327,178],[1,347,178]],
+  [[10,167,198],[9,187,198],[8,207,198],[7,227,198],[6,247,198],[5,267,198],[4,287,198],[3,307,198],[2,327,198],[1,347,198]],
+]);
 const byShow = new Map([
+  ['6735c3a7569a15f2087b888e', [NEW_SPACE, notebook]],
+  ['693aca2646a4d000309ec9fc', [NEW_SPACE, photo]],
   ['6735c3a7569a15f2087b8dd5', ['5f4d7fb59a3e0700303116be', detective]], // zverskiy-detektiv-ramt
   ['6735c3a7569a15f2087b8dce', ['5f4d7fb59a3e0700303116be', ring]], // volshebnoe-koltso-ramt
   ['693ac9f446a4d000309ec9fa', ['5f3def9308192a003157dc78', amphitheatre]], // tanya-vahtangova
@@ -192,7 +225,7 @@ const productions = new Map([
   ['6810d4b958f79d0030278a00', KVN], // r-satirikon
 ]);
 export function hasProductionPlans(stage) {
-  return plans.has(stage) || showStages.has(stage);
+  return stage===TABAKOV_GUEST || plans.has(stage) || showStages.has(stage);
 }
 export function productionPlan(stage, repertoire, deferred=false) {
   if (showStages.has(stage)) {
@@ -210,4 +243,33 @@ export function productionPlan(stage, repertoire, deferred=false) {
   const map = plans.get(stage);
   if (!map || productions.get(repertoire)!==stage) return null;
   return deferred ? {...map,svg_markup:null,layout_json:null,svg_markup_deferred:true} : structuredClone(map);
+}
+
+// https://tabakov.ru/afisha/ — these performances are hosted at Sovremennik.
+// Reuse the host's numbered map without changing its DB record or the offer stage.
+export const TABAKOV_GUEST = '67166ff158f79d00302775bf';
+const SOVREMENNIK = '6027bcf4cd73ba0030c21d38';
+const guestDates = new Map([
+  ['6735c3a8569a15f2087ba5c4',['2027-01-28','2027-02-10','2027-02-27']],
+  ['6735c3a8569a15f2087ba5c6',['2027-01-05','2027-01-14','2027-02-06']],
+  ['69248d9846a4d000309ec95a',['2027-01-06','2027-01-13','2027-02-09','2027-02-26']],
+  ['6735c3a8569a15f2087ba5c3',['2027-01-07','2027-01-26','2027-02-08','2027-02-25']],
+]);
+
+export async function resolveProductionPlan(pool, stage, repertoire, deferred=false) {
+  if (stage!==TABAKOV_GUEST) return productionPlan(stage,repertoire,deferred);
+  const dates = guestDates.get(repertoire);
+  if (!dates) return null;
+  const title = 'Театр «Современник» · Основная сцена';
+  const base = {stage_external_id:stage, title, external_plan_url:null, place_external_id:null};
+  if (deferred) return {...base,svg_markup:null,layout_json:null,svg_markup_deferred:true};
+  const {rows} = await pool.query(
+    'SELECT svg_markup, layout_json FROM getbilet_stage_maps WHERE stage_external_id = $1 ORDER BY id LIMIT 1',
+    [SOVREMENNIK],
+  );
+  const host = rows[0];
+  const layout = host?.layout_json;
+  if (!host?.svg_markup || layout?.seats?.length!==686 || layout.layoutMode!=='svgNative') return null;
+  return {...base,svg_markup:host.svg_markup,layout_json:{...layout,productionId:repertoire,
+    productionStage:stage,productionHall:title,productionDates:dates}};
 }

@@ -533,6 +533,9 @@ export function TicketCheckoutPage() {
 
   const stageIdEff =
     searchParams.get('stageId')?.trim() || ctx?.stageId?.trim() || null;
+  const newSpace = stageIdEff === '6052f7c813cd03003015deb3';
+  const guestStage = stageIdEff === '67166ff158f79d00302775bf';
+  const promenade = newSpace && repertoireId === '6735c3a7569a15f2087b8890';
   const contextHallSvgTrimmed =
     ctx?.stageId === stageIdEff ? ctx?.stageMap?.svg_markup?.trim() ?? '' : '';
   const svgDeferred = Boolean(ctx?.stageMap?.svg_markup_deferred);
@@ -1057,6 +1060,7 @@ export function TicketCheckoutPage() {
     if (mapSelectedSeats.length === 0) {
       if (seats.length === 0) return undefined;
       const row = (offers as OfferRow[]).find((o) => String(o.Id ?? '') === offerId);
+      if (promenade) return [`Вход без закреплённых мест · ${seats.length} шт.`];
       const sector = String(row?.Sector ?? '').trim();
       const rowLabel = String(row?.Row ?? '').trim();
       if (!sector && !rowLabel) return undefined;
@@ -1081,7 +1085,7 @@ export function TicketCheckoutPage() {
     return mapSelectedSeats.map(
       (s) => `${s.sector ? `${s.sector}, ` : ''}${s.row ? `${s.row} ряд, ` : ''}место ${s.seat}`,
     );
-  }, [mapSelectedSeats, seats, offers, offerId]);
+  }, [mapSelectedSeats, seats, offers, offerId, promenade]);
 
   /** Дата/время выбранного оффера — для модалки оформления. */
   const purchaseSessionLabel = useMemo(() => {
@@ -1438,11 +1442,12 @@ export function TicketCheckoutPage() {
     ),
   );
   const productionLayout = stageLayout as {
-    productionStage?: string; productionId?: string; productionHall?: string; restrictedStalls?: string[];
+    productionStage?: string; productionId?: string; productionHall?: string; productionDates?: string[]; restrictedStalls?: string[];
   } | null;
   const verifiedShow = Boolean(repertoireId && productionLayout?.productionStage === stageIdEff &&
-    productionLayout?.productionId === repertoireId);
-  const requiresShow = otherStage === 'Симоновская сцена' || stageIdEff === '5f4d7fb59a3e0700303116be';
+    productionLayout?.productionId === repertoireId &&
+    (!guestStage || productionLayout.productionDates?.includes((selectedSessionKey ?? defaultSessionKey ?? '').slice(0,10))));
+  const requiresShow = guestStage || newSpace || otherStage === 'Симоновская сцена' || stageIdEff === '5f4d7fb59a3e0700303116be';
   const wrongStage = (requiresShow && !verifiedShow) || (otherStage && (
     (stageLayout as {pbilet?:{layoutId?:string}} | null)?.pbilet?.layoutId === '1564' ||
     mapByStageId?.stage_external_id === '5f3dedaa08192a003157dc6d'
@@ -2667,7 +2672,9 @@ export function TicketCheckoutPage() {
                 }}
               >
                 <Typography variant="subtitle2" sx={{ fontWeight: 800, mb: 1.5 }}>
-                  {otherStage && !hallSvg ? otherStage + ' · Выбор мест' : 'Список мест'}
+                  {promenade ? 'Спектакль-променад · Без закреплённых мест' :
+                    newSpace ? 'Новое Пространство · Выбор по рядам' :
+                    otherStage && !hallSvg ? otherStage + ' · Выбор мест' : 'Список мест'}
                 </Typography>
                 {groupedOfferRowsForList.map(([dt, rows]) => (
                   <Paper key={dt} className={styles.session} elevation={0} sx={{ mb: 1.5 }}>
@@ -2687,7 +2694,8 @@ export function TicketCheckoutPage() {
                           <div key={oid} className={styles.offerBlock}>
                             <div className={styles.offerHead}>
                               <span>
-                                <strong>{row.Sector ?? '—'}</strong> · ряд {row.Row ?? '—'}
+                                {promenade ? <strong>Входной билет</strong> :
+                                  <><strong>{row.Sector ?? '—'}</strong> · ряд {row.Row ?? '—'}</>}
                               </span>
                               <span className={styles.priceTag} style={{ backgroundColor: bg }}>
                                 {Number(pk).toLocaleString('ru-RU')} ₽
@@ -2695,7 +2703,19 @@ export function TicketCheckoutPage() {
                             </div>
                             {viewWarning(row, seatList)}
                             <div className={styles.seatRow}>
-                              {seatless ? (
+                              {promenade && !seatless ? (
+                                <Box sx={{display:'flex',alignItems:'center',gap:2}}>
+                                  <Button variant="outlined" aria-label="Убрать билет" disabled={!active || !seats.length}
+                                    onClick={() => toggleSeat(oid,seats[seats.length-1],seatList)}>−</Button>
+                                  <span aria-live="polite">Билетов · {active ? seats.length : 0}</span>
+                                  <Button variant="outlined" aria-label="Добавить билет"
+                                    disabled={active && seatList.every(n=>seats.includes(n))}
+                                    onClick={() => {
+                                      const next = seatList.find(n=>!active || !seats.includes(n));
+                                      if (next) toggleSeat(oid,next,seatList);
+                                    }}>+</Button>
+                                </Box>
+                              ) : seatless ? (
                                 <Typography variant="caption" color="text.secondary" sx={{ lineHeight: 1.45 }}>
                                   {namedTicket
                                     ? 'Именной билет: в каталоге нет номеров мест — выберите соседние места на схеме зала.'
