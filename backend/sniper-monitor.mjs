@@ -31,7 +31,6 @@ import {
 import { sendTransactionalMail, isMailConfigured } from './services/mail/transporter.js';
 import { registerPendingPayment } from './services/sniperPaymentTracker.js';
 import { notifyOps } from './services/sniperOpsNotify.js';
-import { MHT_KABALA_PREFERENCE } from './utils/findBestSeatsInHall.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.join(__dirname, '.env') });
@@ -425,13 +424,6 @@ const lastNoPairAt = new Map();
 const lastHuntLog = new Map();
 const lastCaptchaAlert = new Map();
 const lastClosedLog = new Map();
-const seatPreference = MHT_KABALA_PREFERENCE
-  .filter((p) => p.level?.source === '^партер$')
-  .map((p) => ({ ...p, rows: null, seats: [3, 18] }));
-if (seatPreference.length !== 1) {
-  console.error('Охота: фильтр партера 3–18 не собрался, процесс остановлен.');
-  process.exit(1);
-}
 let lastRenewAt = Date.now() - RENEW_EVERY_MS + 90_000;
 
 function seatKey(sid, ids) {
@@ -594,7 +586,7 @@ async function tryRebookPending(sid, hall) {
   return rate ? 'rate' : null;
 }
 
-console.log(`Охота: только партер 3–18 от центрального прохода (huntingBest). Бельэтаж, балкон, края и любая пара не берём. Опрос ${HUNT_POLL_MS / 1000}с до 13:30 МСК, после 429 пауза ${RATE_LIMIT_BACKOFF_MS / 1000}с. Мобильных прокси: ${afishaProxies.length}. Перебронь мёртвых пар в очереди: ${rebookTargets.length}.`);
+console.log(`Охота: любые соседние пары, сначала ближе к сцене. Опрос ${HUNT_POLL_MS / 1000}с до 13:30 МСК, после 429 пауза ${RATE_LIMIT_BACKOFF_MS / 1000}с. Мобильных прокси: ${afishaProxies.length}. Перебронь мёртвых пар в очереди: ${rebookTargets.length}.`);
 let rateLimitUntil = 0;
 let lastNightLog = 0;
 while (true) {
@@ -636,8 +628,6 @@ while (true) {
     }
     const remaining = Number.isFinite(target) ? target - (bookedPairs.get(sid) || 0) : Infinity;
     if (remaining <= 0) continue;
-    const huntingBest = true;
-
     if (a.availableCount > 0) {
       if (Date.now() - (lastHuntLog.get(sid) || 0) > 60_000) {
         lastHuntLog.set(sid, Date.now());
@@ -660,8 +650,8 @@ while (true) {
         contacts: sessionContactsList,
         concurrency: args.concurrency,
         maxTries: args.maxTries,
-        preference: seatPreference,
-        preferOnly: huntingBest,
+        preference: null,
+        preferOnly: false,
         skipSeatIds: seatSet,
         proxies: afishaProxies,
       });
@@ -708,7 +698,7 @@ while (true) {
         console.log(`📧 Письмо: ${mail.ok ? `отправлено (${mail.via})` : 'не отправлено — ' + (mail.reason || 'нет')}`);
         console.log('Ссылки сохранены в data/sniper-results.json\n');
       } else if (Date.now() - (lastNoPairAt.get(sid) || 0) > 60000) {
-        console.log(`[${t}] ${sid}: доступно ${a.availableCount} мест, партера 3–18 от прохода нет — жду сброс холдов (осталось ${formatPairsLeft(remaining)} пар).`);
+        console.log(`[${t}] ${sid}: доступно ${a.availableCount} мест, соседних пар нет — жду сброс холдов (осталось ${formatPairsLeft(remaining)} пар).`);
         lastNoPairAt.set(sid, Date.now());
       }
     } else if (a.captchaBlocked) {
