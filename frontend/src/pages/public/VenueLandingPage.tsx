@@ -218,7 +218,7 @@ export function VenueLandingPage() {
     const place: Record<string, unknown> = {
       '@type': 'Place',
       name: placeName,
-      ...(venueAddress || copy.address ? { address: venueAddress || copy.address } : {}),
+      ...(copy.address || venueAddress ? { address: copy.address || venueAddress } : {}),
       url: `${origin}${path}`,
     };
     if (reviewsRes?.score != null && reviewsRes.count > 0) {
@@ -291,11 +291,18 @@ export function VenueLandingPage() {
     }
   };
 
+  // The first listed Maly Theatre show may have dates but no offers.
+  const ticketEvent = venueCanon === 'malyy-teatr'
+    ? uniqueEvents.slice(0, 12).find((event) => {
+        const id = String(event.repertoireId || event.id || '').trim();
+        return (minPricesRes?.prices?.[id] ?? 0) > 0;
+      })
+    : uniqueEvents[0];
   const firstTicketHref =
-    uniqueEvents[0] && venueName
-      ? `/ticket/${encodeURIComponent(String(uniqueEvents[0].repertoireId || uniqueEvents[0].id))}`
+    ticketEvent && venueName
+      ? `/ticket/${encodeURIComponent(String(ticketEvent.repertoireId || ticketEvent.id))}`
       : '/events';
-  const firstTicketTitle = uniqueEvents[0]?.title?.trim() || null;
+  const firstTicketTitle = ticketEvent?.title?.trim() || null;
 
   return (
     <>
@@ -342,8 +349,8 @@ export function VenueLandingPage() {
             {copy.minPrice != null ? ` · от ${copy.minPrice.toLocaleString('ru-RU')} ₽` : ''}
           </p>
           <h1 className={styles.h1}>{copy.h1}</h1>
-          {(venueAddress || copy.address) && (
-            <p className={styles.address}>{venueAddress || copy.address}</p>
+          {(copy.address || venueAddress) && (
+            <p className={styles.address}>{copy.address || venueAddress}</p>
           )}
           <p className={styles.lead}>{copy.about}</p>
 

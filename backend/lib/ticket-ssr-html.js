@@ -296,7 +296,9 @@ export function buildStaticLandingSsrHtml(p) {
   <h1>${h1}</h1>
   ${geoHtml}
   ${aboutHtml}
-  ${eventListHtml(p.events, { heading: isVenue ? 'Афиша площадки' : 'События в подборке' })}
+  ${p.path === '/events/venue/vtb-arena' && !p.events?.length
+    ? '<p>Сейчас нет доступных дат на ВТБ Арене. Смотрите <a href="/events">общую афишу</a>.</p>'
+    : eventListHtml(p.events, { heading: isVenue ? 'Афиша площадки' : 'События в подборке' })}
   ${faqHtml(p.faq)}
   <p><a href="${path}">Смотреть мероприятия</a> · <a href="/events/venues">Все площадки</a> · <a href="/faq">FAQ</a> · <a href="/contacts">Контакты</a></p>
 </main>`;

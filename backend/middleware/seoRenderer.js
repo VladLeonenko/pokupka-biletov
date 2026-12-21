@@ -1122,6 +1122,16 @@ async function enrichVenueLandingSsr(venueLabel) {
     reviewSamples: [],
   };
   if (!label) return empty;
+  // The arena keeps past concerts published. Only link current catalogue dates in its SSR list.
+  const currentDates = label === 'ВТБ Арена'
+    ? `AND EXISTS (
+         SELECT 1 FROM getbilet_catalog_cache c
+         WHERE c.repertoire_external_id = getbilet_events.getbilet_external_id
+           AND left(coalesce(c.payload_json->>'EventDateTime', c.payload_json->>'beginDateTime',
+                             c.payload_json->>'startDateTime', c.payload_json->>'eventDateTime'), 10)
+               >= to_char(now() AT TIME ZONE 'Europe/Moscow', 'YYYY-MM-DD')
+       )`
+    : '';
   const venueLike = `%${label.replace(/[%_]/g, '')}%`;
   let rows = [];
   try {
@@ -1141,6 +1151,7 @@ async function enrichVenueLandingSsr(venueLabel) {
            venue_manual ILIKE $1
            OR venue_manual ILIKE $2
          )
+       ${currentDates}
        ORDER BY updated_at DESC
        LIMIT 12`,
       [label, venueLike],
@@ -1156,7 +1167,8 @@ async function enrichVenueLandingSsr(venueLabel) {
          FROM getbilet_events
          WHERE is_published = TRUE
            AND (venue_manual ILIKE $1 OR venue_manual ILIKE $2)
-         ORDER BY updated_at DESC
+         ${currentDates}
+       ORDER BY updated_at DESC
          LIMIT 12`,
         [label, venueLike],
       );

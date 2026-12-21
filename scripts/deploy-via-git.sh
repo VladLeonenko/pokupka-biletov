@@ -51,7 +51,7 @@ if [[ "${2:-}" == "--chat-only" || "${2:-}" == "--halls-only" || "${2:-}" == "--
   while IFS= read -r file; do
     if [[ "$scope" == venue-copy ]]; then
       case "$file" in
-        backend/lib/venue-landing-seo.js|frontend/src/utils/venueLandingCopy.ts|scripts/deploy-via-git.sh) ;;
+        backend/lib/venue-landing-seo.js|backend/lib/ticket-ssr-html.js|backend/middleware/seoRenderer.js|frontend/src/pages/public/VenueLandingPage.tsx|frontend/src/utils/venueLandingCopy.ts|scripts/deploy-via-git.sh) ;;
         *) echo "Unexpected release file: $file"; exit 1 ;;
       esac
       git diff --quiet HEAD -- "$file"
@@ -79,6 +79,8 @@ if [[ "${2:-}" == "--chat-only" || "${2:-}" == "--halls-only" || "${2:-}" == "--
     node --test backend/tests/vakhtangovAdditionalStages.test.js backend/tests/shalomMainStage.test.js backend/tests/additionalHallPlans.test.js
   elif [[ "$scope" == venue-copy ]]; then
     node --check backend/lib/venue-landing-seo.js
+    node --check backend/lib/ticket-ssr-html.js
+    node --check backend/middleware/seoRenderer.js
   else
     node --test backend/scripts/ticket-consultant.test.mjs
   fi
