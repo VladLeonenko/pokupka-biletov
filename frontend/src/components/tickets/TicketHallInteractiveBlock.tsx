@@ -1184,7 +1184,9 @@ export function TicketHallInteractiveBlock({
             : `${sectorLabel}, ${rowLabel} ряд, место ${seat}, цена ${formatRub(nextPrice)}`,
           priceKey,
           ownOffer,
-          restrictedView: isMhtChekhovHall && (/ограниченной видимостью/i.test(hit.sector) || mhtRestrictedAmphitheatre(hit.sector,hit.row,hit.seat)),
+          restrictedView: (stageExternalId === '5f4d7fb59a3e0700303116be' &&
+            (layoutJson as { restrictedStalls?: string[] } | null)?.restrictedStalls?.includes(rowLabel + ':' + seat) === true) ||
+            isMhtChekhovHall && (/ограниченной видимостью/i.test(hit.sector) || mhtRestrictedAmphitheatre(hit.sector,hit.row,hit.seat)),
         };
         if (existingIdx != null) {
           const prev = placements[existingIdx];
@@ -1308,6 +1310,7 @@ export function TicketHallInteractiveBlock({
     };
   }, [
     allowList,
+    stageExternalId,
     isGreatCircus,
     listOnly,
     isMaly,
@@ -3101,7 +3104,10 @@ export function TicketHallInteractiveBlock({
   const eligible = Boolean(supported && variant==='page' && trialSession && onSelectionChange && !ownSeatsFocusNonce);
   const experiment=useExperiment(stage,eligible);
   // The Shalom gallery runs along the right edge, behind the default controls.
-  const topControls = stageExternalId === SHALOM_MAIN || isGreatCircus;
+  const showLayout = layoutJson as { productionStage?: string; pbilet?: { hallWidth?: number; hallHeight?: number } } | null;
+  const wideShow = Boolean(stageExternalId && showLayout?.productionStage === stageExternalId &&
+    Number(showLayout?.pbilet?.hallWidth) > Number(showLayout?.pbilet?.hallHeight));
+  const topControls = stageExternalId === SHALOM_MAIN || isGreatCircus || wideShow;
   const original=(
     <div className={rootClass} style={hallViewportStyle}>
       <div className={styles.toolbar} style={topControls ? {top: 10, transform: 'none'} : undefined}>

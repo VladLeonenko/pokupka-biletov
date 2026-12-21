@@ -41,3 +41,43 @@ test('Do not borrow the regular plan for other productions',()=>{
     assert.equal(productionPlan(SMALL,id),null);
   assert.equal(productionPlan(LIVE,'6ac73151e7a769003011e99e'),null);
 });
+
+const smallRamt='5f4d7fb59a3e0700303116be';
+const simonovChamber='5f3deede08192a003157dc74';
+const simonovDiary='67166acb58f79d00302775b4';
+const simonovTanya='5f3def9308192a003157dc78';
+const shows=[
+  [smallRamt,'6735c3a7569a15f2087b8dd5',[10,12,11,11,11,12]],
+  [smallRamt,'6735c3a7569a15f2087b8dce',[9,8,7,7,7,7,7,5,3]],
+  [smallRamt,'6b0d3cba5d57588433dca6c5',[30,30]],
+  [smallRamt,'6b08602b51b48d261ff66314',[9,9,8,8,7,7,6,5]],
+  [simonovChamber,'6735c3a7569a15f2087b8afe',[...Array(11).fill(8),4,8,8,8,3]],
+  [simonovDiary,'6735c3a7569a15f2087b8b06',[19,26,32,24,16]],
+  [simonovTanya,'693ac9f446a4d000309ec9fa',[19,26,32,24,16]],
+];
+for (const [stage,id,counts] of shows) {
+  test('Check every numbered row and production guard '+id,()=>{
+    const {layout_json:layout}=productionPlan(stage,id);
+    assert.equal(layout.productionId,id);
+    assert.equal(layout.productionStage,stage);
+    assert.equal(productionPlan(stage,id,true).layout_json,null);
+    assert.equal(productionPlan(stage,'unknown'),null);
+    assert.equal(productionPlan(stage===simonovTanya?simonovDiary:simonovTanya,id),null);
+    assert.equal(layout.seats.length,counts.reduce((a,b)=>a+b));
+    assert.equal(new Set(layout.seats.map(s=>[s.xPct,s.yPct].join())).size,layout.seats.length);
+    counts.forEach((n,i)=>{
+      const row=layout.seats.filter(s=>s.row===String(i+1));
+      assert.deepEqual(row.map(s=>s.seat),Array.from({length:n},(_,j)=>String(j+1)));
+      const reverse=stage===simonovTanya||stage===simonovDiary;
+      assert(row.every((s,j)=>!j||(reverse?s.xPct<row[j-1].xPct:s.xPct>row[j-1].xPct)));
+    });
+  });
+}
+test('Only Detective has restricted-view seats, and chamber row 12 starts to the right of the aisle',()=>{
+  const detective=productionPlan(smallRamt,shows[0][1]).layout_json;
+  assert.equal(detective.restrictedStalls.length,11);
+  assert(detective.restrictedStalls.includes('3:10'));
+  assert(!productionPlan(smallRamt,shows[1][1]).layout_json.restrictedStalls);
+  const chamber=productionPlan(simonovChamber,shows[4][1]).layout_json;
+  assert(chamber.seats.filter(s=>s.row==='12').every(s=>s.xPct>50));
+});

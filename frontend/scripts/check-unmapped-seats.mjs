@@ -1,5 +1,12 @@
 import {SMALL,NEW,KVN,LIVE,productionPlan} from '../../backend/services/additionalHallPlans.js'
 const cases = {
+ detective:['5f4d7fb59a3e0700303116be','6735c3a7569a15f2087b8dd5','партер','1','10'],
+ ring:['5f4d7fb59a3e0700303116be','6735c3a7569a15f2087b8dce','партер','9','3'],
+ tanya:['5f3def9308192a003157dc78','693ac9f446a4d000309ec9fa','партер','3','28'],
+ diary:['67166acb58f79d00302775b4','6735c3a7569a15f2087b8b06','партер','3','32'],
+ line:['5f4d7fb59a3e0700303116be','6b0d3cba5d57588433dca6c5','партер','1','19'],
+ stepped:['5f4d7fb59a3e0700303116be','6b08602b51b48d261ff66314','партер','7','6'],
+ chamber:['5f3deede08192a003157dc74','6735c3a7569a15f2087b8afe','партер','12','4'],
  livePlan:[LIVE,'6941aa8d46a4d000309eca64','сектор 103','5','1'],
  smallPlan:[SMALL,'6735c3a7569a15f2087b7e72','партер','10','22'],
  newMht:[NEW,'6940391446a4d000309eca5e','галерея','1','6'],
@@ -73,6 +80,7 @@ for (const [arm,width] of [...Object.keys(cases).flatMap(k=>[[k,390],[k,1280]]),
  ]:arm==='chto'?[['партер','3',['9','10','11','12'],27200],['партер','2',['13','14'],27200]]:arm==='bdt'?[['партер','3',['9','10','11','12'],27200]]
   :arm==='circus'?[['ложа е','21',['10','11','12','13','14','15'],5100],['сектор в','3',['40','41'],7650]]
   :[['партер','6',['18','19'],3400],['партер','6',['21'],5950],['партер','6',['21'],5800]]
+ if(arm==='stepped')rows.push(['партер','7',['7'],10200])
  if(arm==='smallPlan')rows.push(['партер','1',['19.20'],20400])
  const data={context,sessions:[{eventDateTime:dt,minPrice:rows[0][3],seatCount:rows.reduce((n,r)=>n+r[2].length,0),offerCount:rows.length}],
   offersMeta:{scopedToSession:dt,cache:'hit'},offers:{Success:true,ResultData:rows.map(([Sector,Row,SeatList,price],j)=>({
@@ -170,7 +178,7 @@ for (const [arm,width] of [...Object.keys(cases).flatMap(k=>[[k,390],[k,1280]]),
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   }else if(shalom||arm==='fold'||planId||arm==='hodzha'||arm==='chto'||arm==='vak'){
     await page.waitForTimeout(900)
-    if(shalom){
+    if(shalom||['diary','tanya','line','detective'].includes(arm)){
       const zoom=await block.getByRole('button',{name:'Увеличить',exact:true}).boundingBox()
       const surface=await block.locator('canvas').first().boundingBox()
       assert(zoom && surface && zoom.y+zoom.height < surface.y+surface.height*0.35)
@@ -184,7 +192,11 @@ for (const [arm,width] of [...Object.keys(cases).flatMap(k=>[[k,390],[k,1280]]),
       await page.waitForTimeout(300)
       assert.equal((await cart())[0].seat,'9')
     }else{
-      if(arm==='smallPlan'){
+      if(arm==='detective')assert.match(await block.innerText(),/Ограниченный обзор · ряд 1, место 10/)
+      if(arm==='chamber')assert.match(await block.innerText(),/начинается в Амфитеатре/)
+      if(arm==='stepped'){
+        assert.equal(await list.locator('button[aria-label*="место 7,"]').count(),1)
+      }else if(arm==='smallPlan'){
         assert.equal(await list.locator('button[aria-label*="19.20"]').count(),1)
       }else assert.equal(await list.count(),0)
       if(planId&&process.env.HALL_SHOTS)await block.screenshot({path:process.env.HALL_SHOTS+'/'+arm+width+'-overview.png'})
@@ -216,6 +228,12 @@ for (const [arm,width] of [...Object.keys(cases).flatMap(k=>[[k,390],[k,1280]]),
       assert.equal(seat.row,shalom||arm==='fold'||planId?rows[0][1]:arm==='vak'?'17':'6')
       assert.equal(seat.priceKey,shalom||arm==='fold'||planId||arm==='vak'?'5100':'3400')
       assert.equal(seat.offerId,'fixture-0')
+      if(arm==='stepped'){
+        if(!await list.evaluate(e=>e.open))await list.locator('summary').click()
+        await list.getByRole('button',{name:/место 7,/}).click()
+        await page.waitForTimeout(300)
+        assert((await cart()).some(s=>s.seat==='7'&&s.row==='7'&&s.offerId==='fixture-3'))
+      }
       if(process.env.HALL_SHOTS)await block.screenshot({path:process.env.HALL_SHOTS+'/'+arm+width+'.png'})
     }
   }else if(arm==='hidden'){

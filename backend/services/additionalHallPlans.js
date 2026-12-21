@@ -103,6 +103,75 @@ const live = build(LIVE, 'Live Арена — Любэ', 3440, 2760, 70, ({secti
   }
 });
 
+// Two physical halls across three supplier keys. The venue's production page
+// determines the hall. Numbered plans at kinoafisha.info, venue 123859, 1609 and 1971.
+const chamber = build('chamber', 'Симоновская сцена · Камерный зал', 302, 513, 447, ({section, row, label})=>{
+  section('Партер', 42, 21, 218, 404);
+  for (let r=1; r<=16; r++) {
+    const y = 429-22*r-(r>=12?38:0);
+    row(r, r===16?3:r===12?4:8, y, n=>{
+      if (r===16) return 111+20*n;
+      if (r===12) return 161+20*n;
+      return 41+20*n+(n>4?40:0);
+    });
+    for (const x of [25,277]) label(x,y,r);
+  }
+});
+const amphitheatre = build('amphitheatre', 'Симоновская сцена · Амфитеатр', 726, 264, 198, ({section, place, label})=>{
+  const rows = [
+    [537,168,518,160,500,152,481,145,462,140,442,135,422,131,402,129,382,127,362,127,342,127,322,129,302,131,282,135,263,140,243,146,224,152,206,160,188,169],
+    [598,180,582,169,564,159,547,149,529,140,510,132,491,126,472,120,452,115,433,111,413,108,393,106,373,105,352,105,332,106,312,108,292,111,273,115,253,120,234,125,215,132,196,140,178,149,161,158,143,169,127,180],
+    [636,182,621,170,606,159,590,148,573,138,557,129,539,121,522,113,504,107,486,101,467,96,449,91,430,88,411,85,392,84,373,83,354,83,334,84,315,85,296,88,278,91,259,95,241,100,222,106,204,113,187,120,170,129,153,138,136,147,120,158,105,169,90,181],
+    [669,181,654,168,638,155,622,143,605,132,588,121,570,112,552,103,534,95,515,87,496,81,477,75,250,75,230,80,211,87,192,94,174,102,156,111,138,121,121,131,104,142,88,154,72,167,57,180],
+    [655,140,638,128,620,116,602,104,584,94,565,84,545,76,526,68,200,67,181,75,162,83,143,93,125,103,107,114,90,125,73,138],
+  ];
+  section('Партер', 40, 42, 646, 151);
+  rows.forEach((xy,i)=>{
+    for (let j=0; j<xy.length; j+=2) place(i+1, 1+j/2, xy[j], xy[j+1]);
+    label(xy[0]+15,xy[1]+6,i+1);
+    label(xy.at(-2)-15,xy.at(-1)+6,i+1);
+  });
+});
+
+// RAMT: numbered plans from the theatre's Yandex Afisha widget for
+// zverskiy-detektiv, volshebnoe-koltso and begushchaya-stroka.
+// The stepped 59-seat layout is from the production widgets at ramtteatr.ru.
+const RAMT_SMALL = '5f4d7fb59a3e0700303116be';
+function smallStage(counts, endX, width) {
+  const front = 39+22*(counts.length-1);
+  return build(RAMT_SMALL,'РАМТ · Маленькая сцена',width,front+115,front+50,({section,row,label})=>{
+    section('Партер',40,22,width-80,front-5);
+    counts.forEach((count,i)=>{
+      const y = front-22*i;
+      row(i+1,count,y,n=>endX(i,count)-20*(count-n));
+      for(const x of [23,width-23]) label(x,y,i+1);
+    });
+  });
+}
+const detective = smallStage([10,12,11,11,11,12],(_,count)=>41+20*count,342);
+detective.layout_json.restrictedStalls = ['1:10','2:11','2:12','3:10','3:11','4:10','4:11','5:10','5:11','6:11','6:12'];
+const ring = smallStage([9,8,7,7,7,7,7,5,3],i=>i===8?222:221,282);
+const line = smallStage([30,30],()=>641,702);
+const stepped = smallStage([9,9,8,8,7,7,6,5],()=>221,282);
+const byShow = new Map([
+  ['6735c3a7569a15f2087b8dd5', ['5f4d7fb59a3e0700303116be', detective]], // zverskiy-detektiv-ramt
+  ['6735c3a7569a15f2087b8dce', ['5f4d7fb59a3e0700303116be', ring]], // volshebnoe-koltso-ramt
+  ['693ac9f446a4d000309ec9fa', ['5f3def9308192a003157dc78', amphitheatre]], // tanya-vahtangova
+  ['6735c3a7569a15f2087b8b16', ['67166acb58f79d00302775b4', amphitheatre]], // noch-pered-rozhdestvom-vahtangova
+  ['6ac3ed7de7a769003011e991', ['5f3deede08192a003157dc74', chamber]], // rozhdestvo-v-dome-sinora-kupello-vahtangova
+  ['6756a7e358f79d0030277ff9', ['5f4d7fb59a3e0700303116be', stepped]], // grisha-ne-svidetel-ramt
+  ['68d7d74458f79d0030278c5a', ['5f3def9308192a003157dc78', amphitheatre]], // pervaya-lyubov-poslednego-goda-vahtangova
+  ['6735c3a7569a15f2087b8b05', ['67166acb58f79d00302775b4', amphitheatre]], // komediya-o-vdove-vahtangova
+  ['6735c3a7569a15f2087b8dd7', ['5f4d7fb59a3e0700303116be', stepped]], // mizantrop-i-ya-ramt
+  ['6735c3a7569a15f2087b8b06', ['67166acb58f79d00302775b4', amphitheatre]], // dnevnik-anny-frank-vahtangova
+  ['6b0d3cba5d57588433dca6c5', ['5f4d7fb59a3e0700303116be', line]], // beguschaya-stroka
+  ['6b08602b51b48d261ff66314', ['5f4d7fb59a3e0700303116be', stepped]], // nedopesok
+  ['6ae721a0e1f2108a047999e7', ['5f3def9308192a003157dc78', amphitheatre]], // 1812-vahtangova
+  ['6735c3a7569a15f2087b8afe', ['5f3deede08192a003157dc74', chamber]], // bovari-vahtangova
+  ['6839ec0358f79d0030278ab3', ['5f4d7fb59a3e0700303116be', stepped]], // leva-ramt
+]);
+const showStages = new Set([...byShow.values()].map(([stage])=>stage));
+
 const plans = new Map([
   [LIVE, live], [SMALL, mht(SMALL)], [NEW, mht(NEW)], [KVN, kvn],
 ]);
@@ -123,9 +192,21 @@ const productions = new Map([
   ['6810d4b958f79d0030278a00', KVN], // r-satirikon
 ]);
 export function hasProductionPlans(stage) {
-  return plans.has(stage);
+  return plans.has(stage) || showStages.has(stage);
 }
 export function productionPlan(stage, repertoire, deferred=false) {
+  if (showStages.has(stage)) {
+    const entry = byShow.get(repertoire);
+    if (!entry || entry[0]!==stage) return null;
+    const source = entry[1];
+    if (deferred) return {...source,stage_external_id:stage,svg_markup:null,layout_json:null,svg_markup_deferred:true};
+    const copy = structuredClone(source);
+    copy.stage_external_id = stage;
+    copy.layout_json.productionId = repertoire;
+    copy.layout_json.productionStage = stage;
+    copy.layout_json.productionHall = source.title;
+    return copy;
+  }
   const map = plans.get(stage);
   if (!map || productions.get(repertoire)!==stage) return null;
   return deferred ? {...map,svg_markup:null,layout_json:null,svg_markup_deferred:true} : structuredClone(map);

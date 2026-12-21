@@ -1405,7 +1405,13 @@ export function TicketCheckoutPage() {
       o => (o.EventDateTime ?? '_') === (selectedSessionKey ?? defaultSessionKey),
     ),
   );
-  const wrongStage = otherStage === 'Симоновская сцена' || (otherStage && (
+  const productionLayout = stageLayout as {
+    productionStage?: string; productionId?: string; productionHall?: string; restrictedStalls?: string[];
+  } | null;
+  const verifiedShow = Boolean(repertoireId && productionLayout?.productionStage === stageIdEff &&
+    productionLayout?.productionId === repertoireId);
+  const requiresShow = otherStage === 'Симоновская сцена' || stageIdEff === '5f4d7fb59a3e0700303116be';
+  const wrongStage = (requiresShow && !verifiedShow) || (otherStage && (
     (stageLayout as {pbilet?:{layoutId?:string}} | null)?.pbilet?.layoutId === '1564' ||
     mapByStageId?.stage_external_id === '5f3dedaa08192a003157dc6d'
   ));
@@ -1418,9 +1424,19 @@ export function TicketCheckoutPage() {
     () => isMhtChekhovMainStageId(stageIdEff) ? mhtRestrictedSeats(layoutJsonForStage) : null,
     [stageIdEff, layoutJsonForStage],
   );
+  const restrictedPlaces = new Set(verifiedShow ? productionLayout?.restrictedStalls : []);
+  const viewNotes = new Set<string>();
+  if (restrictedPlaces.size) {
+    for (const offer of listableOffers as OfferRow[]) {
+      if ((offer.EventDateTime ?? '_') !== (selectedSessionKey ?? defaultSessionKey)) continue;
+      for (const n of offer.SeatList ?? []) {
+        if (restrictedPlaces.has(offer.Row + ':' + n)) viewNotes.add('ряд ' + offer.Row + ', место ' + n);
+      }
+    }
+  }
   function viewWarning(row: OfferRow, seats: string[]) {
-    if (!restrictedSeat) return null;
-    const restricted = seats.filter(seat => restrictedSeat(row.Sector, row.Row, seat));
+    const restricted = seats.filter(seat => restrictedPlaces.has(row.Row + ':' + seat) ||
+      restrictedSeat?.(row.Sector, row.Row, seat));
     return restricted.length ? (
       <Typography variant="body2" sx={{ fontWeight: 700, mb: 1 }}>
         Ограниченный обзор · {restricted.length === 1 ? 'место' : 'места'} {restricted.join(', ')}
@@ -2205,10 +2221,16 @@ export function TicketCheckoutPage() {
           )}
           {showHallMapShell ? (
             <Paper className={styles.primaryHallMap} elevation={0} ref={hallMapRef} id="ticket-hall-map">
+              {verifiedShow && repertoireId === '6735c3a7569a15f2087b8afe' && (
+                <Typography sx={{ px: 2, pt: 1 }}>«Бовари» начинается в Амфитеатре и продолжается в Камерном зале. На схеме показаны места Камерного зала.</Typography>
+              )}
+              {viewNotes.size > 0 && (
+                <Typography sx={{ px: 2, pt: 1, fontWeight: 700 }}>Ограниченный обзор · {[...viewNotes].join(' · ')}</Typography>
+              )}
               <Box className={styles.primaryHallMapHead}>
                 <Box sx={{ minWidth: 0 }}>
                   <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>
-                    {isFootballStadiumStage ? 'Схема стадиона' : 'Схема зала'}
+                    {verifiedShow ? productionLayout?.productionHall : isFootballStadiumStage ? 'Схема стадиона' : 'Схема зала'}
                   </Typography>
                   <Typography variant="body2" color="text.secondary">
                     {hallMapReady
