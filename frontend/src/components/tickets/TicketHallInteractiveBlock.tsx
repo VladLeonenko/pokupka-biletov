@@ -29,7 +29,7 @@ import {
 } from '../../utils/hallSeatRadiusPx';
 import { BdtOverview, UnmappedSeats } from './UnmappedSeats';
 import { VAKHTANGOV_MAIN, vakhtangovRow, vakhtangovSeats, vakhtangovSector } from '@/utils/vakhtangovSeats';
-import { MALY_MAIN, malyBox, malyLayout } from '@/utils/performanceHall';
+import { SHALOM_MAIN, MALY_MAIN, malyBox, malyLayout } from '@/utils/performanceHall';
 import { mhtRestrictedAmphitheatre, buildMhtSeatAliases, mhtBoxLabel, preserveMhtBoxNumbers } from '@/utils/mhtSeatAliases';
 import { isMhtChekhovMainStageId } from '../../constants/getbiletStages';
 import styles from './TicketHallInteractiveBlock.module.css';
@@ -3095,10 +3095,12 @@ export function TicketHallInteractiveBlock({
       sectorSummaries.length===13 && sectorSummaries.some(s=>s.seatCount>0);
   const eligible = Boolean(supported && variant==='page' && trialSession && onSelectionChange && !ownSeatsFocusNonce);
   const experiment=useExperiment(stage,eligible);
+  // The Shalom gallery runs along the right edge, behind the default controls.
+  const topControls = stageExternalId === SHALOM_MAIN;
   const original=(
     <div className={rootClass} style={hallViewportStyle}>
-      <div className={styles.toolbar}>
-        <div className={styles.zoomBtns}>
+      <div className={styles.toolbar} style={topControls ? {top: 10, transform: 'none'} : undefined}>
+        <div className={styles.zoomBtns} style={topControls ? {flexDirection: 'row'} : undefined}>
           <button type="button" className={styles.zoomBtn} onClick={() => stepZoom(-1)} aria-label="Уменьшить">
             −
           </button>

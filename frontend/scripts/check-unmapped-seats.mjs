@@ -137,6 +137,11 @@ for (const [arm,width] of [['shalom',390],['unknown',390],['fold',390],['shalom'
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   }else if(shalom||arm==='fold'||planId||arm==='hodzha'||arm==='chto'||arm==='vak'){
     await page.waitForTimeout(900)
+    if(shalom){
+      const zoom=await block.getByRole('button',{name:'Увеличить',exact:true}).boundingBox()
+      const surface=await block.locator('canvas').first().boundingBox()
+      assert(zoom && surface && zoom.y+zoom.height < surface.y+surface.height*0.35)
+    }
     if(arm==='chto'){
       await block.getByText('План зала для «Что делать»').click()
       assert.equal(await block.locator('svg[role=img] circle').count(),400)
