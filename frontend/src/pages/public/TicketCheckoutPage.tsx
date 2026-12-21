@@ -1453,7 +1453,9 @@ export function TicketCheckoutPage() {
     (!guestStage || productionLayout.productionDates?.includes((selectedSessionKey ?? defaultSessionKey ?? '').slice(0,10))));
   // The small stage also hosts a regular end-stage layout. Reject cached maps
   // from a different production in both directions.
-  const specialLayout = stageIdEff === '6027aa90cd73ba0030c21d08' ||
+  const specialLayout = stageIdEff === '66f1711109a369003081a03a' ||
+    stageIdEff === '5eedcef80d3a2a00310b4c90' || stageIdEff === '5fd89ce97da1fe003118c7fc' ||
+    stageIdEff === '6027aa90cd73ba0030c21d08' ||
     stageIdEff === '6027aad2cd73ba0030c21d0c' || stageIdEff === '6910b34346a4d000309ec8ca' ||
     (stageIdEff === '603ad47e13cd03003015d813' && (productionLayout?.productionId ||
       repertoireId === '6735c3a7569a15f2087b7e81' || repertoireId === '6735c3a7569a15f2087b7e6c'));
@@ -2294,6 +2296,13 @@ export function TicketCheckoutPage() {
           )}
           {showHallMapShell ? (
             <Paper className={styles.primaryHallMap} elevation={0} ref={hallMapRef} id="ticket-hall-map">
+              {verifiedShow && repertoireId === '6735c3a7569a15f2087b894c' &&
+                (selectedSessionKey ?? defaultSessionKey)?.startsWith('2026-12-22') && (
+                <Typography sx={{ px: 2, pt: 1, fontWeight: 700 }}>
+                  22 декабря матч начнётся в <a href="https://megasport.mossport.ru/news/yubileynyy-match-v-megasporte/" target="_blank" rel="noreferrer">19:46 по данным «Мегаспорта»</a>.
+                  В секторе C2 в рядах 1–3 ограничен обзор.
+                </Typography>
+              )}
               {verifiedShow && repertoireId === '6735c3a7569a15f2087b8afe' && (
                 <Typography sx={{ px: 2, pt: 1 }}>«Бовари» начинается в Амфитеатре и продолжается в Камерном зале. На схеме показаны места Камерного зала.</Typography>
               )}

@@ -1,3 +1,7 @@
+import { ice, music, zar } from './concertAndIceSeats.js';
+const MEGA = '66f1711109a369003081a03a';
+const ZARYADYE = '5eedcef80d3a2a00310b4c90';
+const KZCH = '5fd89ce97da1fe003118c7fc';
 import { liveAreas } from './liveArenaLyube.js';
 export const LIVE = '6557c1ae3bd226003014fbbe';
 // Only verified productions. A venue can use several seating configurations.
@@ -6,9 +10,10 @@ export const NEW = '6052f4a313cd03003015de9f';
 export const KVN = '5fc378c17da1fe003118c5dc';
 
 function build(stage, title, width, height, sceneY, draw, sceneHeight = stage===LIVE ? 130 : 44) {
+  const arena = stage===LIVE || stage===MEGA;
   const seats = [], hallMapLabels = [], sectors = [];
   function label(x, y, text) {
-    hallMapLabels.push({x, y, text: String(text), plate: stage===LIVE, fontSize: stage===LIVE ? 48 : 12});
+    hallMapLabels.push({x, y, text: String(text), plate: arena, fontSize: stage===MEGA ? 105 : arena ? 48 : stage===ZARYADYE ? 29 : 12});
   }
   function section(name, x, y, w, h) {
     sectors.push({id: 'area'+sectors.length, label: name, path: `M${x} ${y}h${w}v${h}h-${w}Z`,
@@ -25,18 +30,18 @@ function build(stage, title, width, height, sceneY, draw, sceneHeight = stage===
     const area = sectors.at(-1);
     area.totalSeats++;
     seats.push({sector: area.label, row: String(number), seat: String(n), xPct: x*100/width, yPct: y*100/height});
-    if (stage!==LIVE) circles.push(`<circle cx="${x}" cy="${y}" r="2.4" place-name="${area.label}" row="${number}" place="${n}" fill="#f97316"/>`);
+    if (!arena) circles.push(`<circle cx="${x}" cy="${y}" r="2.4" place-name="${area.label}" row="${number}" place="${n}" fill="#f97316"/>`);
   }
   draw({section, row, label, place});
   const svg_markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
     <title>${title}</title><rect width="100%" height="100%" fill="#f5f5f5"/>
     <g id="bolshoi-new-stage-sector-outlines">${sectors.map(s=>`<path class="sector-contour" d="${s.path}" fill="white" data-sector="${s.label}"/>`).join('')}</g>
     <g id="bolshoi-new-stage-scene"><rect x="${width/4}" y="${sceneY}" width="${width/2}" height="${sceneHeight}" rx="8" fill="#e5e5e5"/>
-    <text x="${width/2}" y="${sceneY+sceneHeight/2+(stage===LIVE?19:6)}" text-anchor="middle" font-family="system-ui" font-size="${stage===LIVE?54:18}" fill="#555">Сцена</text></g>
+    <text x="${width/2}" y="${sceneY+sceneHeight/2+(arena?19:6)}" text-anchor="middle" font-family="system-ui" font-size="${stage===MEGA?110:arena?54:stage===ZARYADYE?36:18}" fill="#555">${stage===MEGA?'Лёд':'Сцена'}</text></g>
     <g id="bolshoi-new-stage-seats">${circles.join('')}</g></svg>`;
   return {stage_external_id:stage, place_external_id:null, title, svg_markup, external_plan_url:null,
     layout_json:{preserveHallViewBox:true, hallKind:'theater', layoutMode:'svgNative', preferLayoutSeatPositions:true,
-      maxZoomMultiplier:stage===LIVE?24:8, showSeatsAtOverview:true, grayHallWhenNoOffers:true, showUnavailableSeats:true,
+      maxZoomMultiplier:arena?24:8, showSeatsAtOverview:true, grayHallWhenNoOffers:true, showUnavailableSeats:true,
       hallViewportBackground:'#f5f5f5', sectorFocusZoomMultiplier:4, seats, allSeatCoordinates:seats.map(({xPct,yPct})=>({xPct,yPct})),
       pbilet:{hallWidth:width,hallHeight:height}, hallMapLabels,
       sectorMode:{enabled:true,source:'bolshoi-new-stage-afisha-outlines',sectors}}};
@@ -257,7 +262,57 @@ const village = build('6027aad2cd73ba0030c21d0c','Мастерская Фоме�
       }
     }
   });
+// The source rows include gaps, split entrances and reversed numbering.
+function numberedPlan(stage, title, width, height, sceneY, sceneHeight, areas, labels) {
+  const plan = build(stage, title, width, height, sceneY, ({section,place,label})=>{
+    for (const [name,path,rows] of areas) {
+      const area = section(name,0,0,0,0);
+      area.path = path;
+      let sx=0, sy=0;
+      for (const [row,...points] of rows) {
+        for (let i=0;i<points.length;i+=3) {
+          const x=points[i+1], y=points[i+2];
+          place(row,points[i],x,y);
+          sx+=x;
+          sy+=y;
+        }
+      }
+      if (/^сектор [abcd]\d+$/.test(name)) {
+        const code = name.slice(7).toUpperCase();
+        const outer = code.length===3;
+        const axis = 'AC'.includes(code[0]) ? 2 : 1;
+        const coords = rows.flatMap(([, ...points])=>points.filter((_,i)=>i%3===axis));
+        const positive = 'AD'.includes(code[0])===outer;
+        const offset = positive ? Math.max(...coords)+90 : Math.min(...coords)-90;
+        label(axis===1 ? offset : sx/area.totalSeats,axis===2 ? offset : sy/area.totalSeats,code);
+      }
+    }
+    for (const args of labels) label(...args);
+  }, sceneHeight);
+  plan.layout_json.numberedSeatRadius = stage===MEGA ? 7 : stage===ZARYADYE ? 8 : 2.86;
+  return plan;
+}
+const hockey = numberedPlan(MEGA,'Мегаспорт · Хоккей',6736,5113,1990,1132,ice,[]);
+// The labeled theater canvas already has every seat. A duplicate cloud above
+// 8000 points switches checkout to stadium mode and disables the fallback list.
+delete hockey.layout_json.allSeatCoordinates;
+const philharmonic = numberedPlan(KZCH,'Концертный зал имени Чайковского',976,758,700,44,music,[
+  [486,477,'Партер'],[486,408,'1-й амфитеатр'],[486,302,'2-й амфитеатр'],[486,78,'3-й амфитеатр']
+]);
+const grand = numberedPlan(ZARYADYE,'Зарядье · Большой зал',1920,2160,430,635,zar,[
+  [960,1114,'Партер'],[960,2130,'Балкон'],
+  [408,102,'Бельэтаж'],[1510,102,'Бельэтаж']
+]);
+
 const byShow = new Map([
+  ['6735c3a7569a15f2087b894c',[MEGA,hockey]],
+  ['6735c3a8569a15f2087b968b',[KZCH,philharmonic]],
+  ['6735c3a8569a15f2087b9659',[KZCH,philharmonic]],
+  ['6735c3a8569a15f2087b967a',[KZCH,philharmonic]],
+  ['6735c3a8569a15f2087b96c5',[KZCH,philharmonic]],
+  ['6b057fdf51b48d261fe65a1e',[ZARYADYE,grand]],
+  ['6aba0ac7e7a769003011e96d',[ZARYADYE,grand]],
+  ['6735c3a7569a15f2087b89c3',[ZARYADYE,grand]],
   ['6735c3a7569a15f2087b7e81', [SMALL,centralPark]],
   ['6735c3a7569a15f2087b7e6c', [SMALL,edward]],
   ['6910b4f246a4d000309ec8cd', [europolis.stage_external_id,europolis]],

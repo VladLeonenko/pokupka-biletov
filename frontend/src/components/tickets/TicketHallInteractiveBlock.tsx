@@ -2915,9 +2915,11 @@ export function TicketHallInteractiveBlock({
         );
         const scalePx = w / Math.max(1, svgViewBox.width);
         /** Только МХТ — мелкий densCap-радиус. Большой/svgNative → r≈2.86*scale. */
+        const numberedRadius = (layoutJson as {numberedSeatRadius?:number} | null)?.numberedSeatRadius;
         const radiusOpts = { mhtChekhov: isMhtChekhovHall, spacingSvg: theaterSpacingSvg };
-        const rIdle = theaterSeatRadiusPx(scalePx, false, radiusOpts);
-        const rActive = theaterSeatRadiusPx(scalePx, true, radiusOpts);
+        const seatScale = numberedRadius ? scalePx * numberedRadius / 2.86 : scalePx;
+        const rIdle = theaterSeatRadiusPx(seatScale, false, radiusOpts);
+        const rActive = theaterSeatRadiusPx(seatScale, true, radiusOpts);
         ctx.fillStyle = CANVAS_HALL_SEAT_DOT_FILL;
         ctx.beginPath();
         for (const seat of nativeSeats) {
@@ -2941,7 +2943,7 @@ export function TicketHallInteractiveBlock({
           const sy = y + (seat.yPct / 100) * h;
           if (sx < -16 || sy < -16 || sx > width + 16 || sy > height + 16) return;
           const highlight = isOwnHighlightSeat(seat, ownHighlightPriceKey);
-          const r = active ? rActive : rIdle;
+          const r = numberedRadius ? Math.max(active ? 3 : 2.4, active ? rActive : rIdle) : active ? rActive : rIdle;
           const fill = colorForSeat(seat.priceKey);
           ctx.save();
           ctx.beginPath();
@@ -3039,6 +3041,7 @@ export function TicketHallInteractiveBlock({
     return () => cancelAnimationFrame(frame);
   }, [
     backgroundSeatCoordinates,
+    layoutJson,
     bowlDotsVersion,
     canvasImageVersion,
     colorForSeat,

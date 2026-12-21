@@ -161,3 +161,24 @@ for (const [stage,id,total] of [
     if(total===295)assert(at(10,25).xPct<at(10,11).xPct);
   });
 }
+
+for (const [stage,id,total,sector,row,seat,missing] of [
+  ['66f1711109a369003081a03a','6735c3a7569a15f2087b894c',12605,'сектор c2','1','3','2'],
+  ['5fd89ce97da1fe003118c7fc','6735c3a8569a15f2087b9659',1529,'партер','10','10','11'],
+  ['5eedcef80d3a2a00310b4c90','6b057fdf51b48d261fe65a1e',1556,'бельэтаж левый','1','7','999'],
+]) {
+  test('Numbered hall and production isolation '+stage,()=>{
+    assert.equal(productionPlan(stage,'other'),null);
+    assert.equal(productionPlan(SMALL,id),null);
+    assert.equal(productionPlan(stage,id,true).layout_json,null);
+    const {seats,productionId}=productionPlan(stage,id).layout_json;
+    assert.equal(productionId,id);
+    assert.equal(seats.length,total);
+    assert.equal(new Set(seats.map(s=>[s.sector,s.row,s.seat].join('|'))).size,total);
+    assert.equal(new Set(seats.map(s=>[s.xPct,s.yPct].join('|'))).size,total);
+    assert(seats.every(s=>s.xPct>0&&s.xPct<100&&s.yPct>0&&s.yPct<100));
+    const present=n=>seats.some(s=>s.sector===sector&&s.row===row&&s.seat===n);
+    assert(present(seat));
+    assert(!present(missing));
+  });
+}

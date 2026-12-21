@@ -1,5 +1,8 @@
 import {SMALL,NEW,KVN,LIVE,NEW_SPACE,TABAKOV_GUEST,resolveProductionPlan} from '../../backend/services/additionalHallPlans.js'
 const cases = {
+ hockey:['66f1711109a369003081a03a','6735c3a7569a15f2087b894c','сектор a0','13','12'],
+ music:['5fd89ce97da1fe003118c7fc','6735c3a8569a15f2087b9659','1 амф серед','9','6'],
+ grand:['5eedcef80d3a2a00310b4c90','6b057fdf51b48d261fe65a1e','бельэтаж левый','1','7'],
  brother:[NEW_SPACE,'6735c3a7569a15f2087b8891','партер','4','8'],
  notebook:[NEW_SPACE,'6735c3a7569a15f2087b888e','партер','1','15'],
  photo:[NEW_SPACE,'693aca2646a4d000309ec9fc','партер','3','13'],
@@ -73,10 +76,12 @@ for (const [arm,width] of [...Object.keys(cases).flatMap(k=>[[k,390],[k,1280]]),
  },fixture[0],fixture[1])??{stage_external_id:fixture[0],title:'Театр Наций'}:shalom?shalomMainMap(SHALOM_MAIN):vakhtangovAdditionalMap(planId)??JSON.parse(readFileSync(process.argv[2]+'/'+file+'.json','utf8'))
  const stageId=simonov?(arm==='simonovCached'?'5f3deede08192a003157dc74':width===390?'67166acb58f79d00302775b4':'5f3def9308192a003157dc78'):arm==='studio'?'5f3def3508192a003157dc76':arm==='newStage'?'5f3dee4f08192a003157dc71':map.stage_external_id
  if(arm==='simonovCached') { map.stage_external_id=stageId; map.layout_json.pbilet.layoutId='stale' }
- const dt=arm==='guest'?'2027-01-28T19:00':'2035-02-20T16:00:00.000Z'
+ const dt=arm==='hockey'?'2026-12-22T20:30':arm==='guest'?'2027-01-28T19:00':'2035-02-20T16:00:00.000Z'
  const context={repertoireId:fixture?fixture[1]:arm==='chto'?'6735c3a8569a15f2087ba45d':arm==='hodzha'?'6735c3a7569a15f2087b9049':'0123456789abcdef01234567',title:arm==='newPlan'?'Питер Пэн':arm==='studioPlan'?'Матрёнин двор':arm==='vak'?'Мадемуазель Нитуш':arm==='mdm'?'Всё будет Челентано':arm==='box'?'Лепота':arm==='chto'?'Что делать':arm==='hodzha'?'Ходжа Насреддин':'Тестовый спектакль',stageId,publicSlug:'fixture-show',beginDateTime:dt,
  venueLabel:map.title,checkoutHideSeatList:arm==='hidden',stageMap:arm==='simonov'?null:{svg_markup_deferred:true}}
- const rows=arm==='promenade'?[['входной билет','-',['1','2','3','4'],5100]]:fixture?[[fixture[2],fixture[3],[fixture[4]],5100],[arm==='kvnPlan'?'партер, сектор б':'партер',arm==='kvnPlan'?'12':'2',['3','4'],6800],[arm==='kvnPlan'?'ложа центр':'партер','1',['5','6'],8500]]:arm==='unknown'?[['партер','5',['0','0центр'],5100],['партер','1',['0','0'],6800]]:
+ const rows=arm==='hockey'?[['сектор a0','13',['12'],5100],['сектор c2','1',['1','2','3','4'],6800]]:
+   arm==='music'?[['1 амф серед','9',['6'],5100],['партер','10',['11'],6800]]:
+   arm==='promenade'?[['входной билет','-',['1','2','3','4'],5100]]:fixture?[[fixture[2],fixture[3],[fixture[4]],5100],[arm==='kvnPlan'?'партер, сектор б':'партер',arm==='kvnPlan'?'12':'2',['3','4'],6800],[arm==='kvnPlan'?'ложа центр':'партер','1',['5','6'],8500]]:arm==='unknown'?[['партер','5',['0','0центр'],5100],['партер','1',['0','0'],6800]]:
    arm==='shalom'?[['партер','9',['26'],5100],['партер','2',['5','6'],6800],['партер','1',['7','8'],8500]]:
    arm==='fold'?[['амфитеатр откидное','4',['Б'],5100],['амфитеатр','4',['1','2'],6800],['бельэтаж откидное','1',['А'],8500]]:
    planId?[['партер',arm==='newPlan'?'12':'5',[arm==='newPlan'?'22':'7'],5100],['партер','2',['3','4'],6800],['партер','3',['2','3'],8500]]:alternate?[['партер','1',['1','2'],5100]]:arm==='maly'?[['ложа бельэтажа №3, левая сторона','1',['1'],5100],['ложа бельэтажа №1, левая сторона','1',['1'],6800]]:arm==='vak'?[['партер','17',['9'],5100],['партер откидное а','1',['А'],6800],['ложа бенуара 2 левая сторона','1',['1','2','3','7','8'],8500]]
@@ -231,6 +236,9 @@ for (const [arm,width] of [...Object.keys(cases).flatMap(k=>[[k,390],[k,1280]]),
       if(arm==='chamber')assert.match(await block.innerText(),/начинается в Амфитеатре/)
       if(arm==='stepped'){
         assert.equal(await list.locator('button[aria-label*="место 7,"]').count(),1)
+      }else if(arm==='music'||arm==='hockey'){
+        assert.equal(await list.locator('button[aria-label*="место "]').count(),arm==='music'?1:2)
+        if(arm==='hockey')assert.match(await block.innerText(),/19:46/)
       }else if(arm==='centralPark'){
         assert.equal(await list.locator('button[aria-label*="место 19,"]').count(),1)
       }else if(arm==='smallPlan'){
@@ -265,6 +273,26 @@ for (const [arm,width] of [...Object.keys(cases).flatMap(k=>[[k,390],[k,1280]]),
       assert.equal(seat.row,shalom||arm==='fold'||planId?rows[0][1]:arm==='vak'?'17':'6')
       assert.equal(seat.priceKey,shalom||arm==='fold'||planId||arm==='vak'?'5100':'3400')
       assert.equal(seat.offerId,'fixture-0')
+      if(['music','hockey','grand'].includes(arm)){
+        assert.equal(seat.sector,rows[0][0])
+        const plus=block.getByRole('button',{name:'Увеличить',exact:true})
+        await plus.evaluate(e=>e.scrollIntoView({block:"center",behavior:"instant"}))
+        await plus.click()
+        await page.waitForTimeout(350)
+        assert.equal((await cart())[0].seat,seat.seat)
+        await chip(/5.100/).evaluate(e=>e.scrollIntoView({block:"center",behavior:"instant"}))
+        await chip(/5.100/).click()
+        await page.waitForTimeout(350)
+        assert.equal(await list.count(),0)
+        await chip(/5.100/).click()
+        if(arm!=='grand'){
+          if(!await list.evaluate(e=>e.open))await list.locator('summary').click()
+          const n=arm==='music'?'11':'1'
+          await list.getByRole('button',{name:new RegExp('место '+n+',')}).click()
+          await page.waitForTimeout(350)
+          assert((await cart()).some(s=>s.seat===n&&s.offerId==='fixture-1'&&s.priceKey==='6800'))
+        }
+      }
       if(arm==='centralPark'||arm==='village')assert.equal(seat.sector,rows[0][0])
       if(arm==='centralPark'){
         if(!await list.evaluate(e=>e.open))await list.locator('summary').click()
