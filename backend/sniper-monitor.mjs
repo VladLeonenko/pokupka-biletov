@@ -48,6 +48,17 @@ function saveBlacklist(set) {
 let contactBlacklist = loadBlacklist();
 
 
+/** `--pairs 0` и `sessionId:0` — без потолка. Иначе бот замолкает после N пар. */
+function pairTarget(raw, fallback) {
+  const n = raw == null || raw === '' ? Number(fallback) : Number(raw);
+  if (!Number.isFinite(n) || n <= 0) return Infinity;
+  return n;
+}
+
+function formatPairsLeft(n) {
+  return Number.isFinite(n) ? String(n) : '∞';
+}
+
 function parseArgs(argv) {
   // Днём — раз в 30с (Афиша режет чаще). Ночь режется отдельно (см. isNightMsk).
   const args = { sessions: [], interval: 30000, appKey: MXAT_APP_KEY, concurrency: 2, maxTries: 3, contactsFile: 'sniper-contacts.json', excludeMonth: 'сентябр', spectacle: 'Кабала святош' };
@@ -324,7 +335,7 @@ if (Array.isArray(args.contactsSlice) && args.contactsSlice.length === 2) {
   const [from, to] = args.contactsSlice;
   contacts = contacts.slice(from, to);
 }
-console.log(`Контактов: ${contacts.length} (пар к брони: ${args.pairs ?? contacts.length})`);
+console.log(`Контактов: ${contacts.length} (пар к брони: ${formatPairsLeft(pairTarget(args.pairs, contacts.length))})`);
 if (!isMailConfigured()) console.warn('⚠️  Почта не настроена (EMAIL_HOST/USER/PASS). Письмо не уйдёт — но ссылки будут в data/sniper-results.json.');
 
 let targetSessions = args.sessions;
@@ -361,13 +372,13 @@ if (!targetSessions.length) {
 }
 
 // Целевые сессии: "sessionId[:pairs]" → сколько пар бронировать на каждую.
-const defaultPairs = args.pairs ?? contacts.length;
+const defaultPairs = pairTarget(args.pairs, contacts.length);
 const sessionTargets = new Map();
 const sessionContacts = new Map();
 for (const raw of targetSessions) {
   const [id, cnt] = String(raw).split(':');
   if (!id) continue;
-  const pairs = cnt ? Number(cnt) : defaultPairs;
+  const pairs = pairTarget(cnt, defaultPairs);
   sessionTargets.set(id, pairs);
   // Один и тот же пул на каждую дату: 26.02 и 27.02 бронируются параллельно, не деля покупателей.
   sessionContacts.set(id, contacts);
@@ -386,7 +397,7 @@ try {
   if (bookedPairs.size) console.log('Уже забронировано ранее:', [...bookedPairs].map(([k, v]) => `${k}(${v} пар)`).join(', '));
 } catch {}
 console.log('\nЦели:');
-for (const sid of targetSessions) console.log(`  ${sid} → ${sessionTargets.get(sid)} пар (забронировано: ${bookedPairs.get(sid) || 0})`);
+for (const sid of targetSessions) console.log(`  ${sid} → ${formatPairsLeft(sessionTargets.get(sid))} пар (забронировано: ${bookedPairs.get(sid) || 0})`);
 console.log(`\nМониторинг старт. День: ${args.interval}мс, ночь 23:00–09:00 МСК — сон. Concurrency ${args.concurrency}. Приоритет: МХТ.\n`);
 
 // Место: 1 бронь + 1 перебронь, дальше skip навсегда (и после рестарта тоже).
@@ -603,25 +614,34 @@ while (true) {
     await new Promise((r) => setTimeout(r, Math.min(30_000, rateLimitUntil - Date.now())));
     continue;
   }
-  const quotaLeft = (id) => (sessionTargets.get(id) || 0) - (bookedPairs.get(id) || 0) > 0;
+  const quotaLeft = (id) => {
+    const target = sessionTargets.get(id);
+    if (!Number.isFinite(target)) return true;
+    return target - (bookedPairs.get(id) || 0) > 0;
+  };
   const turn = targetSessions.filter((id) => quotaLeft(id));
   let hitRateLimit = false;
-  const ticks = await Promise.all(turn.map(async (sid) => {
+  // Последовательно: параллельный залп по всем датам ловит 429.
+  const ticks = [];
+  for (const sid of turn) {
     const target = sessionTargets.get(sid);
     const a = await loadHallSnapshot(sid);
     const t = new Date().toLocaleTimeString('ru-RU', { timeZone: 'Europe/Moscow', hour12: false });
     if (a.hall && a.availableCount > 0) {
       const rebookRate = await tryRebookPending(sid, a.hall);
-      if (rebookRate === 'rate') return 'rate';
+      if (rebookRate === 'rate') {
+        ticks.push('rate');
+        break;
+      }
     }
-    let remaining = target - (bookedPairs.get(sid) || 0);
-    if (remaining <= 0) return;
+    const remaining = Number.isFinite(target) ? target - (bookedPairs.get(sid) || 0) : Infinity;
+    if (remaining <= 0) continue;
     const huntingBest = true;
 
     if (a.availableCount > 0) {
       if (Date.now() - (lastHuntLog.get(sid) || 0) > 60_000) {
         lastHuntLog.set(sid, Date.now());
-        console.log(`[${t}] 🔥 ${sid}: доступно ${a.availableCount} мест (${a.minPrice}₽). Бронирую ещё ${remaining} пар(ы)...`);
+        console.log(`[${t}] 🔥 ${sid}: доступно ${a.availableCount} мест (${a.minPrice}₽). Бронирую ещё ${formatPairsLeft(remaining)} пар(ы)...`);
       }
       let seatSet = bookedSeatIdsBySession.get(sid);
       if (!seatSet) { seatSet = new Set(); bookedSeatIdsBySession.set(sid, seatSet); }
@@ -630,7 +650,7 @@ while (true) {
       const sessionContactsList = pool.filter((c) => c?.email && !contactBlacklist.has(c.email));
       if (!sessionContactsList.length) {
         console.log(`[${t}] ${sid}: все контакты в чёрном списке, бронь пропущена`);
-        return;
+        continue;
       }
       const burst = Math.min(remaining, sessionContactsList.length);
       const { results, errors } = await bookSeatsViaApi({
@@ -671,7 +691,7 @@ while (true) {
         }
         const record = { sessionId: sid, date: a.time, label: formatRuDate(a.time), spectacle: args.spectacle, bookedAt: new Date().toISOString(), results, errors };
         await saveResults(record);
-        console.log(`\n✅ ${sid}: +${results.length} заказов (всего ${bookedPairs.get(sid)}/${target} пар), ошибок ${errors.length}.`);
+        console.log(`\n✅ ${sid}: +${results.length} заказов (всего ${bookedPairs.get(sid)}/${formatPairsLeft(target)} пар), ошибок ${errors.length}.`);
         for (const r of results) console.log(`   ${r.name} (${r.email}) | ${r.seats} | ${r.totalPrice} ₽ | ${r.paymentUrl}`);
         for (const e of errors) {
           console.log(`   ❌ ${e.name || e.email}: ${e.error}`);
@@ -688,14 +708,14 @@ while (true) {
         console.log(`📧 Письмо: ${mail.ok ? `отправлено (${mail.via})` : 'не отправлено — ' + (mail.reason || 'нет')}`);
         console.log('Ссылки сохранены в data/sniper-results.json\n');
       } else if (Date.now() - (lastNoPairAt.get(sid) || 0) > 60000) {
-        console.log(`[${t}] ${sid}: доступно ${a.availableCount} мест, партера 3–18 от прохода нет — жду сброс холдов (осталось ${remaining} пар).`);
+        console.log(`[${t}] ${sid}: доступно ${a.availableCount} мест, партера 3–18 от прохода нет — жду сброс холдов (осталось ${formatPairsLeft(remaining)} пар).`);
         lastNoPairAt.set(sid, Date.now());
       }
     } else if (a.captchaBlocked) {
       if (!afishaProxies.length) hitRateLimit = true;
       if (Date.now() - (lastCaptchaAlert.get(sid) || 0) > 180000) {
         lastCaptchaAlert.set(sid, Date.now());
-        console.log(`[${t}] 🔴 ${sid}: КАПЧА/429 (${a.error}) | осталось ${remaining} пар`);
+        console.log(`[${t}] 🔴 ${sid}: КАПЧА/429 (${a.error}) | осталось ${formatPairsLeft(remaining)} пар`);
         void notifyOps({
           subject: `Кабала: 429 / капча на сессии ${sid}`,
           text: [
@@ -703,19 +723,24 @@ while (true) {
             `Сессия: ${sid}`,
             `Время МСК: ${t}`,
             `Ошибка: ${a.error || '—'}`,
-            `Осталось пар к брони: ${remaining}`,
+            `Осталось пар к брони: ${formatPairsLeft(remaining)}`,
             'Письмо: vladislav.leonenko@bk.ru (+ ops).',
           ].join('\n'),
           dedupeKey: `kabala-429:${sid}`,
           ttlMs: 30 * 60_000,
         }).catch(() => {});
       }
-      if (!afishaProxies.length) return 'rate';
+      if (!afishaProxies.length) {
+        ticks.push('rate');
+        break;
+      }
     } else if (Date.now() - (lastClosedLog.get(sid) || 0) > 60_000) {
       lastClosedLog.set(sid, Date.now());
-      console.log(`[${t}] ${sid}: закрыто (${a.availableCount} мест)${a.error ? ' — ' + a.error : ''} | осталось ${remaining} пар`);
+      console.log(`[${t}] ${sid}: закрыто (${a.availableCount} мест)${a.error ? ' — ' + a.error : ''} | осталось ${formatPairsLeft(remaining)} пар`);
     }
-  }));
+    ticks.push('ok');
+    if (turn.length > 1) await new Promise((r) => setTimeout(r, 400));
+  }
   if (ticks.includes('rate')) hitRateLimit = true;
   if (hitRateLimit) {
     rateLimitUntil = Date.now() + RATE_LIMIT_BACKOFF_MS;
