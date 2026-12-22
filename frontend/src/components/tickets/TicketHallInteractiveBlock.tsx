@@ -1,5 +1,5 @@
 import { SeatPin } from './SeatPin';
-import { compactHallEdge, gridSeatPosition, hallSeatPins, paintSectorTints, PIN_LIMIT, sectorTints } from '../../utils/hallSeatPins';
+import { compactHallEdge, gridSeatPosition, hallSeatPins, paintSectorTints, PIN_LIMIT, seatFocusBounds, seatGaps, sectorTints, spacedSeatRadius } from '../../utils/hallSeatPins';
 import { PREORDER_TERMS } from '@/utils/nutcrackerPreorder';
 import {Fallback,useExperiment} from './trial/experiment';
 import { lazy,Suspense,useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -2802,8 +2802,7 @@ export function TicketHallInteractiveBlock({
     () => new Set(selectedSeatDetails.map((d) => d.key)),
     [selectedSeatDetails],
   );
-  // Up to 12 sales points keep a readable minimum diameter. Only the last
-  // four get a focus ring, so the map stays clear when whole rows are on sale.
+  // Only the last four seats trigger sector tinting and direct focus.
   const sparseSeats = useMemo(() => {
     if (!showSeatPins || prepaidNutcracker || seatSelectionDisabled || hallPreviewSectorCheckout ||
         pbiletCategoryCheckout || maxZoomMultiplier <= 1) return [];
@@ -2832,7 +2831,7 @@ export function TicketHallInteractiveBlock({
 
   const compactDotSize = Math.min(11 / fitZoom, 20 / zoom);
   const highlightFew = sparseSeats.length > 0 && sparseSeats.length <= PIN_LIMIT;
-  const minSaleRadius = highlightFew ? 5 : sparseSeats.length ? 2.8 : 0;
+  const minSaleRadius = highlightFew ? (mapZoomed ? 8 : 5) : sparseSeats.length ? 2.8 : 0;
   const seatPins = useMemo(() => mapZoomed || selectedSectorSummary ? [] :
     hallSeatPins(sparseSeats, fitSize.width, fitSize.height),
     [mapZoomed, selectedSectorSummary, sparseSeats, fitSize]);
@@ -2842,9 +2841,11 @@ export function TicketHallInteractiveBlock({
         isMhtChekhovHall || isStadiumScaleHallLayout(layoutJson) || typeof Path2D === 'undefined') return null;
     const probe = document.createElement('canvas').getContext('2d');
     if (!probe) return null;
-    const paths = sectorMode.sectors.flatMap(sector =>
-      sector.path && !isZoneOnlySector(sector.label) ? [new Path2D(sector.path)] : []);
-    return { probe, paths };
+    const bySector = new Map<string, Path2D>();
+    for (const sector of sectorMode.sectors) {
+      if (sector.path && !isZoneOnlySector(sector.label)) bySector.set(sector.id, new Path2D(sector.path));
+    }
+    return { probe, bySector, paths: [...bySector.values()] };
   }, [highlightFew, useCanvasCompositing, sectorMode, useSvgNative, isMhtChekhovHall, layoutJson, isZoneOnlySector]);
 
   const tintGroups = useMemo(() => {
@@ -2852,6 +2853,33 @@ export function TicketHallInteractiveBlock({
     return sectorTints(sparseSeats, tintGeometry.paths, svgViewBox,
       (path, x, y) => tintGeometry.probe.isPointInPath(path, x, y));
   }, [seatPins, tintGeometry, sparseSeats, svgViewBox]);
+
+  // The same Path2D that was painted determines exactly which offers to frame.
+  const focusAvailable = (bounds: ReturnType<typeof seatFocusBounds>) => {
+    const base = getLayerBase();
+    const vp = viewportRef.current;
+    if (!base || !vp) return;
+    const preferred = compactEdge ? 2 : isCoarsePointer ? 12 : 8;
+    const scale = Math.min(maxZoomMultiplier, Math.max(1.05, Math.min(preferred,
+      vp.clientWidth * 0.8 / Math.max(1, bounds.spanX),
+      vp.clientHeight * 0.8 / Math.max(1, bounds.spanY))));
+    hideSeatInfo();
+    hideSectorInfo();
+    applyCamera(fitZoom * scale, {
+      x: vp.clientWidth / 2 - base.x - bounds.x * scale,
+      y: vp.clientHeight / 2 - base.y - bounds.y * scale,
+    });
+  };
+
+  const gaps = useMemo(() => {
+    if (!showSeatPins || !useSvgNative || hallPreviewSectorCheckout || seatSelectionDisabled ||
+        pbiletCategoryCheckout || prepaidNutcracker) return null;
+    return seatGaps(visibleNativePlacements.filter(p =>
+      p.offerId && !p.previewOnly && seatPassesPriceFilter(p.priceKey)), fitSize.width, fitSize.height);
+  }, [showSeatPins, useSvgNative, hallPreviewSectorCheckout, seatSelectionDisabled,
+    pbiletCategoryCheckout, prepaidNutcracker, visibleNativePlacements, seatPassesPriceFilter, fitSize]);
+  const seatGap = useCallback((seat: SvgNativePlacement) =>
+    (gaps?.get(seat) ?? Infinity) * zoom / fitZoom, [gaps, zoom, fitZoom]);
 
   const selectedSeatKeysSig = useMemo(
     () => [...selectedSeatKeySet].join('|'),
@@ -3022,7 +3050,8 @@ export function TicketHallInteractiveBlock({
           if (sx < -16 || sy < -16 || sx > width + 16 || sy > height + 16) return;
           const highlight = isOwnHighlightSeat(seat, ownHighlightPriceKey);
           const baseRadius = numberedRadius ? Math.max(active ? 3 : 2.4, active ? rActive : rIdle) : active ? rActive : rIdle;
-          const r = Math.max(baseRadius, active ? minSaleRadius * 1.4 : minSaleRadius);
+          const gap = seatGap(seat);
+          const r = spacedSeatRadius(baseRadius, minSaleRadius, gap, active);
           const fill = colorForSeat(seat.priceKey);
           ctx.save();
           ctx.beginPath();
@@ -3030,21 +3059,21 @@ export function TicketHallInteractiveBlock({
           ctx.arc(sx, sy, r, 0, Math.PI * 2);
           ctx.fill();
           if (tintGroups?.size && !active && !seat.previewOnly) {
-            ctx.lineWidth = 1.4;
+            ctx.lineWidth = Math.min(1.4, gap * 0.12);
             ctx.strokeStyle = '#fff';
             ctx.stroke();
           }
-          if (highlight && !active) {
+          if (highlight && !active && gap >= 5) {
             strokeOwnBestRing(ctx, sx, sy, r);
           }
           if (active) {
             /** Обводка снаружи точки, не съедает fill (иначе «уменьшается» при выборе). */
-            ctx.lineWidth = Math.max(1.2, r * 0.22);
+            ctx.lineWidth = Math.min(gap * 0.14, Math.max(1.2, r * 0.22));
             ctx.strokeStyle = '#fff';
             ctx.stroke();
             ctx.beginPath();
             ctx.arc(sx, sy, r + ctx.lineWidth * 0.55, 0, Math.PI * 2);
-            ctx.lineWidth = Math.max(1, r * 0.14);
+            ctx.lineWidth = Math.min(gap * 0.1, Math.max(1, r * 0.14));
             ctx.strokeStyle = fill;
             ctx.stroke();
           }
@@ -3088,7 +3117,9 @@ export function TicketHallInteractiveBlock({
                 ? { theater: true }
                 : undefined,
           );
-          const r = seat.previewOnly ? baseRadius : Math.max(baseRadius, active ? minSaleRadius * 1.4 : minSaleRadius);
+          const gap = seatGap(seat);
+          const r = seat.previewOnly ? baseRadius :
+            spacedSeatRadius(baseRadius, minSaleRadius, gap, active);
           const fill = seat.previewOnly ? CANVAS_HALL_SEAT_DOT_FILL : colorForSeat(seat.priceKey);
           ctx.save();
           ctx.beginPath();
@@ -3096,18 +3127,18 @@ export function TicketHallInteractiveBlock({
           ctx.arc(sx, sy, r, 0, Math.PI * 2);
           ctx.fill();
           if (tintGroups?.size && !active && !seat.previewOnly) {
-            ctx.lineWidth = 1.4;
+            ctx.lineWidth = Math.min(1.4, gap * 0.12);
             ctx.strokeStyle = '#fff';
             ctx.stroke();
           }
-          if (highlight && !active) {
+          if (highlight && !active && gap >= 5) {
             strokeOwnBestRing(ctx, sx, sy, r);
           }
           if (active && !seat.previewOnly) {
-            ctx.lineWidth = Math.max(2, r * 0.32);
+            ctx.lineWidth = Math.min(gap * 0.23, Math.max(2, r * 0.32));
             ctx.strokeStyle = '#fff';
             ctx.stroke();
-            ctx.lineWidth = Math.max(1.2, r * 0.18);
+            ctx.lineWidth = Math.min(gap * 0.14, Math.max(1.2, r * 0.18));
             ctx.strokeStyle = fill;
             ctx.stroke();
           }
@@ -3148,6 +3179,7 @@ export function TicketHallInteractiveBlock({
     selectedSeatKeySet,
     skipDuplicateInteractiveDotsOnCanvas,
     minSaleRadius,
+    seatGap,
     tintGroups,
     svgViewBox,
     isMhtChekhovHall,
@@ -3329,10 +3361,32 @@ export function TicketHallInteractiveBlock({
                     />
                   );
                 })}
-                {theaterSectorCheckout && !useNativeTheaterSectorPaths
-                  ? null
-                  : sectorSummaries.map((sector) => {
+                {sectorSummaries.map((sector) => {
                   if (!sector.meta.path) return null;
+                  const path = tintGeometry?.bySector.get(sector.meta.id);
+                  const tinted = path && tintGroups?.get(path);
+                  if (tinted?.length) {
+                    const focus = () => focusAvailable(seatFocusBounds(tinted.map(point => ({
+                      x: (point.x - svgViewBox.minX) * fitSize.width / svgViewBox.width,
+                      y: (point.y - svgViewBox.minY) * fitSize.height / svgViewBox.height,
+                    }))));
+                    return (
+                      <path key={sector.meta.id} d={sector.meta.path} data-sector-path="true"
+                        fill="transparent" pointerEvents="fill" style={{cursor: 'zoom-in'}}
+                        tabIndex={0} role="button" aria-label={`Приблизить свободные места · ${sector.meta.label}`}
+                        onClick={ev => {
+                          ev.stopPropagation();
+                          if (!suppressMapClickRef.current) focus();
+                        }}
+                        onKeyDown={ev => {
+                          if (ev.key !== 'Enter' && ev.key !== ' ') return;
+                          ev.preventDefault();
+                          focus();
+                        }}
+                      />
+                    );
+                  }
+                  if (theaterSectorCheckout && !useNativeTheaterSectorPaths) return null;
                   const available =
                     sector.seatCount > 0 ||
                     sector.offers.length > 0 ||
@@ -3526,6 +3580,8 @@ export function TicketHallInteractiveBlock({
                         ? layerBoxOnce.width
                         : Math.round(svgViewBox.width);
                     return visibleNativePlacements.map((p) => {
+                    // A filtered-out canvas seat must not intercept taps on the sector or its neighbour.
+                    if (gaps && useCanvasCompositing && !p.previewOnly && !seatPassesPriceFilter(p.priceKey)) return null;
                     const visualKey = p.key;
                     const active = selectedSeatKeySet.has(visualKey);
                     const bg = p.previewOnly ? DOM_UNIFORM_SEAT_ACCENT : colorForSeat(p.priceKey);
@@ -3539,14 +3595,15 @@ export function TicketHallInteractiveBlock({
                     };
                     const syncCanvasHitbox =
                       sectorMode.enabled && useSvgNative && useCanvasCompositing;
+                    const gapLimit = seatGap(p) * 0.69 / zoom;
                     const hitboxPx = syncCanvasHitbox
-                      ? stadiumSeatHitboxLayerPx(
+                      ? Math.min(gapLimit, Math.max(mapZoomed && highlightFew ? 28 / zoom : 0, stadiumSeatHitboxLayerPx(
                           zoom,
                           stadiumLayerWidth,
                           svgViewBox.width,
                           active,
                           mapZoomed,
-                        )
+                        )))
                       : null;
                     const seatPos = { left: `${p.xPct}%`, top: `${p.yPct}%` };
                     const useStadiumSeatChrome = sectorMode.enabled;
@@ -3606,7 +3663,7 @@ export function TicketHallInteractiveBlock({
                             ...(hitboxPx != null
                               ? { width: `${hitboxPx}px`, height: `${hitboxPx}px` }
                               : compactEdge && !uniformDomOverlayGhost
-                                ? { width: compactDotSize, height: compactDotSize, border: 0 }
+                                ? { width: Math.min(gapLimit, compactDotSize), height: Math.min(gapLimit, compactDotSize), border: 0 }
                                 : null),
                           } as React.CSSProperties
                         }
@@ -3728,21 +3785,7 @@ export function TicketHallInteractiveBlock({
                 width={fitSize.width}
                 height={fitSize.height}
                 zoom={zoom}
-                onClick={() => {
-                  const base = getLayerBase();
-                  const vp = viewportRef.current;
-                  if (!base || !vp) return;
-                  const scale = Math.min(maxZoomMultiplier, Math.max(1.05, Math.min(compactEdge ? 2 : 8,
-                    vp.clientWidth * 0.8 / Math.max(1, pin.spanX),
-                    vp.clientHeight * 0.8 / Math.max(1, pin.spanY))));
-                  const target = fitZoom * scale;
-                  hideSeatInfo();
-                  hideSectorInfo();
-                  applyCamera(target, {
-                    x: vp.clientWidth / 2 - base.x - pin.x * scale,
-                    y: vp.clientHeight / 2 - base.y - pin.y * scale,
-                  });
-                }}
+                onClick={() => focusAvailable(pin)}
               />
             ))}
           </div>

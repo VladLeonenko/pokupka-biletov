@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { capSvgIntrinsicRasterSize } from './svgNativeSeatLayout';
-import { sectorTints, compactHallEdge, allowSeatPins, gridSeatPosition, hallSeatPins } from './hallSeatPins';
+import { seatFocusBounds, seatGaps, spacedSeatRadius, sectorTints, compactHallEdge, allowSeatPins, gridSeatPosition, hallSeatPins } from './hallSeatPins';
 
 it('protects Bolshoi venues, canonical stage aliases and Nutcracker', () => {
   for (const id of ['bolshoi-new-stage', 'bolshoi-historical-stage', 'ГАБТ', 'Камерная сцена Большого театра',
@@ -75,4 +75,26 @@ it('tints only sectors containing actual seats in a shifted viewBox', () => {
   expect(sectorTints(Array(5).fill(seats[0]), paths, box, hit).size).toBe(0);
   expect(sectorTints(seats, paths, box, () => true).size).toBe(0);
   expect(sectorTints(seats, paths, box, () => false).size).toBe(0);
+});
+
+it('frames all available seats of the tapped sector, independently of the tap position', () => {
+  const box = {minX:0, minY:0, width:400, height:300};
+  const seats = [point(10,20),point(20,80),point(70,50)].map(p=>({...p,color:'#f60'}));
+  const groups = sectorTints(seats, ['left','right'], box, (part,x)=>part === (x<200?'left':'right'));
+  expect(seatFocusBounds(groups.get('left')!)).toEqual({x:60,y:150,spanX:40,spanY:180});
+  expect(seatFocusBounds(groups.get('right')!)).toEqual({x:280,y:150,spanX:0,spanY:0});
+});
+
+it('limits radii by the closest available neighbour across cell boundaries', () => {
+  const seats = [point(47,20),point(49,20),point(52,24),point(100,100)];
+  const gaps = seatGaps(seats,100,100);
+  expect(seats.map(p=>gaps.get(p))).toEqual([2,2,5,undefined]);
+  for (const gap of [2,3.8,8,12,24]) {
+    const normal = spacedSeatRadius(5,5,gap,false);
+    const selected = spacedSeatRadius(7,5,gap,true);
+    expect(normal * 2 + gap * 0.12).toBeLessThan(gap);
+    expect(selected * 2 + gap * 0.26).toBeLessThan(gap);
+  }
+  expect(spacedSeatRadius(6,8,36,false)).toBe(8);
+  expect(spacedSeatRadius(10,5,Infinity,false)).toBe(10);
 });

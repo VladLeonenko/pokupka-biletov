@@ -26,17 +26,12 @@ export function gridSeatPosition(rect: {x:number; y:number; w:number; h:number},
 export function hallSeatPins<T extends Position>(seats: T[], width: number, height: number) {
   if (!width || !height || seats.length > PIN_LIMIT) return [];
   function pin(points: T[]) {
-    const xs = points.map(p => p.xPct * width / 100);
-    const ys = points.map(p => p.yPct * height / 100);
-    const x = (Math.min(...xs) + Math.max(...xs)) / 2;
-    const y = (Math.min(...ys) + Math.max(...ys)) / 2;
     const n = points.length;
     return {
-      points, x, y,
+      points,
+      ...seatFocusBounds(points.map(p => ({x: p.xPct * width / 100, y: p.yPct * height / 100}))),
       color: points.every(p => p.color === points[0].color) ? points[0].color : '#475569',
       label: n + (n === 1 ? ' место' : n <= 4 ? ' места' : ' мест'),
-      spanX: Math.max(...xs) - Math.min(...xs),
-      spanY: Math.max(...ys) - Math.min(...ys),
     };
   }
   const pins: ReturnType<typeof pin>[] = [];
@@ -105,4 +100,51 @@ export function paintSectorTints(
     }
     ctx.restore();
   }
+}
+
+// Store only nearby pairs. Zoom can enlarge the gaps, so points farther than
+// 48 CSS pixels at overview cannot collide at any higher zoom.
+export function seatGaps<T extends Position>(seats: T[], width: number, height: number) {
+  const gaps = new Map<T, number>();
+  if (width <= 0 || height <= 0) return gaps;
+  const cells = new Map<string, {seat:T; x:number; y:number}[]>();
+  for (const seat of seats) {
+    const x = seat.xPct * width / 100;
+    const y = seat.yPct * height / 100;
+    const col = Math.floor(x / 48);
+    const row = Math.floor(y / 48);
+    for (let i = col - 1; i <= col + 1; i++) {
+      for (let j = row - 1; j <= row + 1; j++) {
+        const cell = cells.get(i + ':' + j);
+        if (!cell) continue;
+        for (const other of cell) {
+          const gap = Math.hypot(x - other.x, y - other.y);
+          if (!gap || gap >= 48) continue;
+          gaps.set(seat, Math.min(gap, gaps.get(seat) ?? Infinity));
+          gaps.set(other.seat, Math.min(gap, gaps.get(other.seat) ?? Infinity));
+        }
+      }
+    }
+    const key = col + ':' + row;
+    const bucket = cells.get(key) ?? [];
+    bucket.push({seat,x,y});
+    cells.set(key, bucket);
+  }
+  return gaps;
+}
+
+export function seatFocusBounds(points: {x:number; y:number}[]) {
+  const xs = points.map(p => p.x);
+  const ys = points.map(p => p.y);
+  return {
+    x: (Math.min(...xs) + Math.max(...xs)) / 2,
+    y: (Math.min(...ys) + Math.max(...ys)) / 2,
+    spanX: Math.max(...xs) - Math.min(...xs),
+    spanY: Math.max(...ys) - Math.min(...ys),
+  };
+}
+
+// Leave clearance for antialiasing and the selected seat's outer stroke.
+export function spacedSeatRadius(base: number, minimum: number, gap: number, selected: boolean) {
+  return Math.min(gap * (selected ? 0.32 : 0.39), Math.max(base, selected ? minimum * 1.4 : minimum));
 }
