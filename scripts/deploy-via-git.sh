@@ -56,7 +56,7 @@ if [[ "${2:-}" == "--admin-only" || "${2:-}" == "--chat-only" || "${2:-}" == "--
         frontend/src/components/admin/SniperDesk.tsx|frontend/src/pages/DashboardPage.tsx|frontend/src/pages/admin/AdminsManagePage.tsx|\
         frontend/src/pages/admin/AdsMediaplanPage.tsx|frontend/src/pages/admin/ManagerDashboardPage.tsx|frontend/src/pages/admin/OrdersAdminPage.tsx|\
         frontend/src/pages/admin/ReferralAgentsPage.tsx|frontend/src/pages/admin/SalesAnalyticsPage.tsx|frontend/src/pages/admin/TicketsVitrinePage.tsx|\
-        frontend/src/pages/chat/ChatsListPage.tsx|frontend/src/pages/getbilet/GetbiletCompetitorPricesPage.tsx|frontend/src/pages/getbilet/GetbiletEventsListPage.tsx|\
+        frontend/src/pages/chat/ChatViewPage.tsx|frontend/src/pages/chat/ChatsListPage.tsx|frontend/src/pages/getbilet/GetbiletCompetitorPricesPage.tsx|frontend/src/pages/getbilet/GetbiletEventsListPage.tsx|\
         frontend/src/pages/getbilet/GetbiletMarkupPage.tsx|frontend/src/pages/getbilet/GetbiletPromoPopupPage.tsx|frontend/src/pages/getbilet/GetbiletPromosPage.tsx|\
         frontend/src/pages/getbilet/GetbiletStageMapsPage.tsx|\
         frontend/src/components/getbilet/StadiumCategoryCheckoutPanel.tsx|frontend/src/components/common/NotificationsBell.tsx|frontend/src/components/tasks/TaskPlannerEnhanced.tsx|frontend/src/pages/clients/ClientEditorPage.tsx|\
