@@ -60,11 +60,17 @@ function formatPairsLeft(n) {
 
 function parseArgs(argv) {
   // Днём — раз в 30с (Афиша режет чаще). Ночь режется отдельно (см. isNightMsk).
-  const args = { sessions: [], interval: 30000, appKey: MXAT_APP_KEY, concurrency: 2, maxTries: 3, contactsFile: 'sniper-contacts.json', excludeMonth: 'сентябр', spectacle: 'Кабала святош' };
+  const args = { sessions: [], shows: new Map(), interval: 30000, appKey: MXAT_APP_KEY, concurrency: 2, maxTries: 3, contactsFile: 'sniper-contacts.json', excludeMonth: 'сентябр', spectacle: 'Кабала святош' };
   for (let i = 2; i < argv.length; i++) {
     const a = argv[i], n = argv[i + 1];
     if (a === '--url') args.url = n, i++;
     else if (a === '--session') args.sessions.push(n), i++;
+    else if (a === '--show') {
+      const raw = String(n || '');
+      const colon = raw.indexOf(':');
+      if (colon > 0) args.shows.set(raw.slice(0, colon), raw.slice(colon + 1));
+      i++;
+    }
     else if (a === '--contacts-file') args.contactsFile = n, i++;
     else if (a === '--results-file') args.resultsFile = n, i++;
     else if (a === '--notify-email') args.notifyEmail = n, i++;
@@ -84,6 +90,10 @@ function parseArgs(argv) {
     else if (a === '--direct') args.direct = true;
   }
   return args;
+}
+
+function spectacleFor(sid) {
+  return args.shows.get(String(sid)) || args.spectacle;
 }
 
 /** Охота за сбросом чужих холдов: 6с, не 2с (ловим 429) и не 30с (не успеваем). */
@@ -312,7 +322,7 @@ async function notifyEmail(record, notifyEmail, bcc) {
   ].join('\n');
   return sendTransactionalMail({
     to: recipients.join(', '),
-    subject: `🔥 Кабала святош: ${payable.length} ссылок на оплату`,
+    subject: `🔥 ${record.spectacle || 'Снайпер'}: ${payable.length} ссылок на оплату`,
     text,
     bcc,
   });
@@ -575,7 +585,7 @@ async function tryRebookPending(sid, hall) {
       list.push({
         sessionId: sid,
         date: hall.session?.time || null,
-        spectacle: args.spectacle,
+        spectacle: spectacleFor(sid),
         bookedAt: new Date().toISOString(),
         rebook: true,
         results: won.map((o) => o.result),
@@ -679,7 +689,7 @@ while (true) {
             } catch { /* ledger best-effort */ }
           }
         }
-        const record = { sessionId: sid, date: a.time, label: formatRuDate(a.time), spectacle: args.spectacle, bookedAt: new Date().toISOString(), results, errors };
+        const record = { sessionId: sid, date: a.time, label: formatRuDate(a.time), spectacle: spectacleFor(sid), bookedAt: new Date().toISOString(), results, errors };
         await saveResults(record);
         console.log(`\n✅ ${sid}: +${results.length} заказов (всего ${bookedPairs.get(sid)}/${formatPairsLeft(target)} пар), ошибок ${errors.length}.`);
         for (const r of results) console.log(`   ${r.name} (${r.email}) | ${r.seats} | ${r.totalPrice} ₽ | ${r.paymentUrl}`);
@@ -707,7 +717,7 @@ while (true) {
         lastCaptchaAlert.set(sid, Date.now());
         console.log(`[${t}] 🔴 ${sid}: КАПЧА/429 (${a.error}) | осталось ${formatPairsLeft(remaining)} пар`);
         void notifyOps({
-          subject: `Кабала: 429 / капча на сессии ${sid}`,
+          subject: `${spectacleFor(sid)}: 429 / капча на сессии ${sid}`,
           text: [
             'Снайпер Кабалы поймал лимит Афиши (429/капча).',
             `Сессия: ${sid}`,
