@@ -272,25 +272,33 @@ export function stripNumericSvgSeatLabels(html: string): string {
 }
 
 /**
- * Сжать intrinsic width/height (viewBox не трогаем).
+ * Ограничить intrinsic width/height (viewBox не трогаем).
  * Иначе `new Image()` + DOM-SVG концерта Лужников декодируют 11k×9k.
  */
 export function capSvgIntrinsicRasterSize(
   html: string,
   maxEdge = SVG_CANVAS_RASTER_MAX_EDGE,
+  minEdge = 0,
 ): string {
   const trimmed = html?.trim();
   if (!trimmed || !trimmed.includes('<svg') || !(maxEdge > 0)) return html;
   const size = parseSvgIntrinsicSize(trimmed);
   if (!size) return html;
   const edge = Math.max(size.width, size.height);
-  if (edge <= maxEdge) return html;
-  const scale = maxEdge / edge;
-  return rewriteSvgWidthHeight(
-    trimmed,
-    Math.max(1, Math.round(size.width * scale)),
-    Math.max(1, Math.round(size.height * scale)),
-  );
+  if (edge > maxEdge) {
+    const scale = maxEdge / edge;
+    return rewriteSvgWidthHeight(trimmed, Math.max(1, Math.round(size.width * scale)),
+      Math.max(1, Math.round(size.height * scale)));
+  }
+  const target = Math.min(maxEdge, Math.max(edge, minEdge));
+  if (target === edge) return html;
+  const scale = target / edge;
+  // Resize only the outer tag. Without a viewBox an upscale would change coordinates.
+  return trimmed.replace(/<svg\b[^>]*>/i, tag => {
+    if (scale > 1 && !/\bviewBox=/i.test(tag)) return tag;
+    return rewriteSvgWidthHeight(tag, Math.max(1, Math.round(size.width * scale)),
+      Math.max(1, Math.round(size.height * scale)));
+  });
 }
 
 /**

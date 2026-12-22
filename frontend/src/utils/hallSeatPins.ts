@@ -1,4 +1,10 @@
-export const PIN_LIMIT = 12;
+export const PIN_LIMIT = 4;
+
+// Capacity is the number of seats in the plan, independent of live inventory.
+export function compactHallEdge(capacity: number) {
+  if (capacity < 2 || capacity > 250) return 0;
+  return Math.round(390 + capacity * 1.25);
+}
 
 // SVG group names and bolshoiNewStage layout flags are shared by unrelated venues.
 export function allowSeatPins(...labels: (string | null | undefined)[]) {
@@ -6,7 +12,7 @@ export function allowSeatPins(...labels: (string | null | undefined)[]) {
   return !!identity && !/больш(?:ой|ого|ом)\s+театр|габт|bolshoi|bolshoy[-_ ](?:theat|teatr|histor|new|chamber|stage)|щелкунчик|nutcracker|shch(el|yol)kunchik/.test(identity);
 }
 
-type Position = { xPct: number; yPct: number };
+type Position = { xPct: number; yPct: number; color?: string };
 
 export function gridSeatPosition(rect: {x:number; y:number; w:number; h:number},
   rows: number, columns: number, row: number, count: number, column: number): Position {
@@ -16,8 +22,7 @@ export function gridSeatPosition(rect: {x:number; y:number; w:number; h:number},
   };
 }
 
-// Group by screen distance at fit zoom. The target stays on the actual seats,
-// even when the button has to move inward at the edge of the plan.
+// Keep the focus target over the seats. Merge touch areas that would overlap.
 export function hallSeatPins<T extends Position>(seats: T[], width: number, height: number) {
   if (!width || !height || seats.length > PIN_LIMIT) return [];
   function pin(points: T[]) {
@@ -28,8 +33,7 @@ export function hallSeatPins<T extends Position>(seats: T[], width: number, heig
     const n = points.length;
     return {
       points, x, y,
-      left: Math.max(54, Math.min(width - 54, x)),
-      top: Math.max(21, Math.min(height - 21, y < 54 ? y + 30 : y - 30)),
+      color: points.every(p => p.color === points[0].color) ? points[0].color : '#475569',
       label: n + (n === 1 ? ' место' : n <= 4 ? ' места' : ' мест'),
       spanX: Math.max(...xs) - Math.min(...xs),
       spanY: Math.max(...ys) - Math.min(...ys),
@@ -40,7 +44,8 @@ export function hallSeatPins<T extends Position>(seats: T[], width: number, heig
     let next = pin([seat]);
     for (;;) {
       const i = pins.findIndex(p =>
-        Math.abs(p.left - next.left) < 108 && (Math.abs(p.top - next.top) < 52 || Math.abs(p.y - next.y) < 54));
+        Math.abs(p.x - next.x) < 44 + (p.spanX + next.spanX) / 2 &&
+        Math.abs(p.y - next.y) < 44 + (p.spanY + next.spanY) / 2);
       if (i < 0) break;
       next = pin([...pins.splice(i, 1)[0].points, ...next.points]);
     }
