@@ -9,6 +9,7 @@ const require = createRequire(import.meta.url);
 
 const MONITORS = [
   { name: 'sniper-monitor', label: 'Кабала святош', show: 'Кабала святош', venue: 'МХТ · Афиша', kind: 'show' },
+  { name: 'sniper-monitor-protasov', label: 'Протасов', show: 'Протасов', venue: 'МХТ · Афиша', kind: 'show' },
   { name: 'sniper-monitor-cycle2', label: 'Кабала святош — цикл 2', show: 'Кабала святош', venue: 'МХТ · Афиша', kind: 'show' },
   { name: 'sniper-monitor-gamlet', label: 'Гамлет', show: 'Гамлет', venue: 'Афиша · 5 ноября', kind: 'show', archived: true },
   { name: 'ton-browser-monitor', label: 'Обыкновенная смерть', show: 'Обыкновенная смерть', venue: 'Театр Наций', kind: 'show' },

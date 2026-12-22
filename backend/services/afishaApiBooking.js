@@ -163,6 +163,7 @@ async function rucaptchaSolveOnce(key, imageBuf) {
       return null;
     }
   }
+  console.log('[captcha] RuCaptcha не успел ответить');
   return null;
 }
 
@@ -227,7 +228,11 @@ async function solveCaptchaImage(image, token) {
   // Авто не получилось → пробуем RuCaptcha (растр) или сохраняем для ручного решения.
   if (rasterBuf) {
     fs.writeFileSync(path.join(dir, `captcha-${token}.${ext}`), rasterBuf);
-    const auto = await solveViaRucaptcha(rasterBuf);
+    let auto = await solveViaRucaptcha(rasterBuf);
+    if (!auto) {
+      console.log('[captcha] RuCaptcha без ответа — повтор');
+      auto = await solveViaRucaptcha(rasterBuf);
+    }
     if (auto) return auto;
   } else if (svgText) {
     fs.writeFileSync(path.join(dir, `captcha-${token}.svg`), svgText);

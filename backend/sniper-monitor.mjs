@@ -34,7 +34,7 @@ import { notifyOps } from './services/sniperOpsNotify.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.join(__dirname, '.env') });
-const RESULTS_FILE = path.join(__dirname, 'data', 'sniper-results.json');
+let RESULTS_FILE = path.join(__dirname, 'data', 'sniper-results.json');
 const BLACKLIST_FILE = path.join(__dirname, 'data', 'sniper-contacts-blacklist.json');
 
 function loadBlacklist() {
@@ -338,6 +338,7 @@ function loadAfishaProxies() {
 }
 
 const args = parseArgs(process.argv);
+if (args.resultsFile) RESULTS_FILE = path.resolve(__dirname, args.resultsFile);
 const afishaProxies = args.direct ? [] : loadAfishaProxies();
 let contacts = loadContacts(args.contactsFile);
 if (Array.isArray(args.contactsSlice) && args.contactsSlice.length === 2) {
@@ -719,7 +720,7 @@ while (true) {
         void notifyOps({
           subject: `${spectacleFor(sid)}: 429 / капча на сессии ${sid}`,
           text: [
-            'Снайпер Кабалы поймал лимит Афиши (429/капча).',
+            `Снайпер «${spectacleFor(sid)}» поймал лимит Афиши (429/капча).`,
             `Сессия: ${sid}`,
             `Время МСК: ${t}`,
             `Ошибка: ${a.error || '—'}`,
