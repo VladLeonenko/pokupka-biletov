@@ -1,3 +1,4 @@
+import { numberInk, rowCaption, visibleLabels } from './hallSeatLabels';
 import { expect, it } from 'vitest';
 import { capSvgIntrinsicRasterSize } from './svgNativeSeatLayout';
 import { seatFocusBounds, seatGaps, spacedSeatRadius, sectorTints, compactHallEdge, allowSeatPins, gridSeatPosition, hallSeatPins } from './hallSeatPins';
@@ -97,4 +98,23 @@ it('limits radii by the closest available neighbour across cell boundaries', () 
   }
   expect(spacedSeatRadius(6,8,36,false)).toBe(8);
   expect(spacedSeatRadius(10,5,Infinity,false)).toBe(10);
+});
+
+it('labels zoomed seats using the offer at the same position, without guessing missing numbers', () => {
+  const box = { width: 400, height: 300, x: -100, y: 0, w: 1000, h: 500 };
+  const seat = { sector: 'А', row: '10', seat: '12', xPct: 20, yPct: 30 };
+  const offer = { ...seat, seat: '14', color: '#ff6b00' };
+  const plan = [seat, { ...seat, xPct: 5 }, { ...seat, xPct: 25, seat: '0' }];
+  expect(visibleLabels(plan, [{ ...offer, sector: "Сектор А" }], box)[0].sector).toBe(seat.sector);
+  expect(visibleLabels(plan, [offer], box)).toEqual([{ ...offer, x: 100, y: 150, radius: 15 }]);
+  expect(visibleLabels([seat, { ...seat, xPct: 21 }], [offer], box)).toEqual([]);
+  const pair = visibleLabels([], [offer, { ...offer, seat: '13', xPct: 22.5 }], box);
+  expect(pair.map(p => p.radius)).toEqual([10, 10]);
+});
+
+it('keeps row suffixes, omits placeholders and contrasts digits with the price color', () => {
+  expect(rowCaption('ряд 7А')).toBe('Ряд 7А');
+  for (const row of ['', '-', '0', 'Без ряда']) expect(rowCaption(row)).toBe('');
+  expect(numberInk('#ff6b00')).toBe('#111827');
+  expect(numberInk('#194790')).toBe('#fff');
 });

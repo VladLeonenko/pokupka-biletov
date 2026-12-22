@@ -1,3 +1,4 @@
+import { drawSeatLabels, type SeatLabel } from '../../utils/hallSeatLabels';
 import { SeatPin } from './SeatPin';
 import { compactHallEdge, gridSeatPosition, hallSeatPins, paintSectorTints, PIN_LIMIT, seatFocusBounds, seatGaps, sectorTints, spacedSeatRadius } from '../../utils/hallSeatPins';
 import { PREORDER_TERMS } from '@/utils/nutcrackerPreorder';
@@ -2770,7 +2771,7 @@ export function TicketHallInteractiveBlock({
     const style: React.CSSProperties = {
       transform: `matrix(${zoom}, 0, 0, ${zoom}, ${pan.x}, ${pan.y})`,
       transformOrigin: '0 0',
-      transition: isMapDragging || stadiumCanvasEnabled ? 'none' : undefined,
+      transition: isMapDragging || stadiumCanvasEnabled || (showSeatPins && mapZoomed) ? 'none' : undefined,
     };
     /**
      * Стадион: фиксируем CSS-ширину слоя (не театр — там viewBox ~150–800,
@@ -2788,6 +2789,8 @@ export function TicketHallInteractiveBlock({
     return style;
   }, [
     isMapDragging,
+    showSeatPins,
+    mapZoomed,
     layoutJson,
     pan.x,
     pan.y,
@@ -2899,8 +2902,37 @@ export function TicketHallInteractiveBlock({
    */
   const skipTheaterDomSeatButtons = theaterSvgSeatCanvas && isMhtChekhovHall;
 
+  const numberSeats = showSeatPins && mapZoomed && !prepaidNutcracker &&
+    !pbiletCategoryCheckout && !hallPreviewSectorCheckout && !seatSelectionDisabled;
+  const numberOverlay = numberSeats && !stadiumCanvasEnabled;
+  const saleLabels = useMemo(() => {
+    const labels: SeatLabel[] = [];
+    if (!numberSeats) return labels;
+    if (useSvgNative) {
+      for (const p of visibleNativePlacements) {
+        if (p.previewOnly || !p.offerId || !seatPassesPriceFilter(p.priceKey)) continue;
+        labels.push({xPct:p.xPct, yPct:p.yPct, sector:p.sectorLabel, row:p.rowLabel, seat:p.seat,
+          color:colorForSeat(p.priceKey), selected:selectedSeatKeySet.has(p.key)});
+      }
+    } else {
+      sorted.forEach((row,i) => {
+        if (!row.Id || !Array.isArray(row.SeatList)) return;
+        const price = getPriceKey(row);
+        if (!seatPassesPriceFilter(price)) return;
+        const count = row.SeatList.length;
+        row.SeatList.forEach((seat,j) => labels.push({
+          ...gridSeatPosition(overlay,numRows,maxSeatsInAnyRow,i,count,j),
+          sector:String(row.Sector ?? ''), row:String(row.Row ?? ''), seat:String(seat), color:colorForSeat(price),
+          selected:selectedSeatKeySet.has(selectionSeatKey(row.Id,row.Row,seat)),
+        }));
+      });
+    }
+    return labels;
+  }, [numberSeats, useSvgNative, visibleNativePlacements, seatPassesPriceFilter, selectedSeatKeySet,
+    colorForSeat, sorted, getPriceKey, overlay, numRows, maxSeatsInAnyRow]);
+
   useEffect(() => {
-    if (!useCanvasCompositing) return;
+    if (!useCanvasCompositing && !numberOverlay) return;
     const canvas = canvasRef.current;
     const viewport = viewportRef.current;
     if (!canvas || !viewport) return;
@@ -2926,6 +2958,12 @@ export function TicketHallInteractiveBlock({
       if (!ctx) return;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, width, height);
+      const drawNumbers = () => drawSeatLabels(ctx, useSvgNative ? nativeSeats : [], saleLabels,
+        {width,height,x:box.left,y:box.top,w:box.screenW,h:box.screenH});
+      if (numberOverlay) {
+        drawNumbers();
+        return;
+      }
       /** Иначе вокруг SVG-подложки остаётся белая рамка поверх hallViewportBackground. */
       ctx.fillStyle = hallViewportBackground || '#fff';
       ctx.fillRect(0, 0, width, height);
@@ -3157,6 +3195,7 @@ export function TicketHallInteractiveBlock({
           drawStadiumSellable(seat);
         }
       }
+      if (numberSeats) drawNumbers();
     });
 
     return () => cancelAnimationFrame(frame);
@@ -3179,6 +3218,10 @@ export function TicketHallInteractiveBlock({
     selectedSeatKeySet,
     skipDuplicateInteractiveDotsOnCanvas,
     minSaleRadius,
+    numberSeats,
+    numberOverlay,
+    saleLabels,
+    useSvgNative,
     seatGap,
     tintGroups,
     svgViewBox,
@@ -3294,7 +3337,9 @@ export function TicketHallInteractiveBlock({
         role="presentation"
       >
         <div ref={hoverProbeRef} className={styles.hoverProbeAnchor} aria-hidden="true" />
-        {stadiumCanvasEnabled ? <canvas ref={canvasRef} className={styles.stadiumCanvas} aria-hidden="true" /> : null}
+        {stadiumCanvasEnabled || numberOverlay ? (
+          <canvas ref={canvasRef} className={styles.stadiumCanvas} style={numberOverlay ? {zIndex:2} : undefined} aria-hidden="true" />
+        ) : null}
         <div ref={panInnerRef} className={styles.panInner}>
           <div
             ref={layersRef}
@@ -3748,7 +3793,12 @@ export function TicketHallInteractiveBlock({
                           type="button"
                           data-seat-dot="true"
                           className={`${styles.seatDot} ${active ? styles.seatDotOn : ''}`}
-                          style={{ left: `${xPct}%`, top: `${yPct}%`, '--seat-accent': bg } as React.CSSProperties}
+                          style={{
+                            left: `${xPct}%`, top: `${yPct}%`, '--seat-accent': bg,
+                            transform: numberOverlay && zoom > 2
+                              ? `translate(-50%, -50%) scale(${2 / zoom})`
+                              : undefined,
+                          } as React.CSSProperties}
                           aria-label={`${row.Sector ?? ''} · ряд ${row.Row ?? ''} · место ${seat} · ${pk} ₽`}
                           onPointerDown={(ev) => {
                             ev.stopPropagation();

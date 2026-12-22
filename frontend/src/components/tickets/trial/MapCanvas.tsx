@@ -1,3 +1,4 @@
+import { drawSeatLabels, type SeatLabel } from '@/utils/hallSeatLabels';
 import { SeatPin } from '../SeatPin';
 import { hallSeatPins, PIN_LIMIT } from '@/utils/hallSeatPins';
 import {useEffect,useRef,useState} from 'react';
@@ -5,7 +6,7 @@ import {drawHistorical} from './historical';
 import type {Item} from './choices';
 import css from './trial.module.css';
 
-type Plan={seats:{xPct:number;yPct:number}[];hallMapLabels?:{x:number;y:number;text:string}[];sectorMode:{sectors:{label:string;path:string}[]}};
+type Plan={seats:SeatLabel[];hallMapLabels?:{x:number;y:number;text:string}[];sectorMode:{sectors:{label:string;path:string}[]}};
 type Props={showSeatPins?:boolean;plan:Plan;historical:boolean;items:Item[];selected:string[];picks:Item[];onPick:(item:Item)=>void;fallback:()=>void;focus:{items:Item[]}|null};
 type Point={x:number;y:number};
 const distance=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -89,6 +90,14 @@ export function MapCanvas(props:Props){
             ctx.fillText(s.seat.seat,X(s.x),Y(s.y));
           }
         }
+      }
+      if (!big && live.current.showSeatPins && k > fit * 1.01) {
+        const labels = items.flatMap(s => s.seat ? [{
+          xPct:s.x/2.31, yPct:s.y/2.41, sector:s.label, row:s.seat.row, seat:s.seat.seat,
+          color:selected.includes(s.id)?'#ff4e18':picks.some(p=>p.id===s.id)?'#194790':'#78a7ee',
+          selected:selected.includes(s.id),
+        }] : []);
+        drawSeatLabels(ctx,plan.seats,labels,{width:w,height:h,x:X(0),y:Y(0),w:231*k,h:241*k});
       }
       if(k>fit*1.25){
         const scale=Math.min(68/width,66/height);
