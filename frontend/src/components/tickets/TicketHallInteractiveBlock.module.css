@@ -1646,3 +1646,26 @@
     width: calc(100% - 18px);
   }
 }
+
+.circusPin {
+  position: absolute;
+  z-index: 31;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 2px solid white;
+  border-radius: 24px;
+  background: #c83d09;
+  color: white;
+  box-shadow: 0 2px 10px #67220040;
+  font: 700 14px/1.2 system-ui, sans-serif;
+  white-space: nowrap;
+  cursor: zoom-in;
+}
+
+.circusPin:hover,
+.circusPin:focus-visible {
+  background: #a83106;
+}

@@ -2593,6 +2593,27 @@ export function TicketHallInteractiveBlock({
     [activePriceKeySet],
   );
 
+  // On the 3287-seat circus plan a pair can occupy just three screen pixels.
+  const sparseCircusSeats = useMemo(() => {
+    if (!isGreatCircus || seatSelectionDisabled || hallPreviewSectorCheckout) return [];
+    const seats = visibleNativePlacements.filter(p => p.offerId && !p.previewOnly && seatPassesPriceFilter(p.priceKey));
+    return seats.length <= 12 ? seats : [];
+  }, [isGreatCircus, seatSelectionDisabled, hallPreviewSectorCheckout, visibleNativePlacements, seatPassesPriceFilter]);
+
+  const circusPin = useMemo(() => {
+    if (mapZoomed || !sparseCircusSeats.length) return null;
+    const xs = sparseCircusSeats.map(p => p.xPct);
+    const ys = sparseCircusSeats.map(p => p.yPct);
+    // Only group seats that fit together even at 8x. Keep distant offers separate.
+    if (Math.max(...xs) - Math.min(...xs) > 6 || Math.max(...ys) - Math.min(...ys) > 6) return null;
+    const count = xs.length;
+    return {
+      x: (Math.min(...xs) + Math.max(...xs)) / 2,
+      y: (Math.min(...ys) + Math.max(...ys)) / 2,
+      label: count + (count === 1 ? ' место' : count <= 4 ? ' места' : ' мест'),
+    };
+  }, [mapZoomed, sparseCircusSeats]);
+
   const denseBackgroundHall = backgroundSeatCoordinates.length >= 8000 || useHallBackgroundRaster;
   const skipDuplicateInteractiveDotsOnCanvas =
     uniformHallSeatAppearance && denseBackgroundHall && useCanvasCompositing;
@@ -2943,7 +2964,8 @@ export function TicketHallInteractiveBlock({
           const sy = y + (seat.yPct / 100) * h;
           if (sx < -16 || sy < -16 || sx > width + 16 || sy > height + 16) return;
           const highlight = isOwnHighlightSeat(seat, ownHighlightPriceKey);
-          const r = numberedRadius ? Math.max(active ? 3 : 2.4, active ? rActive : rIdle) : active ? rActive : rIdle;
+          const baseRadius = numberedRadius ? Math.max(active ? 3 : 2.4, active ? rActive : rIdle) : active ? rActive : rIdle;
+          const r = sparseCircusSeats.length ? Math.max(baseRadius, active ? 7 : 5) : baseRadius;
           const fill = colorForSeat(seat.priceKey);
           ctx.save();
           ctx.beginPath();
@@ -3056,6 +3078,7 @@ export function TicketHallInteractiveBlock({
     selectedSeatKeysSig,
     selectedSeatKeySet,
     skipDuplicateInteractiveDotsOnCanvas,
+    sparseCircusSeats,
     isMhtChekhovHall,
     preferLayoutSeatPositions,
     theaterSpacingSvg,
@@ -3612,6 +3635,35 @@ export function TicketHallInteractiveBlock({
                     });
                   })}
             </div>
+            {circusPin && (
+              <button
+                type="button"
+                className={styles.circusPin}
+                style={{
+                  left: `clamp(${58 / zoom}px, ${circusPin.x}%, calc(100% - ${58 / zoom}px))`,
+                  top: `clamp(${24 / zoom}px, ${circusPin.y}%, calc(100% - ${24 / zoom}px))`,
+                  transform: `translate(-50%, -50%) scale(${1 / zoom})`,
+                }}
+                aria-label={`Показать ${circusPin.label}`}
+                onPointerDown={ev => ev.stopPropagation()}
+                onClick={() => {
+                  const base = getLayerBase();
+                  const vp = viewportRef.current;
+                  if (!base || !vp) return;
+                  const target = Math.min(maxZoom, fitZoom * 8);
+                  applyCamera(target, {
+                    x: vp.clientWidth / 2 - base.x - base.width * circusPin.x / 100 * target,
+                    y: vp.clientHeight / 2 - base.y - base.height * circusPin.y / 100 * target,
+                  });
+                }}
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+                  <circle cx="10" cy="10" r="7" />
+                  <path d="M15 15l6 6M7 10h6M10 7v6" />
+                </svg>
+                {circusPin.label}
+              </button>
+            )}
           </div>
           {selectedSectorSummary && sectorPanelCollapsed && !useCategoryQtyUi ? (
             <button
