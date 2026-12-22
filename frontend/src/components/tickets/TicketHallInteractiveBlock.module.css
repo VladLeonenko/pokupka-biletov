@@ -1666,17 +1666,14 @@ button.seatPin.seatPin {
   cursor: zoom-in;
 }
 
-.seatPin::before {
+.seatPin[data-local-tint]::before {
   content: '';
   position: absolute;
-  inset: 3px;
-  border: 2px solid currentColor;
-  border-radius: inherit;
-  background: color-mix(in srgb, currentColor 9%, transparent);
-  box-shadow: 0 0 0 2px white, 0 0 0 7px color-mix(in srgb, currentColor 15%, transparent);
+  inset: -10px;
+  background: radial-gradient(ellipse, color-mix(in srgb, currentColor 22%, transparent), transparent 70%);
 }
 
-.seatPin:hover::before,
-.seatPin:focus-visible::before {
-  background: color-mix(in srgb, currentColor 20%, transparent);
+.seatPin:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
 }

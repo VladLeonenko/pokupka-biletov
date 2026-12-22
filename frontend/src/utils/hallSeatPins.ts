@@ -53,3 +53,56 @@ export function hallSeatPins<T extends Position>(seats: T[], width: number, heig
   }
   return pins;
 }
+
+// Resolve by the rendered coordinates, never by similar-looking sector names.
+// Leave ambiguous overlaps and points outside the plan unpainted.
+export function sectorTints<T>(
+  seats: (Position & {color: string})[],
+  paths: T[],
+  box: { minX: number; minY: number; width: number; height: number },
+  contains: (path: T, x: number, y: number) => boolean,
+) {
+  const groups = new Map<T, {x: number; y: number; color: string}[]>();
+  if (seats.length > PIN_LIMIT) return groups;
+  for (const seat of seats) {
+    const x = box.minX + box.width * seat.xPct / 100;
+    const y = box.minY + box.height * seat.yPct / 100;
+    const hits = paths.filter(path => contains(path, x, y));
+    if (hits.length !== 1) continue;
+    const points = groups.get(hits[0]) ?? [];
+    points.push({x, y, color: seat.color});
+    groups.set(hits[0], points);
+  }
+  return groups;
+}
+
+export function paintSectorTints(
+  ctx: CanvasRenderingContext2D,
+  groups: ReturnType<typeof sectorTints<Path2D>>,
+  scale: number,
+) {
+  for (const [path, points] of groups) {
+    ctx.save();
+    ctx.clip(path);
+    const colors = new Set(points.map(p => p.color));
+    ctx.fillStyle = colors.size === 1 ? points[0].color : '#9285d9';
+    ctx.globalAlpha = colors.size === 1 ? 0.15 : 0.09;
+    ctx.fill(path);
+    // Keep the exact price color on the dots. Fade the tint towards the aisle.
+    const radius = 108 / scale;
+    const painted: typeof points = [];
+    for (const point of points) {
+      if (painted.some(p => p.color === point.color &&
+        Math.hypot(p.x - point.x, p.y - point.y) < radius / 2)) continue;
+      const {x, y, color} = point;
+      const wash = ctx.createRadialGradient(x, y, 0, x, y, radius);
+      wash.addColorStop(0, color);
+      wash.addColorStop(1, /^#[0-9a-f]{6}$/i.test(color) ? color + '00' : 'transparent');
+      ctx.fillStyle = wash;
+      ctx.globalAlpha = 0.19;
+      ctx.fill(path);
+      painted.push(point);
+    }
+    ctx.restore();
+  }
+}

@@ -1,5 +1,5 @@
 import { SeatPin } from './SeatPin';
-import { compactHallEdge, gridSeatPosition, hallSeatPins, PIN_LIMIT } from '../../utils/hallSeatPins';
+import { compactHallEdge, gridSeatPosition, hallSeatPins, paintSectorTints, PIN_LIMIT, sectorTints } from '../../utils/hallSeatPins';
 import { PREORDER_TERMS } from '@/utils/nutcrackerPreorder';
 import {Fallback,useExperiment} from './trial/experiment';
 import { lazy,Suspense,useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -2837,6 +2837,22 @@ export function TicketHallInteractiveBlock({
     hallSeatPins(sparseSeats, fitSize.width, fitSize.height),
     [mapZoomed, selectedSectorSummary, sparseSeats, fitSize]);
 
+  const tintGeometry = useMemo(() => {
+    if (!highlightFew || !useCanvasCompositing || !sectorMode.enabled || !useSvgNative ||
+        isMhtChekhovHall || isStadiumScaleHallLayout(layoutJson) || typeof Path2D === 'undefined') return null;
+    const probe = document.createElement('canvas').getContext('2d');
+    if (!probe) return null;
+    const paths = sectorMode.sectors.flatMap(sector =>
+      sector.path && !isZoneOnlySector(sector.label) ? [new Path2D(sector.path)] : []);
+    return { probe, paths };
+  }, [highlightFew, useCanvasCompositing, sectorMode, useSvgNative, isMhtChekhovHall, layoutJson, isZoneOnlySector]);
+
+  const tintGroups = useMemo(() => {
+    if (!seatPins.length || !tintGeometry) return null;
+    return sectorTints(sparseSeats, tintGeometry.paths, svgViewBox,
+      (path, x, y) => tintGeometry.probe.isPointInPath(path, x, y));
+  }, [seatPins, tintGeometry, sparseSeats, svgViewBox]);
+
   const selectedSeatKeysSig = useMemo(
     () => [...selectedSeatKeySet].join('|'),
     [selectedSeatKeySet],
@@ -2896,6 +2912,15 @@ export function TicketHallInteractiveBlock({
         ctx.save();
         ctx.filter = zoom > fitZoom + 0.01 ? CANVAS_ZOOMED_BACKDROP_FILTER : 'none';
         ctx.drawImage(img, x, y, w, h);
+        ctx.restore();
+      }
+
+      if (tintGroups?.size && w > 0 && h > 0) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(w / svgViewBox.width, h / svgViewBox.height);
+        ctx.translate(-svgViewBox.minX, -svgViewBox.minY);
+        paintSectorTints(ctx, tintGroups, w / svgViewBox.width);
         ctx.restore();
       }
 
@@ -3004,6 +3029,11 @@ export function TicketHallInteractiveBlock({
           ctx.fillStyle = fill;
           ctx.arc(sx, sy, r, 0, Math.PI * 2);
           ctx.fill();
+          if (tintGroups?.size && !active && !seat.previewOnly) {
+            ctx.lineWidth = 1.4;
+            ctx.strokeStyle = '#fff';
+            ctx.stroke();
+          }
           if (highlight && !active) {
             strokeOwnBestRing(ctx, sx, sy, r);
           }
@@ -3065,6 +3095,11 @@ export function TicketHallInteractiveBlock({
           ctx.fillStyle = fill;
           ctx.arc(sx, sy, r, 0, Math.PI * 2);
           ctx.fill();
+          if (tintGroups?.size && !active && !seat.previewOnly) {
+            ctx.lineWidth = 1.4;
+            ctx.strokeStyle = '#fff';
+            ctx.stroke();
+          }
           if (highlight && !active) {
             strokeOwnBestRing(ctx, sx, sy, r);
           }
@@ -3113,6 +3148,8 @@ export function TicketHallInteractiveBlock({
     selectedSeatKeySet,
     skipDuplicateInteractiveDotsOnCanvas,
     minSaleRadius,
+    tintGroups,
+    svgViewBox,
     isMhtChekhovHall,
     preferLayoutSeatPositions,
     theaterSpacingSvg,
@@ -3687,6 +3724,7 @@ export function TicketHallInteractiveBlock({
               <SeatPin
                 key={`${pin.x}:${pin.y}`}
                 pin={pin}
+                sectorTinted={Boolean(tintGroups?.size)}
                 width={fitSize.width}
                 height={fitSize.height}
                 zoom={zoom}

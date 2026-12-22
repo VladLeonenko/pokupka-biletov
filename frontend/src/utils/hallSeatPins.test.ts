@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { capSvgIntrinsicRasterSize } from './svgNativeSeatLayout';
-import { compactHallEdge, allowSeatPins, gridSeatPosition, hallSeatPins } from './hallSeatPins';
+import { sectorTints, compactHallEdge, allowSeatPins, gridSeatPosition, hallSeatPins } from './hallSeatPins';
 
 it('protects Bolshoi venues, canonical stage aliases and Nutcracker', () => {
   for (const id of ['bolshoi-new-stage', 'bolshoi-historical-stage', 'ГАБТ', 'Камерная сцена Большого театра',
@@ -60,4 +60,19 @@ it('increases SVG resolution without changing inner geometry or unscaled views',
   expect(capSvgIntrinsicRasterSize(src)).toBe(src);
   const fixed = '<svg width="300" height="150"></svg>';
   expect(capSvgIntrinsicRasterSize(fixed, undefined, 2048)).toBe(fixed);
+});
+
+it('tints only sectors containing actual seats in a shifted viewBox', () => {
+  const seats = [{ ...point(25), color: '#f60' }, { ...point(75), color: '#27f' }];
+  const box = {minX:-30, minY:10, width:200, height:100};
+  const paths = [0, 100, 200];
+  const hit = (left: number, x: number, y: number) => x >= left && x < left + 90 && y === 60;
+  const groups = sectorTints(seats, paths, box, hit);
+  expect([...groups.keys()]).toEqual([0,100]);
+  expect(groups.get(0)).toEqual([{x:20, y:60, color:'#f60'}]);
+  expect([...sectorTints(seats.slice(1), paths, box, hit).keys()]).toEqual([100]);
+  expect(sectorTints([], paths, box, hit).size).toBe(0);
+  expect(sectorTints(Array(5).fill(seats[0]), paths, box, hit).size).toBe(0);
+  expect(sectorTints(seats, paths, box, () => true).size).toBe(0);
+  expect(sectorTints(seats, paths, box, () => false).size).toBe(0);
 });

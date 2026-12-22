@@ -6,14 +6,16 @@ type Props = {
   width: number;
   height: number;
   zoom?: number;
+  sectorTinted?: boolean;
   onClick: () => void;
 };
 
-export function SeatPin({pin, width, height, zoom = 1, onClick}: Props) {
+export function SeatPin({pin, width, height, zoom = 1, sectorTinted, onClick}: Props) {
   return (
     <button
       type="button"
       className={styles.seatPin}
+      data-local-tint={sectorTinted ? undefined : true}
       style={{
         left: `${100 * pin.x / width}%`,
         top: `${100 * pin.y / height}%`,
