@@ -469,7 +469,7 @@ export function SniperDesk() {
       {monitors === null ? <CircularProgress size={22} /> : (
         <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 1.5 }}>
           {shows.map((m) => (
-            <BotCard key={m.name} m={m} busy={busyBot === m.name} extra={m.name.startsWith('sniper-monitor') && m.name !== 'sniper-monitor-wowcup' ? kabalaLine : ''} onAction={botAction} />
+            <BotCard key={m.name} m={m} busy={busyBot === m.name} extra={m.name === 'sniper-monitor' ? kabalaLine : ''} onAction={botAction} />
           ))}
         </Box>
       )}
