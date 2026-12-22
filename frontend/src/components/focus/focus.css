@@ -1,0 +1,925 @@
+.pcFocus * {
+  box-sizing: border-box;
+}
+.pcFocus {
+  margin: 0;
+  --bg: #f5f6fa;
+  --card: #fff;
+  --ink: #1a2134;
+  --muted: #69738a;
+  --line: #e6e9f1;
+  --soft: #f4f5f9;
+  --brand: #5c50db;
+  --accentWash: #efedff;
+  --green: #10866b;
+  --red: #cf534a;
+  --blue: #3573d4;
+  --orange: #b76910;
+  --side: #191c30;
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    370 14px/1.45 PcGeo,
+    Arial,
+    sans-serif;
+  letter-spacing: -0.15px;
+}
+.pcFocus.dark {
+  color-scheme: dark;
+  --bg: #101320;
+  --card: #1b2032;
+  --ink: #eef0fb;
+  --muted: #a5afc7;
+  --line: #2c344b;
+  --soft: #262d43;
+  --brand: #ac9fff;
+  --accentWash: #332f55;
+  --green: #52d1af;
+  --red: #ff9187;
+  --blue: #83b9ff;
+  --orange: #ffc077;
+  --side: #141829;
+}
+.pcFocus button:where(:not(.MuiButtonBase-root)),
+.pcFocus input {
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+}
+.pcFocus button:where(:not(.MuiButtonBase-root)) {
+  background: none;
+  border: 0;
+  cursor: pointer;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+  transition:
+    background 0.16s,
+    color 0.16s;
+}
+.pcFocus button:where(:not(.MuiButtonBase-root)):focus-visible,
+.pcFocus input:focus-visible {
+  outline: 3px solid #b58000;
+  outline-offset: 2px;
+}
+.pcFocus svg:where(:not(.MuiSvgIcon-root)) {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+.pcFocus b,
+.pcFocus strong,
+.pcFocus h1,
+.pcFocus h2,
+.pcFocus h3 {
+  font-weight: 580;
+}
+.pcFocus h1,
+.pcFocus h2,
+.pcFocus h3,
+.pcFocus p {
+  margin: 0;
+}
+.pcFocus h1 {
+  font-size: 35px;
+  letter-spacing: -1.45px;
+  line-height: 1.15;
+}
+.pcFocus h2 {
+  font-size: 19px;
+  letter-spacing: -0.65px;
+}
+.pcFocus h3 {
+  font-size: 15px;
+}
+.pcFocus small,
+.pcFocus .sub {
+  color: var(--muted);
+  font-size: 12px;
+}
+.pcFocus .pf-flex {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.pcFocus .pf-end {
+  margin-left: auto;
+}
+.pcFocus .pf-ico {
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  color: var(--muted);
+  position: relative;
+  flex-shrink: 0;
+}
+.pcFocus .pf-ico:hover {
+  background: var(--soft);
+  color: var(--ink);
+}
+.pcFocus .pf-ico svg {
+  width: 19px;
+}
+.pcFocus .pf-mob {
+  display: none;
+}
+.pcFocus aside {
+  background: var(--side);
+  color: #c6cce1;
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: 248px;
+  display: flex;
+  flex-direction: column;
+  padding: 0 15px 19px;
+  overflow: auto;
+  z-index: 5;
+  scrollbar-width: thin;
+}
+.pcFocus .pf-logo {
+  padding: 27px 11px 33px;
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.9px;
+  color: white;
+  gap: 10px;
+}
+.pcFocus .pf-logo .pf-brand {
+  font-size: clamp(24px, 2.1vw, 32px);
+  letter-spacing: -0.075em;
+  font-weight: 720;
+  line-height: 1;
+  gap: 0;
+  color: #faf9f6;
+}
+.pcFocus .pf-brand span,
+.pcFocus .pf-gold {
+  color: #ffbb00;
+}
+.pcFocus .pf-section {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 1.42px;
+  color: #929ab6;
+  padding: 0 14px;
+  margin: 0 0 11px;
+  font-weight: 520;
+}
+.pcFocus .pf-nav {
+  width: 100%;
+  padding: 0 13px;
+  height: 45px;
+  border-radius: 10px;
+  font-size: 14px;
+  gap: 13px;
+  margin: 2px 0;
+  flex-shrink: 0;
+}
+.pcFocus .pf-nav:hover,
+.pcFocus .pf-subnav button:hover {
+  background: #ffffff0d;
+  color: white;
+}
+.pcFocus .pf-nav.pf-active {
+  background: #6658e9;
+  color: white;
+  font-weight: 520;
+}
+.pcFocus .pf-nav .pf-end {
+  width: 16px;
+  transition: transform 0.22s;
+}
+.pcFocus .pf-nav[aria-expanded="true"] .pf-end {
+  transform: rotate(90deg);
+}
+.pcFocus .pf-subnav {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition:
+    grid-template-rows 0.24s,
+    visibility 0.24s;
+}
+.pcFocus .pf-subnav > div {
+  overflow: hidden;
+}
+.pcFocus .pf-subnav.open {
+  grid-template-rows: 1fr;
+  visibility: visible;
+}
+.pcFocus .pf-subnav button {
+  display: flex;
+  font-size: 13px;
+  padding: 8px 8px 8px 45px;
+  width: 100%;
+  border-radius: 8px;
+}
+.pcFocus .pf-sep {
+  border-top: 1px solid #ffffff17;
+  margin: 23px 10px;
+}
+.pcFocus .pf-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+.pcFocus .pf-nav .pf-dot {
+  margin: 0 6px;
+}
+.pcFocus .pf-bottom {
+  margin-top: auto;
+  padding-top: 35px;
+}
+.pcFocus .pf-who {
+  padding: 19px 8px 0;
+  margin-top: 12px;
+  border-top: 1px solid #ffffff18;
+  gap: 10px;
+}
+.pcFocus .pf-who b {
+  color: #fff;
+  font-size: 13px;
+  display: block;
+}
+.pcFocus .pf-who small {
+  color: #99a3c0;
+  font-size: 11px;
+}
+.pcFocus .pf-avatar {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  color: #302458;
+  background: #d6ceff;
+  font-size: 13px;
+  font-weight: 600;
+}
+.pcWorkspace {
+  margin-left: 248px;
+}
+.pcFocus .pf-top {
+  height: 71px;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+  padding: 0 3.2%;
+  gap: 16px;
+}
+.pcFocus .pf-top b {
+  font-size: 13px;
+}
+.pcFocus .pf-top .pf-site {
+  font-size: 13px;
+  color: var(--muted);
+}
+.pcFocus .pf-site svg {
+  width: 15px;
+}
+.pcFocus .pf-search {
+  background: var(--soft);
+  height: 37px;
+  width: min(30vw, 320px);
+  border-radius: 10px;
+  color: var(--muted);
+  padding: 0 11px;
+  font-size: 13px;
+}
+.pcFocus .pf-search svg {
+  width: 17px;
+}
+.pcFocus kbd {
+  font: inherit;
+  font-size: 11px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 2px 5px;
+  background: var(--card);
+}
+.pcFocus .muted {
+  color: var(--muted);
+}
+.pcFocus .detail {
+  margin-top: 22px;
+}
+.pcFocus .note {
+  font-size: 11px;
+  text-align: center;
+  margin-top: 24px;
+  color: var(--muted);
+}
+.pcFocus .finish {
+  color: var(--green);
+}
+@media (max-width: 1210px) {
+  .pcFocus aside {
+    width: 218px;
+    padding-inline: 10px;
+  }
+  .pcFocus .pf-nav {
+    gap: 9px;
+    font-size: 13px;
+  }
+  .pcWorkspace {
+    margin-left: 218px;
+  }
+}
+@media (max-width: 1050px) {
+  .pcFocus aside {
+    transform: translateX(-105%);
+    width: 254px;
+    transition: transform 0.24s;
+  }
+  .pcFocus.show aside {
+    transform: none;
+  }
+  .pcWorkspace {
+    margin: 0;
+  }
+  .pcFocus .pf-mob {
+    display: inline-flex;
+  }
+  .pcFocus .pf-top {
+    height: 60px;
+  }
+  .pcFocus .pf-top .pf-site {
+    display: none;
+  }
+}
+@media (max-width: 820px) {
+  .pcFocus .pf-top .pf-flex {
+    gap: 4px;
+  }
+}
+@media (max-width: 640px) {
+  .pcFocus .pf-top {
+    gap: 7px;
+    padding: 0 13px;
+  }
+  .pcFocus .pf-search {
+    background: none;
+    width: 34px;
+    padding: 8px;
+  }
+  .pcFocus .pf-search span,
+  .pcFocus kbd,
+  .pcFocus .pf-top .sub {
+    display: none;
+  }
+  .pcFocus h1 {
+    font-size: 29px;
+  }
+  .pcFocus h2 {
+    font-size: 17px;
+  }
+  .pcFocus .pf-flex {
+    gap: 8px;
+  }
+  .pcFocus .pf-top .pf-site {
+    display: none;
+  }
+  .pcFocus .pf-logo .pf-ico {
+    color: white;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pcFocus * {
+    transition: none !important;
+  }
+}
+.pcFocus .pf-nav {
+  letter-spacing: -0.3px;
+}
+.pcFocus .pf-nav .pf-end {
+  margin-left: auto;
+}
+@media (min-width: 1211px) {
+  .pcFocus aside {
+    width: 266px;
+  }
+  .pcWorkspace {
+    margin-left: 266px;
+  }
+  .pcFocus .pf-nav {
+    padding-inline: 11px;
+    gap: 10px;
+    font-size: 13.6px;
+  }
+}
+@media (max-width: 640px) {
+  .pcFocus .pf-top {
+    gap: 4px;
+  }
+  .pcFocus .pf-mob .pf-ico,
+  .pcFocus .pf-top .pf-ico {
+    width: 32px;
+  }
+  .pcFocus .pf-top .pf-flex {
+    gap: 1px;
+  }
+}
+.pcFocus,
+.pcInterior {
+  --ink: #20201e;
+  --muted: #69665f;
+  --line: #3c30151a;
+  --brand: #815300;
+  --accentWash: #ffbd0029;
+  --side: #191918;
+  --film: #ffffffac;
+  --rim: #fffffff5;
+  --shadow: 0 12px 40px #5a41100a;
+  --card: #fffefb;
+  --soft: #9075300c;
+  --orange: #9a5200;
+  background:
+    radial-gradient(ellipse at 23% 10%, #ffda7890, transparent 43%),
+    radial-gradient(ellipse at 96% 58%, #f2c26759, transparent 49%),
+    linear-gradient(126deg, #fffefa, #f8f6f1 65%, #f1ede5);
+  background-attachment: fixed;
+}
+.pcFocus.dark,
+.pcInterior.dark {
+  --ink: #faf9f6;
+  --muted: #bcb9b2;
+  --line: #ffefc81e;
+  --brand: #ffc734;
+  --accentWash: #ffbc001f;
+  --side: #101010;
+  --film: #222221b5;
+  --rim: #ffffff21;
+  --shadow: 0 14px 36px #00000017;
+  --card: #262624;
+  --soft: #ffffff0b;
+  background:
+    radial-gradient(ellipse at 23% 12%, #bc791539, transparent 45%),
+    radial-gradient(ellipse at 93% 63%, #ce8e1420, transparent 50%),
+    linear-gradient(130deg, #171716, #111112 70%, #1d1b18);
+  background-attachment: fixed;
+}
+.pcFocus aside {
+  background:
+    linear-gradient(170deg, #ffffff03 20%, #8070ee0d 62%, transparent),
+    var(--side);
+  box-shadow: 8px 0 42px #23234708;
+  padding-top: 3px;
+  scrollbar-width: none;
+  transition:
+    width 0.26s,
+    transform 0.24s;
+}
+.pcFocus .pf-logo {
+  padding: 27px 12px 38px;
+}
+.pcFocus .pf-nav {
+  height: 44px;
+  white-space: nowrap;
+  letter-spacing: -0.25px;
+}
+.pcFocus .pf-nav.pf-active {
+  background: linear-gradient(118deg, #7967f8, #5a48d2);
+  box-shadow:
+    inset 0 1px 0 #ffffff35,
+    0 5px 16px #4732bc22;
+}
+.pcFocus .pf-nav.pf-active {
+  box-shadow:
+    inset 0 1px 0 #ffffff30,
+    0 5px 25px #5544dd30;
+}
+.pcFocus .pf-nav svg {
+  width: 19px;
+}
+.pcFocus .pf-avatar {
+  background: linear-gradient(145deg, #ffe6d6, #ccbcff);
+}
+.pcFocus .pf-section {
+  font-size: 10px;
+  font-weight: 450;
+  white-space: nowrap;
+}
+.pcFocus .pf-top {
+  background: transparent;
+  border-bottom: 1px solid var(--line);
+  height: 68px;
+  gap: 14px;
+  padding: 0 3.7%;
+}
+.pcFocus .pf-search {
+  background: var(--film);
+  border: 1px solid var(--rim);
+  border-radius: 13px;
+  width: min(28vw, 288px);
+  height: 38px;
+}
+.pcFocus .pf-top .pf-ico {
+  color: var(--ink);
+}
+.pcFocus .pf-top .pf-ico:hover {
+  background: var(--film);
+}
+.pcFocus .pf-top b {
+  font-weight: 460;
+}
+.pcFocus .pf-top .pf-flex {
+  gap: 7px;
+}
+.pcFocus #todo {
+  padding-bottom: 7px;
+}
+.pcWorkspace {
+  transition: margin-left 0.26s;
+}
+.pcFocus .pf-quickIcon {
+  display: none;
+}
+@media (min-width: 1051px) {
+  .pcFocus aside {
+    width: 260px;
+    padding-inline: 16px;
+  }
+  .pcWorkspace {
+    margin-left: 260px;
+  }
+  .pcFocus .pf-nav {
+    font-size: 13.5px;
+    gap: 10px;
+    padding-inline: 10px;
+  }
+  .pcFocus.compact aside {
+    width: 86px;
+    padding-inline: 14px;
+    align-items: center;
+  }
+  .pcMini .pcWorkspace {
+    margin-left: 86px;
+  }
+  .pcFocus.compact .pf-nav {
+    font-size: 0;
+    gap: 0;
+    justify-content: center;
+    width: 47px;
+    height: 46px;
+  }
+  .pcFocus.compact .pf-nav .pf-end,
+  .pcFocus.compact .pf-nav .pf-dot,
+  .pcFocus.compact .pf-section,
+  .pcFocus.compact .pf-who > div + div,
+  .pcFocus.compact .pf-subnav,
+  .pcFocus.compact .pf-logo span {
+    display: none;
+  }
+  .pcFocus.compact .pf-nav svg,
+  .pcFocus.compact .pf-quickIcon {
+    display: inline-flex;
+    width: 21px;
+    height: 21px;
+  }
+  .pcFocus.compact .pf-logo {
+    font-size: 0;
+    gap: 0;
+    padding: 27px 0 36px;
+  }
+  .pcFocus.compact .pf-sep {
+    width: 36px;
+    margin: 17px 0;
+  }
+  .pcFocus.compact .pf-bottom {
+    display: grid;
+    justify-items: center;
+  }
+  .pcFocus.compact .pf-who {
+    margin-top: 14px;
+    padding: 20px 4px 0;
+  }
+}
+@media (min-width: 1051px) and (max-width: 1210px) {
+  .pcFocus aside {
+    width: 236px;
+    padding-inline: 11px;
+  }
+  .pcWorkspace {
+    margin-left: 236px;
+  }
+  .pcFocus .pf-nav {
+    font-size: 13px;
+    gap: 7px;
+  }
+}
+@media (max-width: 1050px) {
+  .pcFocus .pf-nav {
+    font-size: 13px;
+  }
+}
+@media (max-width: 640px) {
+  .pcFocus .pf-top {
+    height: 58px;
+    gap: 6px;
+  }
+  .pcFocus .pf-search {
+    width: 34px;
+    background: none;
+    border: none;
+  }
+  .pcFocus .pf-top .pf-flex {
+    gap: 1px;
+  }
+}
+@font-face {
+  font-family: PcGeo;
+  src: url("/fonts/geologica-cyrillic.woff2");
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0400-052F;
+}
+@font-face {
+  font-family: PcGeo;
+  src: url("/fonts/geologica-latin.woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+.pcFocus .pcGroup,
+.pcFocus .pf-sep,
+.pcFocus .pf-section,
+.pcFocus .pf-bottom {
+  flex-shrink: 0;
+}
+.pcFocus .pcPair {
+  display: flex;
+  align-items: center;
+}
+.pcFocus .pcPair button:first-child {
+  padding-left: 30px;
+}
+.pcFocus .pcPair .pf-pin {
+  padding: 7px;
+  width: 32px;
+  flex-shrink: 0;
+}
+.pcFocus .pf-pin[aria-pressed="true"],
+.pcFocus button[aria-current="page"] {
+  color: #fff;
+  background: #ffffff14;
+}
+.pcFocus .pf-quick span:nth-of-type(2),
+.pcFocus .pf-who b,
+.pcFocus .pf-site {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pcFocus .pf-who > div + div {
+  min-width: 0;
+}
+.pcFocus aside {
+  z-index: 1101;
+}
+.pcFocus.show aside {
+  position: relative;
+  height: 100dvh;
+}
+.pcBar {
+  position: sticky;
+  top: 0;
+  z-index: 1100;
+}
+.pcFocus .pcError {
+  padding: 12px;
+  color: var(--red);
+}
+.pcFocus .pcBody {
+  min-height: calc(100vh - 68px);
+}
+@media (max-width: 1050px) {
+  .pcWorkspace {
+    margin-left: 0;
+  }
+}
+@media (max-width: 640px) {
+  .pcFocus .pf-top {
+    padding: 0 10px;
+  }
+  .pcFocus .pf-search {
+    margin-left: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pcWorkspace {
+    transition: none;
+  }
+}
+/* The public stylesheet imposes typography and vertical margins on all sections. */
+.pcFocus,
+.pcFocus :is(h1, h2, h3) {
+  font-family: PcGeo, Arial, sans-serif !important;
+}
+.pcFocus :is(h1, h2, h3) {
+  font-weight: 580 !important;
+}
+.pcFocus .pf-quickIcon {
+  flex-shrink: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes pf-enter {
+    from {
+      opacity: 0;
+      transform: translateY(3px);
+    }
+  }
+}
+
+/* Only the administrator workspace uses these surfaces. Keep generic Focus
+   button and SVG rules away from editors, charts and embedded previews. */
+.pcInterior {
+  color: var(--ink);
+  font-family: PcGeo, Arial, sans-serif !important;
+  min-height: calc(100dvh - 68px);
+  padding: clamp(20px, 2.2vw, 34px) 3.7% 48px;
+}
+.pcInterior :is(h1, h2, h3, h4, h5, h6).MuiTypography-root {
+  font-family: PcGeo, Arial, sans-serif !important;
+  font-weight: 580 !important;
+  line-height: 1.25 !important;
+}
+body[data-admin]
+  main.pcInterior
+  .MuiPaper-root:not(
+    .MuiAlert-root,
+    .MuiSnackbarContent-root,
+    .MuiAppBar-root,
+    .MuiDrawer-paper,
+    .MuiAccordion-root
+  ) {
+  background-color: var(--film) !important;
+  border: 1px solid var(--rim) !important;
+  box-shadow: var(--shadow);
+  border-radius: 20px !important;
+}
+.pcInterior .MuiPaper-root > .MuiTabs-root:only-child {
+  background: transparent;
+  box-shadow: none;
+}
+.pcInterior .MuiTableContainer-root {
+  scrollbar-width: thin;
+}
+.pcInterior .MuiTable-root .MuiTableRow-hover:hover {
+  background-color: color-mix(in srgb, var(--brand) 6%, transparent);
+}
+.pcInterior .MuiBox-root:has(> .MuiTypography-h4:first-child) {
+  flex-wrap: wrap;
+  row-gap: 12px;
+}
+.pcInterior .MuiTab-root.Mui-selected {
+  color: var(--brand) !important;
+}
+.pcInterior .MuiButton-root.MuiButton-containedPrimary:not(.Mui-disabled) {
+  color: #191815 !important;
+}
+.pcInterior .MuiButton-root:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: -2px;
+}
+@media (max-width: 640px) {
+  .pcInterior {
+    padding: 20px 12px 36px;
+    min-height: calc(100dvh - 58px);
+  }
+  .pcInterior .MuiTableCell-root {
+    padding: 12px 10px;
+  }
+  .pcInterior .MuiTabs-root .MuiTab-root {
+    padding-inline: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pcInterior .MuiButtonBase-root,
+  .pcInterior .MuiPaper-root {
+    transition: none !important;
+  }
+}
+/* The global dark skin replaces every chip background, even for status badges. */
+.pcInterior.dark .MuiChip-filled:not(.MuiChip-colorDefault) {
+  color: #ffe3a3;
+  background-color: #ffbb0026 !important;
+}
+.pcInterior.dark .MuiChip-filled.MuiChip-colorSuccess {
+  color: #81edc7;
+  background-color: #36c59c22 !important;
+}
+.pcInterior.dark .MuiChip-filled.MuiChip-colorError {
+  color: #ffb6b5;
+  background-color: #ff817522 !important;
+}
+.pcInterior.dark .MuiChip-filled.MuiChip-colorWarning {
+  color: #ffcf94;
+  background-color: #ffa95b22 !important;
+}
+.pcInterior.dark .MuiChip-filled.MuiChip-colorInfo {
+  color: #a7d3ff;
+  background-color: #6aafff22 !important;
+}
+
+.pcFocus aside {
+  background:
+    linear-gradient(155deg, #ffffff06, transparent 42%, #ffbd0006), var(--side);
+  color: #dad9d4;
+  box-shadow: 6px 0 34px #2017000c;
+}
+.pcFocus .pf-section,
+.pcFocus .pf-who small {
+  color: #aaa8a1;
+}
+.pcFocus .pf-nav.pf-active,
+.pcInterior .MuiButton-root.MuiButton-containedPrimary:not(.Mui-disabled) {
+  background: linear-gradient(114deg, #ffcf42, #ffbb00 70%, #ffb300) !important;
+  color: #191815 !important;
+  box-shadow:
+    inset 0 1px 0 #ffffff60,
+    0 5px 16px #ab740015 !important;
+  font-weight: 560;
+}
+.pcFocus .pf-avatar {
+  background: linear-gradient(145deg, #fff0be, #ffc537);
+  color: #312409;
+}
+.pcFocus button[aria-current="page"] {
+  color: #ffe0a2;
+  background: #ffca3912;
+}
+.pcInterior .MuiPaper-root {
+  backdrop-filter: blur(28px) saturate(130%);
+  -webkit-backdrop-filter: blur(28px) saturate(130%);
+}
+.pcInterior {
+  color: var(--ink) !important;
+}
+.pcInterior .MuiTypography-colorTextSecondary,
+.pcInterior .MuiInputLabel-root,
+.pcInterior .MuiTab-root,
+.pcInterior .MuiTableCell-head {
+  color: var(--muted) !important;
+}
+.pcInterior .MuiTabs-root {
+  background: #ffffff6b;
+  box-shadow: inset 0 0 0 1px #63430012;
+}
+.pcInterior.dark .MuiTabs-root {
+  background: #ffffff08;
+  box-shadow: inset 0 0 0 1px #ffffff12;
+}
+.pcInterior .MuiTabs-root .MuiTab-root.Mui-selected {
+  background: var(--accentWash) !important;
+  color: var(--brand) !important;
+}
+.pcInterior .MuiButton-outlinedPrimary,
+.pcInterior .MuiButton-textPrimary,
+.pcInterior .MuiIconButton-colorPrimary,
+.pcInterior .MuiCheckbox-colorPrimary.Mui-checked {
+  color: var(--brand) !important;
+}
+.pcInterior .MuiButton-outlinedPrimary,
+.pcInterior .MuiOutlinedInput-notchedOutline {
+  border-color: #77603532 !important;
+}
+.pcInterior.dark .MuiButton-outlinedPrimary,
+.pcInterior.dark .MuiOutlinedInput-notchedOutline {
+  border-color: #ffffff30 !important;
+}
+.pcInterior .MuiTableCell-root {
+  border-color: var(--line) !important;
+}
+.pcInterior .MuiTableCell-head {
+  background: #f8f5ed;
+}
+.pcInterior.dark .MuiTableCell-head {
+  background: #2c2b27;
+}
+.pcInterior .MuiChip-colorPrimary {
+  background: var(--accentWash) !important;
+  color: var(--brand) !important;
+}
+.pcInterior .MuiFab-primary {
+  color: #171717;
+  background: #ffbb00;
+}
+.pcInterior .MuiAlert-standardInfo {
+  background: #ffffff70 !important;
+  color: var(--ink) !important;
+}
+.pcInterior.dark .MuiAlert-standardInfo {
+  background: #ffffff08 !important;
+}
+.pcInterior .MuiAlert-standardInfo .MuiAlert-icon {
+  color: var(--brand);
+}

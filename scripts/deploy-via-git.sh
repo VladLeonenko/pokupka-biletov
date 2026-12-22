@@ -38,8 +38,9 @@ python3 scripts/release-storage.py prepare
 
 # Chat, seating or venue copy release. Run after a fast-forward to the reviewed main commit.
 # Keep the current site live while building. No migrations, seeds or monitor restarts.
-if [[ "${2:-}" == "--chat-only" || "${2:-}" == "--halls-only" || "${2:-}" == "--venue-copy-only" || "${2:-}" == "--funnel-only" ]]; then
+if [[ "${2:-}" == "--admin-only" || "${2:-}" == "--chat-only" || "${2:-}" == "--halls-only" || "${2:-}" == "--venue-copy-only" || "${2:-}" == "--funnel-only" ]]; then
   scope=chat
+  if [[ "$2" == "--admin-only" ]]; then scope=admin; fi
   if [[ "$2" == "--funnel-only" ]]; then scope=funnel; fi
   if [[ "$2" == "--halls-only" ]]; then scope=halls; fi
   if [[ "$2" == "--venue-copy-only" ]]; then scope=venue-copy; fi
@@ -50,6 +51,14 @@ if [[ "${2:-}" == "--chat-only" || "${2:-}" == "--halls-only" || "${2:-}" == "--
   test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
   git merge-base --is-ancestor "$base" HEAD
   while IFS= read -r file; do
+    if [[ "$scope" == admin ]]; then
+      case "$file" in
+        frontend/src/components/layout/AppLayout.tsx|frontend/src/components/focus/*|frontend/public/fonts/geologica-*.woff2|frontend/public/fonts/Geologica-OFL.txt|scripts/deploy-via-git.sh) ;;
+        *) echo "Unexpected release file: $file"; exit 1 ;;
+      esac
+      git diff --quiet HEAD -- "$file"
+      continue
+    fi
     if [[ "$scope" == funnel ]]; then
       case "$file" in
         backend/analytics/funnel.js|backend/analytics/funnel.sql|backend/analytics/funnel.test.js|backend/routes/biletTicketCheckout.js|backend/routes/metrics.js|backend/routes/productAnalytics.js|\
@@ -96,7 +105,7 @@ if [[ "${2:-}" == "--chat-only" || "${2:-}" == "--halls-only" || "${2:-}" == "--
     node --check backend/lib/venue-program.js
     node --check backend/lib/ticket-ssr-html.js
     node --check backend/middleware/seoRenderer.js
-  else
+  elif [[ "$scope" == chat ]]; then
     node --test backend/scripts/ticket-consultant.test.mjs
   fi
   stage=$(mktemp -d "/var/lib/biletvsem-releases/$scope-XXXXXXXX")
