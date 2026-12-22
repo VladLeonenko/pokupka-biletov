@@ -119,13 +119,13 @@ it('keeps row suffixes, omits placeholders and contrasts digits with the price c
   expect(numberInk('#194790')).toBe('#fff');
 });
 
-it('prints only bookable seat numbers and a bare number for their row', () => {
+it('prints bookable seat numbers and a bare row number without connecting seats', () => {
   const box = { width: 400, height: 300, x: 0, y: 0, w: 400, h: 300 };
   const seat = { sector: 'А', row: 'Ряд 9', seat: '12', xPct: 50, yPct: 50, color: '#ff6b00' };
   const plan = [seat, { ...seat, xPct: 60, seat: '13' }, { ...seat, yPct: 70, row: '10' }];
   const printed: string[] = [];
   const ctx = {
-    save() {}, restore() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {},
+    save() {}, restore() {}, beginPath() {}, stroke() {},
     fill() {}, arc() {}, strokeText() {}, measureText: () => ({ width: 10 }),
     fillText: (value: string) => printed.push(value),
   } as unknown as CanvasRenderingContext2D;

@@ -83,17 +83,6 @@ export function drawSeatLabels(ctx: CanvasRenderingContext2D, plan: SeatLabel[],
     const ys = points.map(p=>p.y);
     const vertical = Math.max(...ys)-Math.min(...ys) > Math.max(...xs)-Math.min(...xs);
     points.sort((a,b) => vertical ? a.y-b.y : a.x-b.x);
-    if (offers.length <= 4) {
-      ctx.lineWidth = 1.5;
-      ctx.strokeStyle = '#9bacc6';
-      ctx.beginPath();
-      points.forEach((p,i) => {
-        const prev = points[i-1];
-        if (!prev || Math.hypot(p.x-prev.x,p.y-prev.y)>110) ctx.moveTo(p.x,p.y);
-        else ctx.lineTo(p.x,p.y);
-      });
-      ctx.stroke();
-    }
     const caption = rowCaption(points[0].row);
     const w = Math.ceil(ctx.measureText(caption).width)+4;
     for (const side of [-1,1]) {
