@@ -1,3 +1,4 @@
+import { registerCard, ticketEvent } from '@/utils/ticketFunnel';
 import {
   createContext,
   useCallback,
@@ -153,6 +154,7 @@ export function TicketCartProvider({ children }: { children: ReactNode }) {
 
   const ensureSeatHold = useCallback(
     async (snapshot: TicketCartSnapshot): Promise<boolean> => {
+      registerCard(snapshot.repertoireId, snapshot.eventTitle, snapshot.venueLabel);
       setReserveError(null);
       const selectionKey = buildTicketSelectionKey({
         offerId: snapshot.offerId,
@@ -195,6 +197,7 @@ export function TicketCartProvider({ children }: { children: ReactNode }) {
         return true;
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Не удалось забронировать места';
+        ticketEvent(snapshot.repertoireId, 'reserve_error');
         setReserveError(msg);
         return false;
       } finally {
@@ -227,6 +230,7 @@ export function TicketCartProvider({ children }: { children: ReactNode }) {
     const id = window.setTimeout(() => {
       void releaseSeatHold();
       setPurchaseOpen(false);
+      ticketEvent(hold.repertoireId, 'hold_expired');
       setReserveError('Время брони истекло — выберите места снова');
     }, ms + 50);
     return () => clearTimeout(id);

@@ -1,3 +1,4 @@
+import { registerCard, ticketEvent, watchPicker } from '@/utils/ticketFunnel';
 import { NUTCRACKER_ID, PREORDER_TERMS } from '@/utils/nutcrackerPreorder';
 import {
   lazy,
@@ -846,7 +847,10 @@ export function TicketCheckoutPage() {
   const confirmOnly = pendingNumbers.length > 0 && !listableOffers.some(o => (o.EventDateTime ?? '_') === selectedSessionKey);
   const confirmationDate = pendingNumbers.length && selectedSessionKey && selectedSessionKey !== '_'
     ? sessionDate(selectedSessionKey).toLocaleString('ru-RU', {timeZone:'Europe/Moscow'}) : '';
-  const setSelectedSessionKey = setUserSessionKey;
+  const setSelectedSessionKey = (next: string) => {
+    if (next !== selectedSessionKey) ticketEvent(repertoireId, 'session_selected');
+    setUserSessionKey(next);
+  };
   const [mapDialogOpen, setMapDialogOpen] = useState(false);
   const [scheduleCollapsed, setScheduleCollapsed] = useState(false);
   const [offerId, setOfferId] = useState<string | null>(null);
@@ -937,6 +941,7 @@ export function TicketCheckoutPage() {
   }, []);
 
   const toggleSeat = (oid: string, seat: string, available: string[]) => {
+    if (offerId !== oid || !seats.includes(seat)) ticketEvent(repertoireId, 'seat_selected');
     setMapSelectedSeats([]);
     if (offerId !== oid) {
       setOfferId(oid);
@@ -959,10 +964,11 @@ export function TicketCheckoutPage() {
       clearCart();
       return;
     }
+    ticketEvent(repertoireId, 'seat_selected');
     const primaryOfferId = details[0].offerId;
     setOfferId(primaryOfferId);
     setSeats(details.filter((d) => d.offerId === primaryOfferId).map((d) => d.seat));
-  }, [clearCart, setPurchaseOpen]);
+  }, [clearCart, setPurchaseOpen, repertoireId]);
 
   const submitTicketRequest = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -991,6 +997,7 @@ export function TicketCheckoutPage() {
         pageUrl: typeof window !== 'undefined' ? window.location.href : '',
         source: pendingNumbers.length ? 'ticket_seat_confirmation' : zonePreorderHall && offers.length > 0 ? 'ticket_zone_preorder' : 'ticket_empty_offers',
       });
+      ticketEvent(repertoireId, 'no_ticket_submit', true);
       reachMetrikaGoal('no_ticket_submit', {
         repertoire_id: repertoireId || undefined,
         event_title: displayTitle,
@@ -1827,7 +1834,7 @@ export function TicketCheckoutPage() {
     setMapSelectedSeats([]);
     setPurchaseOpen(false);
     clearCart();
-  }, [clearCart, setPurchaseOpen]);
+  }, [clearCart, setPurchaseOpen, repertoireId]);
 
   const navigateToPlacesList = useCallback(() => {
     setMapDialogOpen(false);
@@ -1905,8 +1912,22 @@ export function TicketCheckoutPage() {
   }, [canonicalTicketPath, searchStrForCanonical]);
 
   useEffect(() => {
-    if (!displayTitle) return;
-    const key = `${repertoireId || 'no-rep'}::${displayTitle}`;
+    registerCard(repertoireId, displayTitle, mergedVenue);
+    ticketEvent(repertoireId, 'view_event_page', true);
+    if (new URLSearchParams(location.search).get('payment') === 'failed') ticketEvent(repertoireId, 'payment_return_failed');
+    return watchPicker(repertoireId);
+  }, [repertoireId, displayTitle, mergedVenue, location.search, isLoading]);
+
+  useEffect(() => {
+    if (!repertoireId || !displayTitle) return;
+    if (pageError) ticketEvent(repertoireId, 'offers_error');
+    else if (!pageFetching && !waitingForOffers && (requestOnly || noOffersAfterFetch)) ticketEvent(repertoireId, 'no_tickets');
+    if (mapFailure && !mapFetching) ticketEvent(repertoireId, 'map_error');
+  }, [repertoireId, displayTitle, pageError, pageFetching, waitingForOffers, requestOnly, noOffersAfterFetch, mapFailure, mapFetching]);
+
+  useEffect(() => {
+    if (!displayTitle || !repertoireId) return;
+    const key = repertoireId;
     if (viewedGoalKeyRef.current === key) return;
     reachMetrikaGoal('view_event_page', {
       repertoire_id: repertoireId || undefined,
@@ -2153,6 +2174,7 @@ export function TicketCheckoutPage() {
                     className={styles.heroSelectBtn}
                     onClick={(event) => {
                       event.preventDefault();
+                      if (!requestOnly) ticketEvent(repertoireId, 'picker_click');
                       setSeatPickKey(location.key);
                     }}
                     onKeyDown={(event) => {
@@ -2755,7 +2777,7 @@ export function TicketCheckoutPage() {
                                   <Button variant="outlined" aria-label="Убрать билет" disabled={!active || !seats.length}
                                     onClick={() => toggleSeat(oid,seats[seats.length-1],seatList)}>−</Button>
                                   <span aria-live="polite">Билетов · {active ? seats.length : 0}</span>
-                                  <Button variant="outlined" aria-label="Добавить билет"
+                                  <Button variant="outlined" aria-label="Добавить билет" data-ticket-seat=""
                                     disabled={active && seatList.every(n=>seats.includes(n))}
                                     onClick={() => {
                                       const next = seatList.find(n=>!active || !seats.includes(n));
@@ -2773,7 +2795,7 @@ export function TicketCheckoutPage() {
                                   const selected = active && seats.includes(seat);
                                   return (
                                     <button
-                                      key={seat}
+                                      key={seat} data-ticket-seat=""
                                       type="button"
                                       className={`${styles.seatBtn} ${selected ? styles.seatBtnOn : ''}`}
                                       style={{
@@ -2876,7 +2898,7 @@ export function TicketCheckoutPage() {
                                     const selected = active && seats.includes(seat);
                                     return (
                                       <button
-                                        key={seat}
+                                        key={seat} data-ticket-seat=""
                                         type="button"
                                         className={`${styles.seatBtn} ${selected ? styles.seatBtnOn : ''}`}
                                         style={{

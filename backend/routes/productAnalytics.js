@@ -1,3 +1,4 @@
+import { recordEvent } from '../analytics/funnel.js';
 import express from 'express';
 import pool from '../db.js';
 import { optionalAuth, requireAuth } from '../middleware/auth.js';
@@ -6,6 +7,15 @@ const router = express.Router();
 
 // Трекинг публичный, просмотр требует авторизации
 router.use(optionalAuth);
+
+router.post('/ticket-event', async (req, res) => {
+  try {
+    if (!req.is('application/json') || req.get('sec-fetch-site') === 'cross-site') return res.sendStatus(400);
+    res.sendStatus(await recordEvent(pool, req.body || {}) ? 204 : 400);
+  } catch {
+    res.sendStatus(503);
+  }
+});
 
 // Записать событие аналитики
 router.post('/track', async (req, res) => {

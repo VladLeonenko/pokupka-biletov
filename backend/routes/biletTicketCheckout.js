@@ -1,3 +1,4 @@
+import { validVisit } from '../analytics/funnel.js';
 import pool from '../db.js';
 import { GetbiletValidationError, GetbiletUpstreamError, getGetbiletConfig } from '../services/getbiletClient.js';
 import {
@@ -269,6 +270,7 @@ export function registerBiletTicketCheckoutRoutes(router, { optionalAuth }) {
 
       const paymentMeta = {
         ticketCheckout: true,
+        ticketVisit: validVisit(req.body?.ticketVisit) ? req.body.ticketVisit : undefined,
         deferPartnerBooking: true,
         eventTitle,
         venueLabel: venueLabel || undefined,
@@ -463,11 +465,14 @@ export async function handleTbankEacqNotification(req, res) {
         await pool.query(
           `UPDATE orders SET
             payment_status = 'failed',
+            payment_metadata = CASE WHEN payment_metadata ? 'ticketVisit'
+              THEN payment_metadata || jsonb_build_object('ticketFailure', $3::text)
+              ELSE payment_metadata END,
             status = CASE WHEN status = 'pending' THEN 'cancelled' ELSE status END,
             external_payment_id = COALESCE($2::text, external_payment_id),
             updated_at = NOW()
            WHERE order_number = $1 AND payment_status <> 'paid'`,
-          [orderNumber, body.PaymentId != null ? String(body.PaymentId) : null]
+          [orderNumber, body.PaymentId != null ? String(body.PaymentId) : null, status]
         );
       }
       return res.status(200).send('OK');

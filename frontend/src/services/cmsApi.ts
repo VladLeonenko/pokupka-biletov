@@ -1949,3 +1949,16 @@ export async function analyzeProducts(products: ProductItem[], promotions: Promo
 }
 
 
+
+export type FunnelRow = {
+  slug: string; device: string; channel: string; reached: number; n: number; outcome: string;
+  lead: boolean; changed: boolean; clicked: boolean; map_seen: boolean;
+};
+
+export async function getTicketFunnel(params: Record<string, string | undefined>) {
+  const q = new URLSearchParams();
+  for (const [k,v] of Object.entries(params)) if (v) q.set(k,v);
+  const res = await doFetch(`${getApiBaseUrl()}/api/metrics/ticket-funnel?${q}`);
+  if (!res.ok) throw new Error('Воронка недоступна');
+  return res.json() as Promise<{ from: string; to: string; rows: FunnelRow[] }>;
+}

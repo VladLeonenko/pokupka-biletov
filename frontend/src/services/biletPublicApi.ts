@@ -1437,6 +1437,7 @@ export async function claimPromoPopup(body: {
 }
 
 export type BiletCheckoutPayload = {
+  ticketVisit?: string;
   offerId: string;
   seats: string[];
   offerSelections?: Array<{ offerId: string; seats: string[] }>;
@@ -1507,7 +1508,7 @@ export async function checkoutBiletTickets(payload: BiletCheckoutPayload): Promi
   };
   if (!res.ok) {
     const msg = data.message || data.error || `HTTP ${res.status}`;
-    throw new Error(msg);
+    throw Object.assign(new Error(msg), { checkoutCode: data.error });
   }
   return data as { ok: boolean; paymentUrl?: string; orderNumber?: string };
 }

@@ -1,3 +1,4 @@
+import { funnelReport } from '../analytics/funnel.js';
 import express from 'express';
 import pool from '../db.js';
 
@@ -125,7 +126,7 @@ function rangeDays(n) {
 }
 
 function ymd(d) {
-  return d.toISOString().slice(0, 10);
+  return [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-');
 }
 
 function startOfDay(d) {
@@ -184,10 +185,10 @@ function resolveMetrikaDates({ period = '30d', date1, date2 } = {}) {
   const presets = {
     today: ['today', 'today'],
     yesterday: ['yesterday', 'yesterday'],
-    '7d': ['7daysAgo', 'today'],
-    '14d': ['14daysAgo', 'today'],
-    '30d': ['30daysAgo', 'today'],
-    '90d': ['90daysAgo', 'today'],
+    '7d': ['6daysAgo', 'today'],
+    '14d': ['13daysAgo', 'today'],
+    '30d': ['29daysAgo', 'today'],
+    '90d': ['89daysAgo', 'today'],
   };
   if (presets[p]) {
     return { date1: presets[p][0], date2: presets[p][1], period: p };
@@ -608,21 +609,22 @@ async function fetchYandexUncached({ token, counter, date1, date2, period }) {
 
     // Цели из Management API → reaches / conversionRate
     const goalDefs = Array.isArray(goalsListRes?.goals) ? goalsListRes.goals : [];
-    const activeGoals = goalDefs.filter((g) => g?.id != null).slice(0, 10);
+    const activeGoals = goalDefs.filter((g) => g?.id != null);
 
     let goals = [];
-    if (activeGoals.length) {
-      const metrics = activeGoals
+    for (let i = 0; i < activeGoals.length; i += 9) {
+      const batch = activeGoals.slice(i, i + 9);
+      const metrics = batch
         .map((g) => `ym:s:goal${g.id}reaches,ym:s:goal${g.id}conversionRate`)
         .join(',');
       const goalsStat = await metrikaGet(base, headers, { ...common, metrics });
       const gTotals = totalsRow(goalsStat);
-      goals = activeGoals.map((g, i) => ({
+      goals.push(...batch.map((g, i) => ({
         id: g.id,
         name: g.name || `Цель ${g.id}`,
         reaches: gTotals[i * 2] ?? 0,
         conversionRate: gTotals[i * 2 + 1] ?? 0,
-      }));
+      })));
     }
 
     return {
@@ -899,6 +901,17 @@ router.get('/page-traffic', async (req, res) => {
     res.json({ path: pathFilter, counterId: creds.counter, rows });
   } catch (e) {
     res.status(500).json({ error: e.message });
+  }
+});
+
+router.get('/ticket-funnel', async (req, res) => {
+  try {
+    const { date1, date2 } = resolveMetrikaDates(req.query);
+    const from = ymd(parseMetrikaDate(date1));
+    const to = ymd(parseMetrikaDate(date2));
+    res.set('Cache-Control', 'no-store').json({ from, to, rows: await funnelReport(pool, from, to) });
+  } catch {
+    res.sendStatus(503);
   }
 });
 

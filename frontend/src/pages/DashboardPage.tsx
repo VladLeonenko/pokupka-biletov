@@ -1,3 +1,4 @@
+import { TicketFunnel } from './TicketFunnel';
 import { useMemo, useState } from 'react';
 import {
   Grid,
@@ -832,6 +833,8 @@ function AdminMetricsDashboard() {
           <Typography color="text.secondary">Загрузка отчётов…</Typography>
         </Grid>
       )}
+
+      <Grid item xs={12}><TicketFunnel params={queryParams} /></Grid>
 
       {visible.kpi && summary && (
         <Grid item xs={12}>

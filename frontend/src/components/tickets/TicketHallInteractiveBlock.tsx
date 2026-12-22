@@ -3158,7 +3158,7 @@ export function TicketHallInteractiveBlock({
       </div>
 
       <div
-        ref={viewportRef}
+        ref={viewportRef} data-ticket-map=""
         className={`${styles.viewport}${hallViewportBackground ? ` ${styles.viewportCustomBg}` : ''}`}
         style={hallViewportStyle}
         onPointerDown={onPointerDownPan}

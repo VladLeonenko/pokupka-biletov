@@ -1,3 +1,4 @@
+import { registerCard, ticketEvent, ticketVisit } from '@/utils/ticketFunnel';
 import { NUTCRACKER_ID, PREORDER_TERMS } from '@/utils/nutcrackerPreorder';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Box, Button, CircularProgress, Dialog, DialogContent, IconButton, TextField, FormControlLabel, Checkbox } from '@mui/material';
@@ -97,6 +98,13 @@ export function TicketPurchaseDialog({
     setHoldExpired(!isTicketHoldActive(hold));
   }, [open, hold]);
 
+  useEffect(() => {
+    if (!open) return;
+    registerCard(repertoireId, eventTitle, venueLabel);
+    ticketEvent(repertoireId, 'add_to_cart', true);
+    if (holdExpired) ticketEvent(repertoireId, 'hold_expired');
+  }, [open, repertoireId, eventTitle, venueLabel, holdExpired]);
+
   const base = useMemo(
     () => (Number.isFinite(baseTotalRub) ? Math.max(0, baseTotalRub) : 0),
     [baseTotalRub],
@@ -137,6 +145,7 @@ export function TicketPurchaseDialog({
       })
         .then((r) => {
           if (!r.ok) {
+            ticketEvent(repertoireId, 'promo_error');
             setPromoHint({ ok: false, text: r.error || 'Недоступен' });
             setPromoFinalRub(null);
             setPromoDiscountRub(null);
@@ -161,6 +170,7 @@ export function TicketPurchaseDialog({
     mutationFn: async () => {
       await ensureYmClientId();
       return checkoutBiletTickets({
+        ticketVisit: ticketVisit(repertoireId),
         offerId,
         seats,
         offerSelections,
@@ -187,7 +197,18 @@ export function TicketPurchaseDialog({
         ...referralCheckoutFields(),
       });
     },
+    onError: (error: Error & { checkoutCode?: string }) => {
+      const code = error.checkoutCode;
+      ticketEvent(repertoireId, code === 'not_found' ? 'seats_unavailable'
+        : code === 'payment_not_configured' ? 'payment_init_error'
+        : error instanceof TypeError ? 'network_error' : 'checkout_error');
+    },
     onSuccess: (data) => {
+      if (!data.paymentUrl) {
+        ticketEvent(repertoireId, 'payment_init_error');
+        return;
+      }
+      ticketEvent(repertoireId, 'payment_redirect', true);
       // Не purchase: до банка ещё нет оплаты. Реальная цель — OrderDetailPage при paymentStatus=paid.
       const ref = referralCheckoutFields();
       reachMetrikaGoal('payment_redirect', {
@@ -219,8 +240,9 @@ export function TicketPurchaseDialog({
 
   const handleClose = useCallback(() => {
     if (checkoutMut.isPending) return;
+    ticketEvent(repertoireId, holdExpired ? 'hold_expired' : canSubmit ? 'checkout_closed' : 'form_incomplete');
     onClose();
-  }, [checkoutMut.isPending, onClose]);
+  }, [checkoutMut.isPending, onClose, repertoireId, holdExpired, canSubmit]);
 
   return (
     <Dialog
@@ -463,6 +485,7 @@ export function TicketPurchaseDialog({
           disableElevation
           disabled={!canSubmit || checkoutMut.isPending}
           onClick={() => {
+            ticketEvent(repertoireId, 'checkout_start', true);
             reachMetrikaGoal('checkout_start', {
               repertoire_id: repertoireId || undefined,
               offer_id: offerId || undefined,
