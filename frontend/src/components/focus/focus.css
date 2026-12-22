@@ -1031,3 +1031,74 @@ body[data-admin] main.pcInterior h1.bvTitle {
 }
 .pcInterior .bvActions .bvLinks { margin-bottom: 0; }
 .pcInterior .bvHelp { overflow-wrap: anywhere; }
+
+/* Nested editors and order details */
+.pcInterior .bvPanel,
+.pcInterior .bvSave {
+  padding: clamp(16px, 2vw, 26px);
+  border: 1px solid var(--rim);
+  border-radius: 20px;
+  background: var(--film);
+  box-shadow: var(--shadow);
+  min-width: 0;
+}
+.pcInterior .bvPanel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+body[data-admin] main.pcInterior .bvSubheading {
+  font: 600 18px/1.35 PcGeo, Arial, sans-serif !important;
+  color: var(--ink);
+  text-transform: none;
+  letter-spacing: -.025em;
+  margin: 0;
+  padding: 0;
+}
+.pcInterior .bvPanel .MuiFormControl-root { min-width: 0; }
+.pcInterior .bvPanel .MuiButton-root { justify-self: start; }
+.pcInterior .bvPanel .MuiInputLabel-root,
+.pcInterior .bvPanel .MuiFormHelperText-root { overflow-wrap: anywhere; }
+.pcInterior .bvPanel .MuiFormHelperText-root { margin: 6px 0 0 3px; }
+.pcInterior .bvSave {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  padding: 14px;
+}
+.pcInterior .bvSave .MuiButton-root { min-width: 120px; }
+.pcInterior .bvSeat {
+  border: 1px solid var(--line);
+  border-inline-start: 4px solid #ff692e;
+  border-radius: 12px;
+  padding: 14px;
+}
+.pcInterior .bvOrder .MuiCardContent-root { overflow-wrap: anywhere; }
+.pcInterior .bvFacts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(150px,100%),1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.pcInterior .bvFacts > div {
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--film);
+  box-shadow: var(--shadow);
+  border: 1px solid var(--rim);
+  overflow-wrap: anywhere;
+}
+.pcInterior .bvFacts span { display: block; font-size: 13px; color: var(--muted); }
+.pcInterior .bvFacts strong { font-size: 20px; font-weight: 580; font-variant-numeric: tabular-nums; }
+.pcInterior .bvIdentity > div { min-width: 0; overflow-wrap: anywhere; }
+.pcInterior .bvBoard .MuiPaper-root { overflow-wrap: anywhere; }
+.pcInterior .bvBoard { scrollbar-width: thin; }
+.pcInterior .bvBoard > .MuiPaper-root { border-top: 4px solid var(--stage-color) !important; }
+.pcInterior .bvEditorRow { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.pcInterior .bvEditorRow > * { min-width: 0; }
+@media (max-width: 700px) {
+  .pcInterior .bvSave .MuiButton-root { flex: 1; }
+  .pcInterior .bvPanel .MuiButton-root { justify-self: stretch; }
+  .pcInterior .bvPanel .MuiFormControlLabel-root { margin-right: 0; }
+}

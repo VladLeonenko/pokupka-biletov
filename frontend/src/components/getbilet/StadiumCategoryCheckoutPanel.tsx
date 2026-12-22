@@ -98,8 +98,8 @@ export function StadiumCategoryCheckoutPanel({
   if (!active) return null;
 
   return (
-    <Paper variant="outlined" sx={{ p: 2, bgcolor: 'rgba(255, 78, 24, 0.04)' }}>
-      <Typography variant="subtitle1" sx={{ fontWeight: 800, mb: 0.5 }}>
+    <Paper variant="outlined" sx={{ p: 2, bgcolor: 'action.hover', borderRadius: 3 }}>
+      <Typography variant="subtitle1" color="primary" sx={{ fontWeight: 600, mb: 0.5 }}>
         Стадион: категории Portalbilet
       </Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
@@ -127,7 +127,7 @@ export function StadiumCategoryCheckoutPanel({
         Фото секторов (вид с трибуны)
       </Typography>
       <Box sx={{ overflowX: 'auto', mb: 2 }}>
-        <Table size="small">
+        <Table size="small" sx={{ minWidth: 480 }}>
           <TableHead>
             <TableRow>
               <TableCell>Сектор</TableCell>

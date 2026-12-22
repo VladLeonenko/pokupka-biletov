@@ -1,3 +1,4 @@
+import { orderLabel, paymentLabel } from '@/components/focus/orderLabels';
 import { SectionHeading } from '@/components/focus/Section';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -210,10 +211,10 @@ export default function OrdersAdminPage() {
                   <Typography fontWeight={600}>{formatCents(order.totalCents)}</Typography>
                 </TableCell>
                 <TableCell>
-                  <Chip label={order.status} size="small" color={STATUS_COLORS[order.status] || 'default'} />
+                  <Chip label={orderLabel(order.status)} size="small" color={STATUS_COLORS[order.status] || 'default'} />
                 </TableCell>
                 <TableCell>
-                  <Chip label={order.paymentStatus} size="small" color={order.paymentStatus === 'paid' ? 'success' : 'default'} />
+                  <Chip label={paymentLabel(order.paymentStatus)} size="small" color={order.paymentStatus === 'paid' ? 'success' : 'default'} />
                 </TableCell>
                 <TableCell align="right">
                   <Tooltip title="Открыть заказ">
@@ -221,7 +222,7 @@ export default function OrdersAdminPage() {
                       <OpenInNewIcon fontSize="small" />
                     </IconButton>
                   </Tooltip>
-                  <IconButton size="small" onClick={(e) => setAnchorEl({ el: e.currentTarget, order })}>
+                  <IconButton aria-label="Изменить статус заказа" size="small" onClick={(e) => setAnchorEl({ el: e.currentTarget, order })}>
                     <MoreVertIcon fontSize="small" />
                   </IconButton>
                 </TableCell>
@@ -232,12 +233,16 @@ export default function OrdersAdminPage() {
       </TableContainer>
 
       <Menu
+        MenuListProps={{ 'aria-label': 'Изменить статус заказа' }}
         anchorEl={anchorEl?.el}
         open={!!anchorEl}
         onClose={() => setAnchorEl(null)}
         transformOrigin={{ horizontal: 'right', vertical: 'top' }}
         anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
       >
+        <Typography component="li" role="presentation" sx={{ px: 2, py: 1, color: 'text.secondary', fontSize: 13 }}>
+          Заказ №{anchorEl?.order.orderNumber}
+        </Typography>
         <MenuItem onClick={() => updateMutation.mutate({ orderNumber: anchorEl!.order.orderNumber, status: 'processing' })}>
           В обработке
         </MenuItem>

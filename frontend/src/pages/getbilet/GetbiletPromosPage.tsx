@@ -1,3 +1,4 @@
+import { useAdminConfirm } from '@/components/focus/Confirm';
 import { SectionHeading } from '@/components/focus/Section';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -80,6 +81,7 @@ function fmt(dt: string | null) {
 }
 
 export function GetbiletPromosPage() {
+  const ask = useAdminConfirm();
   const qc = useQueryClient();
   const { showToast } = useToast();
   const { data: rows = [], isLoading, isError, error, refetch } = useQuery({
@@ -222,8 +224,8 @@ export function GetbiletPromosPage() {
                     </IconButton>
                     <IconButton
                       size="small"
-                      onClick={() => {
-                        if (confirm(`Удалить промокод ${r.code}?`)) delMut.mutate(r.id);
+                      onClick={async () => {
+                        if (await ask(`Удалить промокод ${r.code}?`, 'Удалить')) delMut.mutate(r.id);
                       }}
                     >
                       <DeleteIcon fontSize="small" />
@@ -247,54 +249,60 @@ export function GetbiletPromosPage() {
             required
             fullWidth
           />
-          <FormControl fullWidth>
-            <InputLabel>Тип скидки</InputLabel>
-            <Select
-              value={String(form.discount_kind ?? 'percent')}
-              label="Тип скидки"
-              onChange={(e) => setForm((f) => ({ ...f, discount_kind: e.target.value }))}
-            >
-              <MenuItem value="percent">Процент</MenuItem>
-              <MenuItem value="fixed">Фикс (₽)</MenuItem>
-            </Select>
-          </FormControl>
-          <TextField
-            type="number"
-            label="Значение"
-            value={form.discount_value ?? ''}
-            onChange={(e) => setForm((f) => ({ ...f, discount_value: Number(e.target.value) }))}
-            inputProps={{ step: '0.01', min: 0 }}
-            fullWidth
-          />
-          <TextField
-            type="number"
-            label="Макс. использований (всего)"
-            value={form.max_uses_total ?? ''}
-            onChange={(e) => setForm((f) => ({ ...f, max_uses_total: e.target.value }))}
-            helperText="Пусто — без лимита"
-          />
-          <TextField
-            type="number"
-            label="Макс. на одного пользователя"
-            value={form.max_uses_per_user ?? ''}
-            onChange={(e) => setForm((f) => ({ ...f, max_uses_per_user: e.target.value }))}
-          />
-          <TextField
-            type="datetime-local"
-            label="Действует с"
-            value={String(form.valid_from ?? '')}
-            onChange={(e) => setForm((f) => ({ ...f, valid_from: e.target.value }))}
-            InputLabelProps={{ shrink: true }}
-            fullWidth
-          />
-          <TextField
-            type="datetime-local"
-            label="Действует до"
-            value={String(form.valid_until ?? '')}
-            onChange={(e) => setForm((f) => ({ ...f, valid_until: e.target.value }))}
-            InputLabelProps={{ shrink: true }}
-            fullWidth
-          />
+          <div className="bvGroupLabel">Размер скидки</div>
+          <div className="bvFields">
+            <FormControl fullWidth>
+              <InputLabel>Тип скидки</InputLabel>
+              <Select
+                value={String(form.discount_kind ?? 'percent')}
+                label="Тип скидки"
+                onChange={(e) => setForm((f) => ({ ...f, discount_kind: e.target.value }))}
+              >
+                <MenuItem value="percent">Процент</MenuItem>
+                <MenuItem value="fixed">Фикс (₽)</MenuItem>
+              </Select>
+            </FormControl>
+            <TextField
+              type="number"
+              label="Значение"
+              value={form.discount_value ?? ''}
+              onChange={(e) => setForm((f) => ({ ...f, discount_value: Number(e.target.value) }))}
+              inputProps={{ step: '0.01', min: 0 }}
+              fullWidth
+            />
+          </div>
+          <div className="bvGroupLabel">Лимиты и срок действия</div>
+          <div className="bvFields">
+            <TextField
+              type="number"
+              label="Макс. использований (всего)"
+              value={form.max_uses_total ?? ''}
+              onChange={(e) => setForm((f) => ({ ...f, max_uses_total: e.target.value }))}
+              helperText="Пусто — без лимита"
+            />
+            <TextField
+              type="number"
+              label="Макс. на одного пользователя"
+              value={form.max_uses_per_user ?? ''}
+              onChange={(e) => setForm((f) => ({ ...f, max_uses_per_user: e.target.value }))}
+            />
+            <TextField
+              type="datetime-local"
+              label="Действует с"
+              value={String(form.valid_from ?? '')}
+              onChange={(e) => setForm((f) => ({ ...f, valid_from: e.target.value }))}
+              InputLabelProps={{ shrink: true }}
+              fullWidth
+            />
+            <TextField
+              type="datetime-local"
+              label="Действует до"
+              value={String(form.valid_until ?? '')}
+              onChange={(e) => setForm((f) => ({ ...f, valid_until: e.target.value }))}
+              InputLabelProps={{ shrink: true }}
+              fullWidth
+            />
+          </div>
           <TextField
             type="number"
             label="Мин. сумма заказа (₽)"

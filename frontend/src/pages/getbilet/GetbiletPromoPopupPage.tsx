@@ -151,6 +151,7 @@ export function GetbiletPromoPopupPage() {
 
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1fr) 32%' }, gap: 2, alignItems: 'start' }}>
       <Paper sx={{ p: 2.5 }}>
+        <Typography variant="h6" sx={{ mb: 2 }}>Текст предложения</Typography>
         <FormControlLabel
           control={
             <Switch
@@ -185,6 +186,7 @@ export function GetbiletPromoPopupPage() {
           onChange={(e) => setForm((f) => ({ ...f, cta_label: e.target.value }))}
           sx={{ mb: 2 }}
         />
+        <Typography variant="h6" sx={{ mb: 2 }}>Скидка и время показа</Typography>
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2, mb: 2 }}>
           <TextField
             label="Скидка %"
@@ -193,7 +195,7 @@ export function GetbiletPromoPopupPage() {
             onChange={(e) => setForm((f) => ({ ...f, discount_value: Number(e.target.value) }))}
           />
           <TextField
-            label="TTL, минут"
+            label="Срок действия, минут"
             type="number"
             value={form.ttl_minutes}
             onChange={(e) => setForm((f) => ({ ...f, ttl_minutes: Number(e.target.value) }))}
@@ -213,10 +215,11 @@ export function GetbiletPromoPopupPage() {
             onChange={(e) => setForm((f) => ({ ...f, delay_ms: Number(e.target.value) }))}
           />
         </Box>
+        <Typography variant="h6" sx={{ mb: 2 }}>Ограничения по площадкам</Typography>
         <TextField
           select
           fullWidth
-          label="Скоуп площадки"
+          label="Где действует код"
           value={form.venue_scope}
           onChange={(e) => setForm((f) => ({ ...f, venue_scope: e.target.value }))}
           sx={{ mb: 2 }}

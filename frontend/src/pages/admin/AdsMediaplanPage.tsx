@@ -1,3 +1,5 @@
+import { useAdminConfirm } from '@/components/focus/Confirm';
+import { SectionLinks } from '@/components/focus/Section';
 import { SectionHeading } from '@/components/focus/Section';
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -184,6 +186,7 @@ const emptyNew = (): Draft =>
   });
 
 export function AdsMediaplanPage() {
+  const ask = useAdminConfirm();
   const { showToast } = useToast();
   const qc = useQueryClient();
   const { data = [], isLoading, error } = useQuery({
@@ -421,11 +424,11 @@ export function AdsMediaplanPage() {
             </Paper>
           ) : (
             <Paper sx={{ p: 2 }}>
-              <Stack direction="row" justifyContent="space-between" alignItems="center" mb={2}>
+              <Stack direction="row" flexWrap="wrap" gap={1} justifyContent="space-between" alignItems="center" mb={2}>
                 <Typography variant="h6">
                   {selectedId === 'new' ? 'Новое событие' : draft.event_title}
                 </Typography>
-                <Stack direction="row" gap={1}>
+                <Stack direction="row" flexWrap="wrap" gap={1}>
                   {typeof selectedId === 'number' ? (
                     <Button
                       size="small"
@@ -450,8 +453,8 @@ export function AdsMediaplanPage() {
                       size="small"
                       color="error"
                       startIcon={<DeleteOutlineIcon />}
-                      onClick={() => {
-                        if (confirm('Удалить из медиаплана?')) remove.mutate();
+                      onClick={async () => {
+                        if (await ask('Удалить из медиаплана?', 'Удалить')) remove.mutate();
                       }}
                     >
                       Удалить
@@ -473,6 +476,10 @@ export function AdsMediaplanPage() {
                 </Alert>
               )}
 
+              <SectionLinks links={{
+                'bv-dates': 'Даты', 'bv-budget': 'Бюджет', 'bv-guide': 'Ориентиры',
+                'bv-seo': 'Тексты', 'bv-negative': 'Минус-слова', 'bv-ads': 'Группы',
+              }} />
               <Grid container spacing={2}>
                 <Grid item xs={12} sm={6}>
                   <TextField
@@ -525,7 +532,7 @@ export function AdsMediaplanPage() {
                   />
                 </Grid>
 
-                <Grid item xs={12}>
+                <Grid item xs={12} id="bv-dates" tabIndex={-1}>
                   <Divider sx={{ my: 1 }} />
                   <Typography fontWeight={700} gutterBottom>
                     Даты LP / креативов
@@ -573,7 +580,7 @@ export function AdsMediaplanPage() {
                   />
                 </Grid>
 
-                <Grid item xs={12}>
+                <Grid item xs={12} id="bv-budget" tabIndex={-1}>
                   <Divider sx={{ my: 1 }} />
                   <Typography fontWeight={700} gutterBottom>
                     Бюджет и прогноз
@@ -681,7 +688,7 @@ export function AdsMediaplanPage() {
                   />
                 </Grid>
 
-                <Grid item xs={12}>
+                <Grid item xs={12} id="bv-guide" tabIndex={-1}>
                   <Divider sx={{ my: 1 }} />
                   <Typography fontWeight={700} gutterBottom>
                     На что ориентируемся
@@ -738,7 +745,7 @@ export function AdsMediaplanPage() {
                   />
                 </Grid>
 
-                <Grid item xs={12}>
+                <Grid item xs={12} id="bv-seo" tabIndex={-1}>
                   <Divider sx={{ my: 1 }} />
                   <Typography fontWeight={700} gutterBottom>
                     SEO / тексты
@@ -791,7 +798,7 @@ export function AdsMediaplanPage() {
                   />
                 </Grid>
 
-                <Grid item xs={12}>
+                <Grid item xs={12} id="bv-negative" tabIndex={-1}>
                   <Divider sx={{ my: 1 }} />
                   <Typography fontWeight={700} gutterBottom>
                     Минуса кампании
@@ -820,9 +827,9 @@ export function AdsMediaplanPage() {
                   />
                 </Grid>
 
-                <Grid item xs={12}>
+                <Grid item xs={12} id="bv-ads" tabIndex={-1}>
                   <Divider sx={{ my: 1 }} />
-                  <Stack direction="row" justifyContent="space-between" alignItems="center" mb={1}>
+                  <Stack direction="row" flexWrap="wrap" gap={1} justifyContent="space-between" alignItems="center" mb={1}>
                     <Box>
                       <Typography fontWeight={700}>Группы объявлений</Typography>
                       <Typography variant="caption" color="text.secondary">
@@ -862,7 +869,7 @@ export function AdsMediaplanPage() {
                         mb: 1,
                       }}
                     >
-                      <Stack direction="row" justifyContent="space-between" alignItems="center" mb={1}>
+                      <Stack direction="row" flexWrap="wrap" gap={1} justifyContent="space-between" alignItems="center" mb={1}>
                         <Typography fontWeight={600} variant="body2">
                           Группа {gi + 1}
                           {g.name ? `: ${g.name}` : ''}

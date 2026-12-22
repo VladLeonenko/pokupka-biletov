@@ -1,3 +1,4 @@
+import { useAdminConfirm } from '@/components/focus/Confirm';
 import { SectionHeading } from '@/components/focus/Section';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -166,6 +167,7 @@ function HowToBlock() {
 }
 
 export function ReferralAgentsPage() {
+  const ask = useAdminConfirm();
   const qc = useQueryClient();
   const { showToast } = useToast();
   const [from, setFrom] = useState(defaultFrom);
@@ -445,33 +447,38 @@ export function ReferralAgentsPage() {
             onChange={(e) => setForm({ ...form, name: e.target.value })}
             required
           />
-          <TextField
-            label="Email агента"
-            value={form.email}
-            onChange={(e) => setForm({ ...form, email: e.target.value })}
-          />
-          <TextField
-            label="Телефон агента"
-            value={form.phone}
-            onChange={(e) => setForm({ ...form, phone: e.target.value })}
-          />
-          <FormControl>
-            <InputLabel>Комиссия</InputLabel>
-            <Select
-              label="Комиссия"
-              value={form.commission_type}
-              onChange={(e) => setForm({ ...form, commission_type: e.target.value })}
-            >
-              <MenuItem value="percent">% от наценки (прибыли)</MenuItem>
-              <MenuItem value="fixed">Фикс, ₽ за оплаченный заказ</MenuItem>
-            </Select>
-          </FormControl>
-          <TextField
-            label={form.commission_type === 'fixed' ? 'Сумма, ₽' : 'Процент'}
-            type="number"
-            value={form.commission_value}
-            onChange={(e) => setForm({ ...form, commission_value: e.target.value })}
-          />
+          <div className="bvFields">
+            <TextField
+              label="Email агента"
+              value={form.email}
+              onChange={(e) => setForm({ ...form, email: e.target.value })}
+            />
+            <TextField
+              label="Телефон агента"
+              value={form.phone}
+              onChange={(e) => setForm({ ...form, phone: e.target.value })}
+            />
+          </div>
+          <div className="bvGroupLabel">Условия партнёрства</div>
+          <div className="bvFields">
+            <FormControl>
+              <InputLabel>Комиссия</InputLabel>
+              <Select
+                label="Комиссия"
+                value={form.commission_type}
+                onChange={(e) => setForm({ ...form, commission_type: e.target.value })}
+              >
+                <MenuItem value="percent">% от наценки (прибыли)</MenuItem>
+                <MenuItem value="fixed">Фикс, ₽ за оплаченный заказ</MenuItem>
+              </Select>
+            </FormControl>
+            <TextField
+              label={form.commission_type === 'fixed' ? 'Сумма, ₽' : 'Процент'}
+              type="number"
+              value={form.commission_value}
+              onChange={(e) => setForm({ ...form, commission_value: e.target.value })}
+            />
+          </div>
           <TextField
             label="Окно cookie, дней"
             type="number"
@@ -499,8 +506,8 @@ export function ReferralAgentsPage() {
           {editingId && (
             <Button
               color="warning"
-              onClick={() => {
-                if (confirm('Деактивировать агента?')) deactivateMut.mutate(editingId);
+              onClick={async () => {
+                if (await ask('Деактивировать агента?', 'Деактивировать')) deactivateMut.mutate(editingId);
               }}
             >
               Деактивировать
@@ -517,13 +524,13 @@ export function ReferralAgentsPage() {
         <DialogTitle>Заказы: {ordersAgent?.name}</DialogTitle>
         <DialogContent>
           {ordersAgent && (
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center', mb: 2 }}>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center', mb: 2, p: 2, bgcolor: 'action.hover', borderRadius: 3 }}>
               <TextField
                 size="small"
                 label="Путь события для deep-link"
                 value={deepPath}
                 onChange={(e) => setDeepPath(e.target.value)}
-                sx={{ minWidth: 260, flex: 1 }}
+                sx={{ minWidth: 0, flex: '1 1 260px' }}
                 helperText="Напр. /ticket/gamlet"
               />
               <Button
@@ -541,67 +548,69 @@ export function ReferralAgentsPage() {
             </Box>
           )}
           {ordersQ.isLoading && <CircularProgress size={24} />}
-          <Table size="small">
-            <TableHead>
-              <TableRow>
-                <TableCell>Заказ</TableCell>
-                <TableCell>Событие</TableCell>
-                <TableCell>Клиент</TableCell>
-                <TableCell>Статус</TableCell>
-                <TableCell align="right">Сумма</TableCell>
-                <TableCell align="right">Комиссия</TableCell>
-                <TableCell>Дата</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {(ordersQ.data || []).map((o: ReferralOrderRow) => (
-                <TableRow key={o.id}>
-                  <TableCell>
-                    <Button
-                      size="small"
-                      href={`/admin/orders/${encodeURIComponent(o.order_number)}`}
-                      target="_blank"
-                    >
-                      {o.order_number}
-                    </Button>
-                  </TableCell>
-                  <TableCell>{o.event_title || '—'}</TableCell>
-                  <TableCell>
-                    <Typography variant="caption" display="block">
-                      {o.customer_name}
-                    </Typography>
-                    <Typography variant="caption" color="text.secondary">
-                      {o.customer_email}
-                    </Typography>
-                  </TableCell>
-                  <TableCell>
-                    <Chip
-                      size="small"
-                      label={o.payment_status}
-                      color={o.payment_status === 'paid' ? 'success' : 'default'}
-                    />
-                    {o.conversion_status && (
-                      <Chip size="small" sx={{ ml: 0.5 }} label={o.conversion_status} />
-                    )}
-                  </TableCell>
-                  <TableCell align="right">{money(o.total_cents)}</TableCell>
-                  <TableCell align="right">
-                    {o.commission_cents != null ? money(o.commission_cents) : '—'}
-                  </TableCell>
-                  <TableCell>
-                    {o.created_at ? new Date(o.created_at).toLocaleString('ru-RU') : '—'}
-                  </TableCell>
-                </TableRow>
-              ))}
-              {!ordersQ.isLoading && (ordersQ.data || []).length === 0 && (
+          <Box sx={{ overflowX: 'auto', border: 1, borderColor: 'divider', borderRadius: 3 }}>
+            <Table size="small" sx={{ minWidth: 740, '& th': { whiteSpace: 'nowrap' } }}>
+              <TableHead>
                 <TableRow>
-                  <TableCell colSpan={7}>
-                    <Typography color="text.secondary">Нет заказов за период</Typography>
-                  </TableCell>
+                  <TableCell>Заказ</TableCell>
+                  <TableCell>Событие</TableCell>
+                  <TableCell>Клиент</TableCell>
+                  <TableCell>Статус</TableCell>
+                  <TableCell align="right">Сумма</TableCell>
+                  <TableCell align="right">Комиссия</TableCell>
+                  <TableCell>Дата</TableCell>
                 </TableRow>
-              )}
-            </TableBody>
-          </Table>
+              </TableHead>
+              <TableBody>
+                {(ordersQ.data || []).map((o: ReferralOrderRow) => (
+                  <TableRow key={o.id}>
+                    <TableCell>
+                      <Button
+                        size="small"
+                        href={`/admin/orders/${encodeURIComponent(o.order_number)}`}
+                        target="_blank"
+                      >
+                        {o.order_number}
+                      </Button>
+                    </TableCell>
+                    <TableCell>{o.event_title || '—'}</TableCell>
+                    <TableCell>
+                      <Typography variant="caption" display="block">
+                        {o.customer_name}
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        {o.customer_email}
+                      </Typography>
+                    </TableCell>
+                    <TableCell>
+                      <Chip
+                        size="small"
+                        label={o.payment_status}
+                        color={o.payment_status === 'paid' ? 'success' : 'default'}
+                      />
+                      {o.conversion_status && (
+                        <Chip size="small" sx={{ ml: 0.5 }} label={o.conversion_status} />
+                      )}
+                    </TableCell>
+                    <TableCell align="right">{money(o.total_cents)}</TableCell>
+                    <TableCell align="right">
+                      {o.commission_cents != null ? money(o.commission_cents) : '—'}
+                    </TableCell>
+                    <TableCell>
+                      {o.created_at ? new Date(o.created_at).toLocaleString('ru-RU') : '—'}
+                    </TableCell>
+                  </TableRow>
+                ))}
+                {!ordersQ.isLoading && (ordersQ.data || []).length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={7}>
+                      <Typography color="text.secondary">Нет заказов за период</Typography>
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </Box>
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setOrdersAgent(null)}>Закрыть</Button>

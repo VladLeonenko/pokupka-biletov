@@ -141,8 +141,8 @@ export function NotificationsBell() {
         }}
         PaperProps={{
           sx: { 
-            width: 400, 
-            maxHeight: 600, 
+            width: 'min(400px, calc(100vw - 32px))',
+            maxHeight: 'min(600px, calc(100dvh - 100px))',
             mt: 1,
             bgcolor: (theme) => theme.palette.mode === 'dark' ? '#1a1a1a' : '#ffffff',
             color: (theme) => theme.palette.mode === 'dark' ? '#ffffff' : '#000000',
@@ -150,7 +150,7 @@ export function NotificationsBell() {
         }}
       >
         <Box sx={{ p: 2 }}>
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
             <Typography variant="h6" sx={{ color: 'inherit !important' }}>Уведомления</Typography>
             <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
               <Tooltip title={soundEnabled ? 'Звук включен' : 'Звук выключен'}>

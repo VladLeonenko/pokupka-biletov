@@ -165,6 +165,7 @@ export function AdminsManagePage() {
       <Dialog open={addOpen} onClose={() => !addMutation.isPending && setAddOpen(false)} maxWidth="xs" fullWidth disableScrollLock>
         <DialogTitle>Добавить администратора или менеджера</DialogTitle>
         <DialogContent sx={{ pt: 1 }}>
+          <Typography className="bvGroupLabel" sx={{ pb: 1.5 }}>Уровень доступа</Typography>
           <FormControl fullWidth sx={{ mb: 2 }}>
             <InputLabel>Роль</InputLabel>
             <Select
@@ -215,7 +216,10 @@ export function AdminsManagePage() {
         <DialogTitle>Сбросить пароль</DialogTitle>
         <DialogContent sx={{ pt: 1 }}>
           {resetOpen && (
-            <Typography sx={{ mb: 2 }}>Новый пароль для {resetOpen.email}</Typography>
+            <Box sx={{ p: 1.5, mb: 2, bgcolor: 'action.selected', borderRadius: 3 }}>
+              <Typography variant="caption">Учётная запись</Typography>
+              <Typography fontWeight={600}>{resetOpen.email}</Typography>
+            </Box>
           )}
           <TextField
             fullWidth

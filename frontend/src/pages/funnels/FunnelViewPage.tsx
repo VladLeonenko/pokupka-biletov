@@ -1,3 +1,5 @@
+import { useAdminConfirm } from '@/components/focus/Confirm';
+import { SectionHeading } from '@/components/focus/Section';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Box, Button, Paper, Typography, IconButton, Chip, Dialog, DialogTitle, DialogContent, DialogActions, TextField, MenuItem, Select, FormControl, InputLabel, Grid, Card, CardContent, Switch, FormControlLabel, Tabs, Tab, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Link } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
@@ -15,6 +17,7 @@ import { Deal, FunnelStage, Payment, DealDocument } from '@/types/cms';
 import { useToast } from '@/components/common/ToastProvider';
 
 export function FunnelViewPage() {
+  const ask = useAdminConfirm();
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const { showToast } = useToast();
@@ -358,34 +361,27 @@ export function FunnelViewPage() {
 
   return (
     <Box>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-        <Box>
-          <Typography variant="h4">{funnel.name}</Typography>
-          {funnel.description && (
-            <Typography variant="body2" color="text.secondary">
-              {funnel.description}
-            </Typography>
-          )}
-          <Typography variant="body2" color="primary" sx={{ mt: 1 }}>
-            Конверсия: <strong>{funnelConversion.toFixed(1)}%</strong> ({deals.filter(d => d.isWon).length} из {deals.length} сделок)
-          </Typography>
-        </Box>
-        <Box sx={{ display: 'flex', gap: 1 }}>
+      <SectionHeading icon="layers" title={funnel.name} detail={funnel.description}>
+          <Button variant="outlined" onClick={() => navigate('/admin/funnels')}>К воронкам</Button>
           <Button variant="outlined" startIcon={<AddIcon />} onClick={() => handleOpenStageDialog()}>
             Добавить этап
           </Button>
           <Button variant="contained" startIcon={<AddIcon />} onClick={() => handleOpenDealDialog()}>
             Создать сделку
           </Button>
-        </Box>
-      </Box>
-
-      <Box sx={{ display: 'flex', gap: 2, overflowX: 'auto', pb: 2 }}>
+      </SectionHeading>
+      <div className="bvFacts">
+        <div><span>Сделки</span><strong>{deals.length}</strong></div>
+        <div><span>Выиграно</span><strong>{deals.filter(d => d.isWon).length}</strong></div>
+        <div><span>Конверсия</span><strong>{funnelConversion.toFixed(1)}%</strong></div>
+      </div>
+      <Box className="bvBoard" sx={{ display: 'flex', gap: 2, overflowX: 'auto', pb: 2 }}>
         {funnel.stages.map((stage) => (
           <Paper
             key={stage.id}
             sx={{
-              minWidth: 300,
+              '--stage-color': stage.color,
+              minWidth: 'min(300px, 100%)',
               maxWidth: 300,
               p: 2,
               bgcolor: stage.color + '10',
@@ -407,8 +403,8 @@ export function FunnelViewPage() {
                   </IconButton>
                   <IconButton
                     size="small"
-                    onClick={() => {
-                      if (window.confirm(`Удалить этап "${stage.name}"? Все сделки на этом этапе будут перемещены.`)) {
+                    onClick={async () => {
+                      if (await ask(`Удалить этап "${stage.name}"? Все сделки на этом этапе будут перемещены.`, 'Удалить')) {
                         deleteStageMut.mutate(stage.id);
                       }
                     }}
@@ -510,8 +506,8 @@ export function FunnelViewPage() {
                       </IconButton>
                       <IconButton
                         size="small"
-                        onClick={() => {
-                          if (window.confirm('Удалить сделку?')) {
+                        onClick={async () => {
+                          if (await ask('Удалить сделку?', 'Удалить')) {
                             deleteMut.mutate(deal.id);
                           }
                         }}
@@ -685,6 +681,7 @@ export function FunnelViewPage() {
 function StageForm({ stage, onChange }: { stage: FunnelStage; onChange: (stage: Partial<FunnelStage>) => void }) {
   return (
     <Grid container spacing={2} sx={{ mt: 1 }}>
+      <Grid item xs={12}><div className="bvGroupLabel">Параметры этапа</div></Grid>
       <Grid item xs={12}>
         <TextField
           fullWidth
@@ -765,6 +762,7 @@ function DealForm({
   return (
     <>
     <Grid container spacing={2} sx={{ mt: 1 }}>
+      <Grid item xs={12}><div className="bvGroupLabel">Сделка и этап</div></Grid>
       <Grid item xs={12}>
         <TextField
           fullWidth
@@ -805,7 +803,7 @@ function DealForm({
           </Select>
         </FormControl>
       </Grid>
-      {deal.id && deal.id > 0 && selectedProduct && onApplyTemplate && (
+      {(deal.id ?? 0) > 0 && selectedProduct && onApplyTemplate && (
         <Grid item xs={12} md={6}>
           <Button
             variant="outlined"
@@ -847,6 +845,7 @@ function DealForm({
           onChange={(e) => onChange({ ...deal, budget: parseFloat(e.target.value) || undefined })}
         />
       </Grid>
+      <Grid item xs={12}><div className="bvGroupLabel">Контакты клиента</div></Grid>
       <Grid item xs={12} md={4}>
         <TextField
           fullWidth
@@ -946,7 +945,7 @@ function DealForm({
         />
       </Grid>
     </Grid>
-    {deal.id && deal.id > 0 && (
+    {(deal.id ?? 0) > 0 && (
       <DealPaymentsAndDocuments dealId={deal.id} />
     )}
     </>

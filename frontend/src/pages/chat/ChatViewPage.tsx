@@ -1,3 +1,4 @@
+import { SectionHeading } from '@/components/focus/Section';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useParams, useNavigate, Link as RouterLink } from 'react-router-dom';
@@ -174,16 +175,9 @@ export function ChatViewPage() {
 
   return (
     <Box sx={{ height: { xs: 'auto', md: 'calc(100vh - 140px)' }, minHeight: 520, display: 'flex', flexDirection: 'column' }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', mb: 1.5, gap: 1, flexWrap: 'wrap' }}>
-        <IconButton onClick={() => navigate('/admin/chat')} aria-label="К списку">
-          <ArrowBackIcon />
-        </IconButton>
-        <Box sx={{ flex: 1, minWidth: 180 }}>
-          <Typography variant="h5">{chat.client_name || 'Гость'}</Typography>
-          <Typography variant="body2" color="text.secondary">
-            {[chat.client_email, chat.client_phone].filter(Boolean).join(' · ') || 'контактов нет — попросите почту или номер заказа'}
-          </Typography>
-        </Box>
+      <SectionHeading icon="chat" title={chat.client_name || 'Гость'}
+        detail={[chat.client_email, chat.client_phone].filter(Boolean).join(' · ') || 'Нет контактов · Запросите почту или номер заказа'}>
+        <Button startIcon={<ArrowBackIcon />} variant="outlined" onClick={() => navigate('/admin/chat')}>К чатам</Button>
         <FormControl size="small" sx={{ minWidth: 140 }}>
           <InputLabel>Статус</InputLabel>
           <Select
@@ -196,7 +190,7 @@ export function ChatViewPage() {
             <MenuItem value="archived">Архив</MenuItem>
           </Select>
         </FormControl>
-      </Box>
+      </SectionHeading>
 
       <Box sx={{ flex: 1, minHeight: 0, display: 'flex', gap: 2, flexDirection: { xs: 'column', md: 'row' } }}>
         <Paper sx={{ width: { xs: '100%', md: 320 }, flexShrink: 0, p: 2, overflow: 'auto', maxHeight: { xs: 280, md: 'none' } }}>
@@ -251,17 +245,17 @@ export function ChatViewPage() {
                 <Box key={msg.id} sx={{ display: 'flex', justifyContent: mine ? 'flex-end' : 'flex-start' }}>
                   <Box
                     sx={{
-                      maxWidth: '75%',
+                      maxWidth: { xs: '91%', sm: '75%' }, overflowWrap: 'anywhere',
                       p: 1.25,
-                      borderRadius: 2,
-                      bgcolor: mine ? ACCENT : 'background.paper',
+                      borderRadius: mine ? '16px 16px 4px 16px' : '16px 16px 16px 4px',
+                      bgcolor: mine ? '#af390d' : 'background.paper',
                       color: mine ? '#fff' : 'text.primary',
                       border: mine ? 'none' : '1px solid',
                       borderColor: 'divider',
                     }}
                   >
                     {msg.sender_type === 'bot' && (
-                      <Chip label="подсказка" size="small" sx={{ mb: 0.5, height: 20, color: '#fff', bgcolor: 'rgba(0,0,0,0.25)' }} />
+                      <Chip label="подсказка" size="small" sx={{ mb: 0.5, height: 20, color: 'inherit', bgcolor: 'rgba(0,0,0,0.12)' }} />
                     )}
                     {msg.message_type === 'file' && msg.file_url ? (
                       <Link
@@ -293,7 +287,7 @@ export function ChatViewPage() {
                 <AttachFileIcon />
               </IconButton>
             </label>
-            <Box sx={{ flex: 1 }}>
+            <Box sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
               {selectedFile && (
                 <Typography variant="caption" display="block" sx={{ mb: 0.5 }}>
                   {selectedFile.name}

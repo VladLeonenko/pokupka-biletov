@@ -1,3 +1,4 @@
+import { useAdminConfirm } from '@/components/focus/Confirm';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Box,
@@ -177,6 +178,7 @@ function VoiceTaskButton({
 }
 
 export function TasksListPage() {
+  const ask = useAdminConfirm();
   const { user } = useAuth();
   const { showToast } = useToast();
   const queryClient = useQueryClient();
@@ -289,8 +291,8 @@ export function TasksListPage() {
 
   return (
     <Box>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-        <Typography variant="h4">Задачник</Typography>
+      <Box className="bvEditorRow" sx={{ justifyContent: 'space-between', mb: 2 }}>
+        <Typography variant="h6">Задачник</Typography>
         {tabValue === 0 && (
           <Box sx={{ display: 'flex', gap: 1 }}>
             <VoiceTaskButton 
@@ -308,7 +310,7 @@ export function TasksListPage() {
       </Box>
 
       <Paper sx={{ mb: 2 }}>
-        <Tabs value={tabValue} onChange={(_, v) => setTabValue(v)}>
+        <Tabs variant="scrollable" scrollButtons="auto" value={tabValue} onChange={(_, v) => setTabValue(v)}>
           <Tab label="Задачи" />
           {!isManager && <Tab label="Планировщик" />}
         </Tabs>
@@ -321,7 +323,7 @@ export function TasksListPage() {
           <Paper sx={{ mb: 2, p: 2 }}>
             <Grid container spacing={2} alignItems="center">
               <Grid item xs={12} md={8}>
-                <Tabs value={statusFilter} onChange={(_, v) => setStatusFilter(v)}>
+                <Tabs variant="scrollable" allowScrollButtonsMobile scrollButtons="auto" value={statusFilter} onChange={(_, v) => setStatusFilter(v)}>
                   <Tab label="Все" value="all" />
                   <Tab label="Новые" value="new" />
                   <Tab label="В работе" value="in_progress" />
@@ -432,8 +434,8 @@ export function TasksListPage() {
                     <EditIcon />
                   </IconButton>
                   <IconButton
-                    onClick={() => {
-                      if (window.confirm('Удалить задачу?')) {
+                    onClick={async () => {
+                      if (await ask('Удалить задачу?', 'Удалить')) {
                         deleteMut.mutate(task.id);
                       }
                     }}
@@ -611,6 +613,7 @@ function TaskForm({
 
   return (
     <Grid container spacing={2} sx={{ mt: 1 }}>
+      <Grid item xs={12}><div className="bvGroupLabel">Описание задачи</div></Grid>
       <Grid item xs={12}>
         <Box sx={{ display: 'flex', gap: 1, alignItems: 'flex-start' }}>
           <TextField
@@ -685,6 +688,7 @@ function TaskForm({
           </Select>
         </FormControl>
       </Grid>
+      <Grid item xs={12}><div className="bvGroupLabel">Исполнение и сроки</div></Grid>
       <Grid item xs={12} md={6}>
         <FormControl fullWidth>
           <InputLabel>Статус</InputLabel>

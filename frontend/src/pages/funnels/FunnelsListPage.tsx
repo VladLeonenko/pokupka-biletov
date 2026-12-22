@@ -1,3 +1,5 @@
+import { useAdminConfirm } from '@/components/focus/Confirm';
+import { SectionHeading } from '@/components/focus/Section';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Box, Button, Paper, Typography, List, IconButton, Dialog, DialogTitle, DialogContent, DialogActions, TextField, Switch, FormControlLabel, Tabs, Tab } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
@@ -13,6 +15,7 @@ import { TasksListPage } from './TasksListPage';
 const MAIN_SALES_FUNNEL_NAME = 'Основная воронка продаж';
 
 export function FunnelsListPage() {
+  const ask = useAdminConfirm();
   const navigate = useNavigate();
   const { showToast } = useToast();
   const queryClient = useQueryClient();
@@ -82,17 +85,17 @@ export function FunnelsListPage() {
 
   return (
     <Box>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-        <Typography variant="h4">Воронки</Typography>
+      <SectionHeading icon="layers" title="Воронки и задачи" detail="Продажи и работа с клиентами">
+        <Button variant="outlined" onClick={() => navigate('/admin/orders')}>К заказам</Button>
         {tab === 'funnels' && (
           <Button variant="contained" startIcon={<AddIcon />} onClick={() => handleOpenDialog()}>
             Создать воронку
           </Button>
         )}
-      </Box>
+      </SectionHeading>
 
       <Paper sx={{ mb: 3 }}>
-        <Tabs value={tab} onChange={(_, v) => setTab(v)}>
+        <Tabs variant="scrollable" scrollButtons="auto" value={tab} onChange={(_, v) => setTab(v)}>
           <Tab label="Воронки продаж" value="funnels" />
           <Tab label="Задачник" value="tasks" />
         </Tabs>
@@ -109,7 +112,7 @@ export function FunnelsListPage() {
           <List>
         {funnels.map((funnel) => (
           <Paper key={funnel.id} sx={{ mb: 2, p: 2 }}>
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Box className="bvEditorRow" sx={{ justifyContent: 'space-between' }}>
               <Box>
                 <Typography variant="h6">{funnel.name}</Typography>
                 {funnel.description && (
@@ -134,8 +137,8 @@ export function FunnelsListPage() {
                 </IconButton>
                 {funnel.name !== MAIN_SALES_FUNNEL_NAME && (
                   <IconButton
-                    onClick={() => {
-                      if (window.confirm('Удалить воронку?')) {
+                    onClick={async () => {
+                      if (await ask('Удалить воронку?', 'Удалить')) {
                         deleteMut.mutate(funnel.id);
                       }
                     }}

@@ -1,3 +1,4 @@
+import { useAdminConfirm } from '@/components/focus/Confirm';
 import { SectionHeading, SectionLinks } from '@/components/focus/Section';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -87,6 +88,7 @@ function editorForStageId(editors: HallMapEditorLink[], stageExternalId: string)
 }
 
 export function GetbiletStageMapsPage() {
+  const ask = useAdminConfirm();
   const queryClient = useQueryClient();
   const { showToast } = useToast();
   const [mapSearch, setMapSearch] = useState('');
@@ -454,8 +456,8 @@ export function GetbiletStageMapsPage() {
                         <IconButton
                           size="small"
                           color="error"
-                          onClick={() => {
-                            if (window.confirm('Удалить схему?')) del.mutate(r.id);
+                          onClick={async () => {
+                            if (await ask('Удалить схему?', 'Удалить')) del.mutate(r.id);
                           }}
                         >
                           <DeleteIcon fontSize="small" />
@@ -473,27 +475,30 @@ export function GetbiletStageMapsPage() {
       <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} fullWidth maxWidth="md">
         <DialogTitle>{editingId != null ? 'Редактирование схемы' : 'Новая схема зала'}</DialogTitle>
         <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
-          <TextField
-            required
-            label="StageId (сцена GetBilet)"
-            value={form.stage_external_id}
-            onChange={(e) => setForm((f) => ({ ...f, stage_external_id: e.target.value }))}
-            fullWidth
-            helperText="Тот же id, что в каталоге в поле stageId"
-            disabled={editingId != null}
-          />
-          <TextField
-            label="PlaceId (площадка, опционально)"
-            value={form.place_external_id}
-            onChange={(e) => setForm((f) => ({ ...f, place_external_id: e.target.value }))}
-            fullWidth
-          />
+          <div className="bvFields">
+            <TextField
+              required
+              label="StageId (сцена GetBilet)"
+              value={form.stage_external_id}
+              onChange={(e) => setForm((f) => ({ ...f, stage_external_id: e.target.value }))}
+              fullWidth
+              helperText="Тот же id, что в каталоге в поле stageId"
+              disabled={editingId != null}
+            />
+            <TextField
+              label="PlaceId (площадка, опционально)"
+              value={form.place_external_id}
+              onChange={(e) => setForm((f) => ({ ...f, place_external_id: e.target.value }))}
+              fullWidth
+            />
+          </div>
           <TextField
             label="Подпись"
             value={form.title}
             onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
             fullWidth
           />
+          <div className="bvGroupLabel">Разметка и координаты</div>
           <TextField
             label="SVG разметка"
             value={form.svg_markup}
@@ -522,6 +527,7 @@ export function GetbiletStageMapsPage() {
               'Координаты: {"layoutMode":"svgNative","seatPositions":[{"sector":"Партер","row":"1","seat":"1","xPct":50,"yPct":70}]} — только если в SVG нет circle мест. Если circle есть, координаты из JSON игнорируются (чтобы не ломать карту). Чтобы принудительно взять точки из JSON, добавьте "preferLayoutSeatPositions": true.'
             }
           />
+          <div className="bvGroupLabel">Источник и заметки</div>
           <TextField
             label="Схема залов на сайте театра (URL)"
             value={form.external_plan_url}

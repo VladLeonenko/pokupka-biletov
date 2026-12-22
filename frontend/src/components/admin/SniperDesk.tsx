@@ -1,3 +1,4 @@
+import { useAdminConfirm } from '@/components/focus/Confirm';
 import { SectionHeading, SectionLinks } from '@/components/focus/Section';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -173,6 +174,7 @@ function matches(row: QueueRow, filter: QueueFilter) {
 }
 
 export function SniperDesk() {
+  const ask = useAdminConfirm();
   const [monitors, setMonitors] = useState<Monitor[] | null>(null);
   const [queue, setQueue] = useState<QueueRow[]>([]);
   const [sessions, setSessions] = useState<SessionStat[]>([]);
@@ -301,7 +303,7 @@ export function SniperDesk() {
   }, [captcha?.token]);
 
   const botAction = async (name: string, act: 'start' | 'stop' | 'restart') => {
-    if (act === 'stop' && !window.confirm(`Остановить ${name}?`)) return;
+    if (act === 'stop' && !await ask(`Остановить ${name}?`, 'Остановить')) return;
     setBusyBot(name);
     setMsg(null);
     try {
@@ -472,7 +474,7 @@ export function SniperDesk() {
         </Box>
       )}
 
-      <Stack direction="row" spacing={1}>
+      <Stack direction="row" flexWrap="wrap" useFlexGap spacing={1}>
         <Button size="small" onClick={() => setShowService((v) => !v)}>Служебные ({service.length})</Button>
         <Button size="small" onClick={() => setShowArchive((v) => !v)}>Архив ({archived.length})</Button>
         <Button size="small" onClick={() => setShowManual((v) => !v)}>Ручной выстрел</Button>
@@ -485,6 +487,7 @@ export function SniperDesk() {
       </Collapse>
       <Collapse in={showManual}>
         <Paper variant="outlined" sx={{ p: 2 }}>
+          <Typography variant="h6" sx={{ mb: 2 }}>Параметры ручного бронирования</Typography>
           <Stack spacing={1.5}>
             <TextField select size="small" label="Сессия" value={customSession ? '__custom' : sessionId} onChange={(e) => {
               if (e.target.value === '__custom') { setCustomSession(true); return; }
@@ -648,7 +651,7 @@ export function SniperDesk() {
         </Typography>
         <Stack spacing={1}>
           {buyers.map((b, i) => (
-            <Stack key={b.id || `new-${i}`} direction={{ xs: 'column', md: 'row' }} useFlexGap flexWrap="wrap" spacing={1}>
+            <Stack key={b.id || `new-${i}`} sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', lg: 'repeat(3, 1fr)' }, gap: 1.5, bgcolor: 'action.hover', borderRadius: 3, p: 1.5, '& > *': { minWidth: '0 !important' } }}>
               <TextField size="small" label="ЛК" value={b.lk} onChange={(e) => setBuyers((prev) => prev.map((x, j) => j === i ? { ...x, lk: e.target.value } : x))} />
               <TextField size="small" label="ФИО" value={b.fullName} onChange={(e) => setBuyers((prev) => prev.map((x, j) => j === i ? { ...x, fullName: e.target.value } : x))} sx={{ minWidth: 180 }} />
               <TextField size="small" label="Серия" value={b.documentSeries} onChange={(e) => setBuyers((prev) => prev.map((x, j) => j === i ? { ...x, documentSeries: e.target.value } : x))} sx={{ maxWidth: 100 }} />

@@ -220,10 +220,12 @@ export function SalesAnalyticsPage() {
       <Dialog open={!!planModal} onClose={() => setPlanModal(null)} maxWidth="sm" fullWidth disableScrollLock>
         <DialogTitle>План на {planModal?.month}: {planModal?.name}</DialogTitle>
         <DialogContent sx={{ pt: 1 }}>
-          <TextField fullWidth label="Звонков" type="number" value={planCalls} onChange={(e) => setPlanCalls(parseInt(e.target.value) || 0)} sx={{ mb: 2 }} />
-          <TextField fullWidth label="Продажи (₽)" type="number" value={planSales} onChange={(e) => setPlanSales(parseInt(e.target.value) || 0)} sx={{ mb: 2 }} />
-          <TextField fullWidth label="Сделок/КП" type="number" value={planDeals} onChange={(e) => setPlanDeals(parseInt(e.target.value) || 0)} sx={{ mb: 2 }} />
-          <TextField fullWidth label="Новых клиентов" type="number" value={planClients} onChange={(e) => setPlanClients(parseInt(e.target.value) || 0)} />
+          <div className="bvFields">
+            <TextField fullWidth label="Звонков" type="number" value={planCalls} onChange={(e) => setPlanCalls(parseInt(e.target.value) || 0)} sx={{ mb: 2 }} />
+            <TextField fullWidth label="Продажи (₽)" type="number" value={planSales} onChange={(e) => setPlanSales(parseInt(e.target.value) || 0)} sx={{ mb: 2 }} />
+            <TextField fullWidth label="Сделок/КП" type="number" value={planDeals} onChange={(e) => setPlanDeals(parseInt(e.target.value) || 0)} sx={{ mb: 2 }} />
+            <TextField fullWidth label="Новых клиентов" type="number" value={planClients} onChange={(e) => setPlanClients(parseInt(e.target.value) || 0)} />
+          </div>
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setPlanModal(null)}>Отмена</Button>

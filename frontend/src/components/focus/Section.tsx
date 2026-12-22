@@ -37,3 +37,12 @@ export function SectionLinks({ links }: { links: Record<string, string> }) {
     </nav>
   );
 }
+
+export function FormPanel({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  return (
+    <div id={id} role="group" aria-label={title} tabIndex={-1} className="bvPanel">
+      <h2 className="bvSubheading">{title}</h2>
+      {children}
+    </div>
+  );
+}

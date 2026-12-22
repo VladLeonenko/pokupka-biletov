@@ -1,3 +1,4 @@
+import { useAdminConfirm } from '@/components/focus/Confirm';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Box, Button, Typography, IconButton, Dialog, DialogTitle, DialogContent, DialogActions, TextField, MenuItem, Select, FormControl, InputLabel, Grid, List, ListItem, ListItemText, ListItemSecondaryAction } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
@@ -9,6 +10,7 @@ import { DealDocument } from '@/types/cms';
 import { useToast } from '@/components/common/ToastProvider';
 
 export function DocumentsSection({ dealId, documents }: { dealId: number; documents: DealDocument[] }) {
+  const ask = useAdminConfirm();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [documentName, setDocumentName] = useState('');
@@ -64,7 +66,7 @@ export function DocumentsSection({ dealId, documents }: { dealId: number; docume
   return (
     <>
       <Box>
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
           <Typography variant="h6">Документы</Typography>
           <Button variant="outlined" size="small" startIcon={<AddIcon />} onClick={() => setDialogOpen(true)}>
             Загрузить документ
@@ -98,8 +100,8 @@ export function DocumentsSection({ dealId, documents }: { dealId: number; docume
                   <IconButton
                     edge="end"
                     size="small"
-                    onClick={() => {
-                      if (window.confirm('Удалить документ?')) {
+                    onClick={async () => {
+                      if (await ask('Удалить документ?', 'Удалить')) {
                         deleteMut.mutate(doc.id);
                       }
                     }}
@@ -118,7 +120,7 @@ export function DocumentsSection({ dealId, documents }: { dealId: number; docume
         <DialogContent>
           <Grid container spacing={2} sx={{ mt: 1 }}>
             <Grid item xs={12}>
-              <Button variant="outlined" component="label" fullWidth>
+              <Button variant="outlined" component="label" fullWidth sx={{ py: 3, borderStyle: 'dashed', bgcolor: 'action.hover' }}>
                 Выбрать файл
                 <input
                   type="file"

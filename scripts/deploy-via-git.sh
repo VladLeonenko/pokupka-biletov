@@ -59,6 +59,10 @@ if [[ "${2:-}" == "--admin-only" || "${2:-}" == "--chat-only" || "${2:-}" == "--
         frontend/src/pages/chat/ChatsListPage.tsx|frontend/src/pages/getbilet/GetbiletCompetitorPricesPage.tsx|frontend/src/pages/getbilet/GetbiletEventsListPage.tsx|\
         frontend/src/pages/getbilet/GetbiletMarkupPage.tsx|frontend/src/pages/getbilet/GetbiletPromoPopupPage.tsx|frontend/src/pages/getbilet/GetbiletPromosPage.tsx|\
         frontend/src/pages/getbilet/GetbiletStageMapsPage.tsx|\
+        frontend/src/components/getbilet/StadiumCategoryCheckoutPanel.tsx|frontend/src/components/common/NotificationsBell.tsx|frontend/src/components/tasks/TaskPlannerEnhanced.tsx|frontend/src/pages/clients/ClientEditorPage.tsx|\
+        frontend/src/pages/clients/ClientsListPage.tsx|frontend/src/pages/funnels/DocumentsSection.tsx|frontend/src/pages/funnels/FunnelViewPage.tsx|\
+        frontend/src/pages/funnels/FunnelsListPage.tsx|frontend/src/pages/funnels/PaymentsSection.tsx|frontend/src/pages/funnels/TasksListPage.tsx|\
+        frontend/src/pages/getbilet/GetbiletEventEditPage.tsx|frontend/src/pages/public/OrderDetailPage.tsx|\
         frontend/src/components/layout/AppLayout.tsx|frontend/src/components/focus/*|frontend/public/fonts/geologica-*.woff2|frontend/public/fonts/Geologica-OFL.txt|scripts/deploy-via-git.sh) ;;
         *) echo "Unexpected release file: $file"; exit 1 ;;
       esac

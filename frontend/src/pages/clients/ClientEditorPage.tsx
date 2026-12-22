@@ -1,3 +1,4 @@
+import { SectionHeading } from '@/components/focus/Section';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getClient, createClient, updateClient, Client } from '@/services/clientsApi';
@@ -188,16 +189,22 @@ export function ClientEditorPage() {
   }
 
   return (
-    <Box sx={{ p: 3 }}>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-        <Typography variant="h4">{isNew ? 'Добавить клиента' : 'Редактировать клиента'}</Typography>
+    <Box>
+      <SectionHeading icon="people" title={isNew ? 'Новый клиент' : 'Карточка клиента'} detail={isNew ? undefined : client?.name}>
         <Button variant="outlined" onClick={() => navigate('/admin/clients')}>
           Отмена
         </Button>
-      </Box>
-
-      <Paper sx={{ p: 3 }}>
+      </SectionHeading>
+      {!isNew && client && (
+        <div className="bvFacts">
+          <div><span>Заказы</span><strong>{client.total_orders}</strong></div>
+          <div><span>Сумма заказов · LTV</span><strong>{((client.total_revenue_cents || 0) / 100).toLocaleString('ru-RU')} ₽</strong></div>
+          <div><span>Средний чек</span><strong>{((client.average_order_value_cents || 0) / 100).toLocaleString('ru-RU')} ₽</strong></div>
+        </div>
+      )}
+      <Paper sx={{ p: { xs: 2, md: 3 } }}>
         <Grid container spacing={3}>
+          <Grid item xs={12}><Typography variant="h6">Контактные данные</Typography></Grid>
           <Grid item xs={12} md={6}>
             <TextField
               fullWidth
@@ -232,6 +239,7 @@ export function ClientEditorPage() {
               onChange={(e) => setCompany(e.target.value)}
             />
           </Grid>
+          <Grid item xs={12}><Typography variant="h6">Источник и статус</Typography></Grid>
           <Grid item xs={12} md={6}>
             <FormControl fullWidth>
               <InputLabel>Источник</InputLabel>
@@ -327,17 +335,8 @@ export function ClientEditorPage() {
           {!isNew && client && (
             <>
               <Grid item xs={12}>
-                <Alert severity="info">
-                  <Typography variant="body2">
-                    <strong>Метрики:</strong> Заказов: {client.total_orders} | 
-                    LTV: {((client.total_revenue_cents || 0) / 100).toLocaleString('ru-RU')} ₽ | 
-                    Средний чек: {client.average_order_value_cents ? ((client.average_order_value_cents / 100).toLocaleString('ru-RU')) : '0'} ₽
-                  </Typography>
-                </Alert>
-              </Grid>
-              <Grid item xs={12}>
                 <Paper sx={{ p: 2, mt: 2 }}>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+                  <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
                     <Typography variant="h6">Проекты клиента</Typography>
                     <Button
                       variant="outlined"

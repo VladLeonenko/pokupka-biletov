@@ -1,3 +1,4 @@
+import { useAdminConfirm } from '@/components/focus/Confirm';
 import { SectionHeading, SectionLinks } from '@/components/focus/Section';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -50,7 +51,7 @@ function KindValueForm({
   const [kind, setKind] = useState<'percent' | 'fixed'>(initialKind);
   const [val, setVal] = useState(String(initialValue));
   return (
-    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center' }}>
+    <Box className="bvEditorRow" sx={{ p: 1.5, bgcolor: 'action.hover', borderRadius: 3, minWidth: 240 }}>
       <FormControl size="small" sx={{ minWidth: 140 }}>
         <InputLabel>Тип</InputLabel>
         <Select value={kind} label="Тип" onChange={(e) => setKind(e.target.value as 'percent' | 'fixed')}>
@@ -61,7 +62,7 @@ function KindValueForm({
       <TextField
         size="small"
         type="number"
-        label="Значение"
+        label={kind === 'percent' ? 'Наценка, %' : 'Наценка, ₽'}
         value={val}
         onChange={(e) => setVal(e.target.value)}
         sx={{ width: 120 }}
@@ -80,6 +81,7 @@ function KindValueForm({
 }
 
 export function GetbiletMarkupPage() {
+  const ask = useAdminConfirm();
   const qc = useQueryClient();
   const { showToast } = useToast();
   const { data, isLoading, isError, error, refetch } = useQuery({
@@ -271,8 +273,8 @@ export function GetbiletMarkupPage() {
                         }
                         onDelete={
                           rule
-                            ? () => {
-                                if (confirm('Убрать наценку для этой группы?')) delGroupRule.mutate(gr.id);
+                            ? async () => {
+                                if (await ask('Убрать наценку для этой группы?', 'Убрать')) delGroupRule.mutate(gr.id);
                               }
                             : undefined
                         }
@@ -362,8 +364,8 @@ export function GetbiletMarkupPage() {
                       onSave={(markup_kind, markup_value) =>
                         saveEvent.mutate({ eventId: r.event_id, markup_kind, markup_value })
                       }
-                      onDelete={() => {
-                        if (confirm('Снять индивидуальную наценку?')) delEventRule.mutate(r.event_id);
+                      onDelete={async () => {
+                        if (await ask('Снять индивидуальную наценку?', 'Снять')) delEventRule.mutate(r.event_id);
                       }}
                       deleteLabel="Снять"
                     />

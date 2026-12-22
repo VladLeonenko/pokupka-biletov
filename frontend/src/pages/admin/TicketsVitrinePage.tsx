@@ -320,8 +320,9 @@ export function TicketsVitrinePage() {
             </Typography>
             <Stack spacing={1}>
               {(draft.directions ?? []).map((d, i) => (
-                <Stack key={i} spacing={1}>
-                  <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems="center">
+                <Stack key={i} spacing={1} sx={{ bgcolor: 'action.hover', borderRadius: 3, p: 1.5 }}>
+                  <Typography color="primary" variant="subtitle2">Направление {i + 1}</Typography>
+                  <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems={{ xs: 'stretch', sm: 'center' }}>
                     <TextField
                       label="Название"
                       size="small"
@@ -388,7 +389,7 @@ export function TicketsVitrinePage() {
             </Typography>
             <Stack spacing={1}>
               {(draft.cities ?? []).map((c, i) => (
-                <Stack key={i} direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems="center">
+                <Stack key={i} direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems={{ xs: 'stretch', sm: 'center' }}>
                   <TextField
                     label="cityId"
                     size="small"
@@ -426,6 +427,7 @@ export function TicketsVitrinePage() {
               {(draft.heroSlides ?? []).map((s, i) => (
                 <Paper key={i} variant="outlined" sx={{ p: 2 }}>
                   <Stack spacing={1.5}>
+                    <Typography variant="subtitle1" color="primary" fontWeight={600}>Слайд {i + 1}</Typography>
                     <TextField
                       label="Заголовок"
                       size="small"

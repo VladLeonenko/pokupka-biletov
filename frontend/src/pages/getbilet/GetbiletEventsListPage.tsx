@@ -1,3 +1,4 @@
+import { useAdminConfirm } from '@/components/focus/Confirm';
 import { SectionHeading } from '@/components/focus/Section';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -49,6 +50,7 @@ function isAbsentFromLastCatalog(r: GetbiletEventRow): boolean {
 }
 
 export function GetbiletEventsListPage() {
+  const ask = useAdminConfirm();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { showToast } = useToast();
@@ -192,8 +194,8 @@ export function GetbiletEventsListPage() {
           variant="outlined"
           color="primary"
           disabled={syncCatalog.isPending}
-          onClick={() => {
-            if (!window.confirm('Скачать каталог из GetBilet API в БД и создать карточки для новых спектаклей?')) return;
+          onClick={async () => {
+            if (!await ask('Скачать каталог из GetBilet API в БД и создать карточки для новых спектаклей?', 'Синхронизировать', false)) return;
             syncCatalog.mutate();
           }}
         >
@@ -203,8 +205,8 @@ export function GetbiletEventsListPage() {
           variant="outlined"
           color="secondary"
           disabled={postersFromCache.isPending}
-          onClick={() => {
-            if (!window.confirm('Заполнить постеры из ImageUrl в кэше каталога (нужна сначала синхронизация)?')) return;
+          onClick={async () => {
+            if (!await ask('Заполнить постеры из ImageUrl в кэше каталога (нужна сначала синхронизация)?', 'Заполнить', false)) return;
             postersFromCache.mutate();
           }}
         >
@@ -213,11 +215,9 @@ export function GetbiletEventsListPage() {
         <Button
           variant="outlined"
           disabled={batchPosters.isPending}
-          onClick={() => {
+          onClick={async () => {
             if (
-              !window.confirm(
-                'Подтянуть постеры со страниц театров для всех карточек, где задан URL страницы и ещё нет постера?',
-              )
+              !await ask('Подтянуть постеры со страниц театров для всех карточек, где задан URL страницы и ещё нет постера?', 'Подтянуть', false)
             ) {
               return;
             }
@@ -230,11 +230,9 @@ export function GetbiletEventsListPage() {
           variant="outlined"
           color="info"
           disabled={batchWebPosters.isPending}
-          onClick={() => {
+          onClick={async () => {
             if (
-              !window.confirm(
-                'Найти обложки в Google по названию (нужны ключи в .env)? Заполняется поле «из поиска», не ручной постер.',
-              )
+              !await ask('Найти обложки в Google по названию (нужны ключи в .env)? Заполняется поле «из поиска», не ручной постер.', 'Найти', false)
             ) {
               return;
             }
@@ -338,8 +336,8 @@ export function GetbiletEventsListPage() {
             variant="contained"
             size="medium"
             disabled={syncCatalog.isPending}
-            onClick={() => {
-              if (!window.confirm('Скачать каталог из GetBilet API в БД и создать карточки для новых спектаклей?')) {
+            onClick={async () => {
+              if (!await ask('Скачать каталог из GetBilet API в БД и создать карточки для новых спектаклей?', 'Синхронизировать', false)) {
                 return;
               }
               syncCatalog.mutate();
@@ -478,8 +476,8 @@ export function GetbiletEventsListPage() {
                     <Tooltip title="Удалить">
                       <IconButton
                         size="small"
-                        onClick={() => {
-                          if (confirm(`Удалить карточку ${r.getbilet_external_id}?`)) del.mutate(r.id);
+                        onClick={async () => {
+                          if (await ask(`Удалить карточку ${r.getbilet_external_id}?`, 'Удалить')) del.mutate(r.id);
                         }}
                       >
                         <DeleteIcon fontSize="small" />

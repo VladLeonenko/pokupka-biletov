@@ -256,8 +256,8 @@ function ExternalTab() {
       </Paper>
 
       {selectedId && (
-        <Paper variant="outlined" sx={{ p: 2 }}>
-          <Typography variant="subtitle1" gutterBottom>
+        <Paper variant="outlined" sx={{ p: 2, overflowX: 'auto', overflowWrap: 'anywhere' }}>
+          <Typography variant="h6" color="primary" gutterBottom>
             {selectedTitle}
           </Typography>
           {detailQ.isLoading ? (
@@ -396,7 +396,7 @@ function GetbiletAgentsTab() {
       </Paper>
       {selectedId && detailQ.data && (
         <Paper variant="outlined" sx={{ p: 2, mt: 2, overflow: 'auto' }}>
-          <Typography variant="subtitle1" gutterBottom>
+          <Typography variant="h6" color="primary" gutterBottom>
             Снимок {fmtDate(detailQ.data.snapshotDate)}
           </Typography>
           <Table size="small">

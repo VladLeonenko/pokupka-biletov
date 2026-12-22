@@ -349,8 +349,8 @@ export function TaskPlannerEnhanced() {
 
   return (
     <Box>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-        <Typography variant="h4">Планировщик задач</Typography>
+      <Box className="bvEditorRow" sx={{ justifyContent: 'space-between', mb: 3 }}>
+        <Typography variant="h6">Планировщик задач</Typography>
         <FormControl size="small" sx={{ minWidth: 150 }}>
           <InputLabel>Период</InputLabel>
           <Select
@@ -571,7 +571,7 @@ export function TaskPlannerEnhanced() {
       {/* Основные метрики */}
       <Grid container spacing={3} sx={{ mb: 3 }}>
         <Grid item xs={12} sm={6} md={3}>
-          <Card sx={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white' }}>
+          <Card variant="outlined" sx={{ height: '100%', '& .MuiSvgIcon-root': { color: 'primary.main', opacity: 0.75 } }}>
             <CardContent>
               <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <Box>
@@ -589,7 +589,7 @@ export function TaskPlannerEnhanced() {
         </Grid>
 
         <Grid item xs={12} sm={6} md={3}>
-          <Card sx={{ background: 'linear-gradient(135deg, #22c55e 0%, #16a34a 100%)', color: 'white' }}>
+          <Card variant="outlined" sx={{ height: '100%', '& .MuiSvgIcon-root': { color: 'success.main', opacity: 0.75 } }}>
             <CardContent>
               <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <Box>
@@ -606,9 +606,9 @@ export function TaskPlannerEnhanced() {
                       sx={{
                         height: 6,
                         borderRadius: 3,
-                        bgcolor: 'rgba(255,255,255,0.2)',
+                        bgcolor: 'action.hover',
                         '& .MuiLinearProgress-bar': {
-                          bgcolor: 'white',
+                          bgcolor: 'success.main',
                         },
                       }}
                     />
@@ -624,7 +624,7 @@ export function TaskPlannerEnhanced() {
         </Grid>
 
         <Grid item xs={12} sm={6} md={3}>
-          <Card sx={{ background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)', color: 'white' }}>
+          <Card variant="outlined" sx={{ height: '100%', '& .MuiSvgIcon-root': { color: 'info.main', opacity: 0.75 } }}>
             <CardContent>
               <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <Box>
@@ -642,7 +642,7 @@ export function TaskPlannerEnhanced() {
         </Grid>
 
         <Grid item xs={12} sm={6} md={3}>
-          <Card sx={{ background: overdueNum > 0 ? 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)' : 'linear-gradient(135deg, #6b7280 0%, #4b5563 100%)', color: 'white' }}>
+          <Card variant="outlined" sx={{ height: '100%', '& .MuiSvgIcon-root': { color: overdueNum > 0 ? 'error.main' : 'text.secondary', opacity: 0.75 } }}>
             <CardContent>
               <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <Box>
@@ -662,7 +662,7 @@ export function TaskPlannerEnhanced() {
 
       {/* Вкладки */}
       <Paper sx={{ mb: 3 }}>
-        <Tabs value={tabValue} onChange={(_, v) => setTabValue(v)}>
+        <Tabs variant="scrollable" allowScrollButtonsMobile scrollButtons="auto" value={tabValue} onChange={(_, v) => setTabValue(v)}>
           <Tab label="По категориям" />
           <Tab label="Календарь" />
           <Tab label="Статистика" />

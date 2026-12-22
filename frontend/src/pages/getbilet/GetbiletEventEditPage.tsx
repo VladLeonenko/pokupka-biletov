@@ -1,3 +1,4 @@
+import { SectionHeading, SectionLinks, FormPanel } from '@/components/focus/Section';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -179,275 +180,288 @@ export function GetbiletEventEditPage() {
   }
 
   return (
-    <Box sx={{ maxWidth: 720 }}>
-      <Typography variant="h5" sx={{ mb: 2 }}>
-        {isNew ? 'Новая карточка мероприятия' : 'Редактирование мероприятия'}
-      </Typography>
+    <Box sx={{ maxWidth: 1120 }}>
+      <SectionHeading icon="ticket" title={isNew ? 'Новое мероприятие' : 'Редактирование мероприятия'}
+        detail={isNew ? 'Карточка GetBilet' : [title_manual, getbilet_external_id].filter(Boolean).join(' · ')}>
+        <Button variant="outlined" onClick={() => navigate('/admin/getbilet/events')}>К мероприятиям</Button>
+      </SectionHeading>
+      <SectionLinks links={{
+        'bv-main': 'Карточка', 'bv-media': 'Постер и баннер', 'bv-sources': 'Источники',
+        'bv-copy': 'Описание и показ', ...(idValid ? { 'bv-manual': 'Ручные билеты' } : {}),
+        'bv-event-save': 'К сохранению',
+      }} />
       {!isNew && existing?.resolved_for_form && (
-        <Alert severity="info" sx={{ mb: 0 }}>
+        <Alert severity="info" sx={{ mb: 2 }}>
           Ниже подставлено то же, что на витрине: кэш каталога GetBilet в БД и при необходимости текст из пакета
           описания. Сохранение записывает значения в карточку.
         </Alert>
       )}
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-        <TextField
-          required
-          label="Внешний id (GetBilet)"
-          value={getbilet_external_id}
-          onChange={(e) => setExt(e.target.value)}
-          helperText="Тот же id, что в API поставщика"
-          fullWidth
-          disabled={!isNew}
-        />
-        <TextField label="Название (ручное)" value={title_manual} onChange={(e) => setTitle(e.target.value)} fullWidth />
-        <TextField
-          label="Площадка (как на сайте)"
-          value={venue_manual}
-          onChange={(e) => setVenueManual(e.target.value)}
-          fullWidth
-          helperText="Перекрывает название площадки из GetBilet. Пусто — из API и справочников"
-        />
-        <TextField
-          label="Адрес площадки"
-          value={venue_address_manual}
-          onChange={(e) => setVenueAddressManual(e.target.value)}
-          fullWidth
-          multiline
-          minRows={2}
-        />
-        <TextField
-          label="Краткий текст на карточке"
-          value={card_subtitle_manual}
-          onChange={(e) => setCardSubtitleManual(e.target.value)}
-          fullWidth
-          multiline
-          minRows={2}
-          helperText="Одна–две строки под заголовком на афише. Если пусто — краткое из «Описание (ручное)» или из API"
-        />
-        <TextField
-          label="URL постера (ручной, приоритет)"
-          value={poster_url_manual}
-          onChange={(e) => setPosterUrl(e.target.value)}
-          fullWidth
-          helperText="Задаётся вручную или «Подтянуть постер»; перекрывает картинку из API, шаблон и автопоиск"
-        />
-        <TextField
-          label="URL постера (из поиска)"
-          value={poster_url_web}
-          onChange={(e) => setPosterWeb(e.target.value)}
-          fullWidth
-          helperText="Заполняется кнопкой ниже (Google). Если картинка не та — очистите и укажите ручной URL выше"
-        />
-        <input
-          ref={posterFileRef}
-          type="file"
-          accept="image/jpeg,image/png,image/gif,image/webp,image/svg+xml"
-          hidden
-          onChange={async (e) => {
-            const f = e.target.files?.[0];
-            e.target.value = '';
-            if (!f) return;
-            try {
-              const { url } = await uploadAdminImage(f);
-              setPosterUrl(url);
-              showToast('Постер загружен', 'success');
-            } catch (err) {
-              showToast((err as Error).message, 'error');
+        <FormPanel id="bv-main" title="Мероприятие и площадка">
+          <TextField
+            required
+            label="Внешний id (GetBilet)"
+            value={getbilet_external_id}
+            onChange={(e) => setExt(e.target.value)}
+            helperText="Тот же id, что в API поставщика"
+            fullWidth
+            disabled={!isNew}
+          />
+          <TextField label="Название (ручное)" value={title_manual} onChange={(e) => setTitle(e.target.value)} fullWidth />
+          <TextField
+            label="Площадка (как на сайте)"
+            value={venue_manual}
+            onChange={(e) => setVenueManual(e.target.value)}
+            fullWidth
+            helperText="Перекрывает название площадки из GetBilet. Пусто — из API и справочников"
+          />
+          <TextField
+            label="Адрес площадки"
+            value={venue_address_manual}
+            onChange={(e) => setVenueAddressManual(e.target.value)}
+            fullWidth
+            multiline
+            minRows={2}
+          />
+          <TextField
+            label="Краткий текст на карточке"
+            value={card_subtitle_manual}
+            onChange={(e) => setCardSubtitleManual(e.target.value)}
+            fullWidth
+            multiline
+            minRows={2}
+            helperText="Одна–две строки под заголовком на афише. Если пусто — краткое из «Описание (ручное)» или из API"
+          />
+        </FormPanel>
+        <FormPanel id="bv-media" title="Постер и баннер">
+          <TextField
+            label="URL постера (ручной, приоритет)"
+            value={poster_url_manual}
+            onChange={(e) => setPosterUrl(e.target.value)}
+            fullWidth
+            helperText="Задаётся вручную или «Подтянуть постер»; перекрывает картинку из API, шаблон и автопоиск"
+          />
+          <TextField
+            label="URL постера (из поиска)"
+            value={poster_url_web}
+            onChange={(e) => setPosterWeb(e.target.value)}
+            fullWidth
+            helperText="Заполняется кнопкой ниже (Google). Если картинка не та — очистите и укажите ручной URL выше"
+          />
+          <input
+            ref={posterFileRef}
+            type="file"
+            accept="image/jpeg,image/png,image/gif,image/webp,image/svg+xml"
+            hidden
+            onChange={async (e) => {
+              const f = e.target.files?.[0];
+              e.target.value = '';
+              if (!f) return;
+              try {
+                const { url } = await uploadAdminImage(f);
+                setPosterUrl(url);
+                showToast('Постер загружен', 'success');
+              } catch (err) {
+                showToast((err as Error).message, 'error');
+              }
+            }}
+          />
+          <Button variant="outlined" onClick={() => posterFileRef.current?.click()}>
+            Загрузить постер с компьютера
+          </Button>
+          <TextField
+            label="URL баннера (hero / широкий)"
+            value={banner_url_manual}
+            onChange={(e) => setBannerUrl(e.target.value)}
+            fullWidth
+            helperText="Поле BannerUrl в enrich; для карточек подставляется как fallback, если нет постера"
+          />
+          <input
+            ref={bannerFileRef}
+            type="file"
+            accept="image/jpeg,image/png,image/gif,image/webp,image/svg+xml"
+            hidden
+            onChange={async (e) => {
+              const f = e.target.files?.[0];
+              e.target.value = '';
+              if (!f) return;
+              try {
+                const { url } = await uploadAdminImage(f);
+                setBannerUrl(url);
+                showToast('Баннер загружен', 'success');
+              } catch (err) {
+                showToast((err as Error).message, 'error');
+              }
+            }}
+          />
+          <Button variant="outlined" onClick={() => bannerFileRef.current?.click()}>
+            Загрузить баннер с компьютера
+          </Button>
+        </FormPanel>
+        <FormPanel id="bv-sources" title="Источники и конкуренты">
+          <TextField
+            label="Страница спектакля на сайте театра"
+            value={poster_page_url}
+            onChange={(e) => setPosterPageUrl(e.target.value)}
+            fullWidth
+            helperText="Страница с афишей (как на neglinka29.ru / мхат): оттуда берём og:image или картинку из текста"
+          />
+          <TextField
+            label="Конкуренты: Яндекс Афиша, Портбилет и др. (URL, по одному в строке)"
+            value={competitorUrlsText}
+            onChange={(e) => setCompetitorUrlsText(e.target.value)}
+            fullWidth
+            multiline
+            minRows={3}
+            helperText="С этих страниц снимаем «от N ₽» и сравниваем с нашей витриной"
+          />
+          <FormControlLabel
+            control={
+              <Switch checked={alsoBannerOnFetch} onChange={(_, v) => setAlsoBannerOnFetch(v)} />
             }
-          }}
-        />
-        <Button variant="outlined" onClick={() => posterFileRef.current?.click()}>
-          Загрузить постер с компьютера
-        </Button>
-        <TextField
-          label="URL баннера (hero / широкий)"
-          value={banner_url_manual}
-          onChange={(e) => setBannerUrl(e.target.value)}
-          fullWidth
-          helperText="Поле BannerUrl в enrich; для карточек подставляется как fallback, если нет постера"
-        />
-        <input
-          ref={bannerFileRef}
-          type="file"
-          accept="image/jpeg,image/png,image/gif,image/webp,image/svg+xml"
-          hidden
-          onChange={async (e) => {
-            const f = e.target.files?.[0];
-            e.target.value = '';
-            if (!f) return;
-            try {
-              const { url } = await uploadAdminImage(f);
-              setBannerUrl(url);
-              showToast('Баннер загружен', 'success');
-            } catch (err) {
-              showToast((err as Error).message, 'error');
+            label="При подтягивании дублировать в пустой баннер (hero)"
+          />
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center' }}>
+            <Button
+              variant="outlined"
+              color="info"
+              disabled={isNew}
+              onClick={async () => {
+                try {
+                  const r = await fetchPosterWebForEvent(numId, { force: true });
+                  if (r.skipped) {
+                    showToast(r.reason || 'Пропуск', 'warning');
+                    return;
+                  }
+                  if (r.row) {
+                    setPosterWeb(r.row.poster_url_web || '');
+                  }
+                  showToast(r.imageUrl ? 'Обложка из поиска сохранена' : 'Готово', 'success');
+                } catch (e) {
+                  showToast((e as Error).message, 'error');
+                }
+              }}
+            >
+              Найти обложку в Google
+            </Button>
+            <Button
+              variant="outlined"
+              disabled={!poster_page_url.trim()}
+              onClick={async () => {
+                setProbePreview(null);
+                try {
+                  const r = await probePosterPage(poster_page_url.trim());
+                  const lines = r.candidates
+                    .slice(0, 6)
+                    .map((c) => `${c.source}: ${c.url} (${c.width || '?'}×${c.height || '?'})`);
+                  setProbePreview(
+                    r.bestUrl
+                      ? `Лучший: ${r.bestUrl}\n\n${lines.join('\n')}`
+                      : 'Картинки не найдены (og / JSON-LD / контент)',
+                  );
+                } catch (e) {
+                  showToast((e as Error).message, 'error');
+                }
+              }}
+            >
+              Проверить страницу
+            </Button>
+            <Button
+              variant="contained"
+              color="secondary"
+              disabled={isNew || !poster_page_url.trim()}
+              onClick={async () => {
+                try {
+                  const r = await fetchPosterForEvent(numId, {
+                    url: poster_page_url.trim(),
+                    also_banner: alsoBannerOnFetch,
+                    force: true,
+                  });
+                  if (r.skipped) {
+                    showToast(r.reason || 'Пропуск', 'warning');
+                    return;
+                  }
+                  if (r.row) {
+                    setPosterUrl(r.row.poster_url_manual || '');
+                    setBannerUrl(r.row.banner_url_manual || '');
+                    setPosterPageUrl(r.row.poster_page_url || '');
+                  }
+                  showToast('Постер подтянут', 'success');
+                } catch (e) {
+                  showToast((e as Error).message, 'error');
+                }
+              }}
+            >
+              Подтянуть постер в карточку
+            </Button>
+          </Box>
+          {probePreview && (
+            <Typography component="pre" variant="caption" sx={{ whiteSpace: 'pre-wrap', bgcolor: 'action.hover', p: 1, borderRadius: 1 }}>
+              {probePreview}
+            </Typography>
+          )}
+        </FormPanel>
+        <FormPanel id="bv-copy" title="Описание и показ на витрине">
+          <TextField
+            label="Описание (ручное)"
+            value={description_manual}
+            onChange={(e) => setDesc(e.target.value)}
+            fullWidth
+            multiline
+            minRows={3}
+            helperText="Необязательно. Разделы: «## Заголовок». Пустое или короткое поле + ключ OpenAI на бэкенде — на сайте подтянется ИИ-текст по названию; длинная уникальная редакция сохраняется как есть."
+          />
+          <FormControlLabel
+            control={
+              <Checkbox
+                checked={checkoutHideSeatList}
+                onChange={(e) => setCheckoutHideSeatList(e.target.checked)}
+              />
             }
-          }}
-        />
-        <Button variant="outlined" onClick={() => bannerFileRef.current?.click()}>
-          Загрузить баннер с компьютера
-        </Button>
-        <TextField
-          label="Страница спектакля на сайте театра"
-          value={poster_page_url}
-          onChange={(e) => setPosterPageUrl(e.target.value)}
-          fullWidth
-          helperText="Страница с афишей (как на neglinka29.ru / мхат): оттуда берём og:image или картинку из текста"
-        />
-        <TextField
-          label="Конкуренты: Яндекс Афиша, Портбилет и др. (URL, по одному в строке)"
-          value={competitorUrlsText}
-          onChange={(e) => setCompetitorUrlsText(e.target.value)}
-          fullWidth
-          multiline
-          minRows={3}
-          helperText="С этих страниц снимаем «от N ₽» и сравниваем с нашей витриной"
-        />
-        <FormControlLabel
-          control={
-            <Switch checked={alsoBannerOnFetch} onChange={(_, v) => setAlsoBannerOnFetch(v)} />
-          }
-          label="При подтягивании дублировать в пустой баннер (hero)"
-        />
-        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center' }}>
-          <Button
-            variant="outlined"
-            color="info"
-            disabled={isNew}
-            onClick={async () => {
-              try {
-                const r = await fetchPosterWebForEvent(numId, { force: true });
-                if (r.skipped) {
-                  showToast(r.reason || 'Пропуск', 'warning');
-                  return;
-                }
-                if (r.row) {
-                  setPosterWeb(r.row.poster_url_web || '');
-                }
-                showToast(r.imageUrl ? 'Обложка из поиска сохранена' : 'Готово', 'success');
-              } catch (e) {
-                showToast((e as Error).message, 'error');
-              }
-            }}
-          >
-            Найти обложку в Google
-          </Button>
-          <Button
-            variant="outlined"
-            disabled={!poster_page_url.trim()}
-            onClick={async () => {
-              setProbePreview(null);
-              try {
-                const r = await probePosterPage(poster_page_url.trim());
-                const lines = r.candidates
-                  .slice(0, 6)
-                  .map((c) => `${c.source}: ${c.url} (${c.width || '?'}×${c.height || '?'})`);
-                setProbePreview(
-                  r.bestUrl
-                    ? `Лучший: ${r.bestUrl}\n\n${lines.join('\n')}`
-                    : 'Картинки не найдены (og / JSON-LD / контент)',
-                );
-              } catch (e) {
-                showToast((e as Error).message, 'error');
-              }
-            }}
-          >
-            Проверить страницу
-          </Button>
-          <Button
-            variant="contained"
-            color="secondary"
-            disabled={isNew || !poster_page_url.trim()}
-            onClick={async () => {
-              try {
-                const r = await fetchPosterForEvent(numId, {
-                  url: poster_page_url.trim(),
-                  also_banner: alsoBannerOnFetch,
-                  force: true,
-                });
-                if (r.skipped) {
-                  showToast(r.reason || 'Пропуск', 'warning');
-                  return;
-                }
-                if (r.row) {
-                  setPosterUrl(r.row.poster_url_manual || '');
-                  setBannerUrl(r.row.banner_url_manual || '');
-                  setPosterPageUrl(r.row.poster_page_url || '');
-                }
-                showToast('Постер подтянут', 'success');
-              } catch (e) {
-                showToast((e as Error).message, 'error');
-              }
-            }}
-          >
-            Подтянуть постер в карточку
-          </Button>
-        </Box>
-        {probePreview && (
-          <Typography component="pre" variant="caption" sx={{ whiteSpace: 'pre-wrap', bgcolor: 'action.hover', p: 1, borderRadius: 1 }}>
-            {probePreview}
-          </Typography>
-        )}
-        <TextField
-          label="Описание (ручное)"
-          value={description_manual}
-          onChange={(e) => setDesc(e.target.value)}
-          fullWidth
-          multiline
-          minRows={3}
-          helperText="Необязательно. Разделы: «## Заголовок». Пустое или короткое поле + ключ OpenAI на бэкенде — на сайте подтянется ИИ-текст по названию; длинная уникальная редакция сохраняется как есть."
-        />
-        <FormControlLabel
-          control={
-            <Checkbox
-              checked={checkoutHideSeatList}
-              onChange={(e) => setCheckoutHideSeatList(e.target.checked)}
-            />
-          }
-          label="Скрыть «Список мест» на странице билета (стадион / категории)"
-        />
-        <TextField
-          label="Внутренние заметки"
-          value={notes_internal}
-          onChange={(e) => setNotes(e.target.value)}
-          fullWidth
-          multiline
-          minRows={2}
-        />
-        <TextField
-          type="number"
-          label="Порядок в списке"
-          value={sort_order}
-          onChange={(e) => setSort(Number(e.target.value))}
-          sx={{ maxWidth: 200 }}
-        />
-        <FormControlLabel
-          control={<Switch checked={is_published} onChange={(_, v) => setPub(v)} />}
-          label="Показывать на витрине (флаг)"
-        />
-        <FormControl fullWidth>
-          <InputLabel id="gb-group">Группа (для наценки «по группе»)</InputLabel>
-          <Select
-            labelId="gb-group"
-            label="Группа (для наценки «по группе»)"
-            value={group_id === '' ? '' : String(group_id)}
-            onChange={(e) => {
-              const v = e.target.value;
-              setGroup(v === '' ? '' : Number(v));
-            }}
-          >
-            <MenuItem value="">— не в группе —</MenuItem>
-            {groups.map((g) => (
-              <MenuItem key={g.id} value={String(g.id)}>
-                {g.name}
-              </MenuItem>
-            ))}
-          </Select>
-        </FormControl>
+            label="Скрыть «Список мест» на странице билета (стадион / категории)"
+          />
+          <TextField
+            label="Внутренние заметки"
+            value={notes_internal}
+            onChange={(e) => setNotes(e.target.value)}
+            fullWidth
+            multiline
+            minRows={2}
+          />
+          <TextField
+            type="number"
+            label="Порядок в списке"
+            value={sort_order}
+            onChange={(e) => setSort(Number(e.target.value))}
+            sx={{ maxWidth: 200 }}
+          />
+          <FormControlLabel
+            control={<Switch checked={is_published} onChange={(_, v) => setPub(v)} />}
+            label="Показывать на витрине (флаг)"
+          />
+          <FormControl fullWidth>
+            <InputLabel id="gb-group">Группа (для наценки «по группе»)</InputLabel>
+            <Select
+              labelId="gb-group"
+              label="Группа (для наценки «по группе»)"
+              value={group_id === '' ? '' : String(group_id)}
+              onChange={(e) => {
+                const v = e.target.value;
+                setGroup(v === '' ? '' : Number(v));
+              }}
+            >
+              <MenuItem value="">— не в группе —</MenuItem>
+              {groups.map((g) => (
+                <MenuItem key={g.id} value={String(g.id)}>
+                  {g.name}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
 
+        </FormPanel>
         {idValid ? (
-          <Box sx={{ border: '1px solid rgba(0,0,0,0.12)', borderRadius: 2, p: 2, display: 'grid', gap: 1.5 }}>
-            <Typography variant="h6">VIP / ручные билеты</Typography>
+          <FormPanel id="bv-manual" title="VIP / ручные билеты">
             <Typography variant="body2" color="text.secondary">
               Добавляются поверх GetBilet. Розница = себестоимость + наценка (глобальная наценка на них не
               накладывается повторно).
@@ -562,10 +576,10 @@ export function GetbiletEventEditPage() {
             >
               Добавить VIP / ручной оффер
             </Button>
-          </Box>
+          </FormPanel>
         ) : null}
 
-        <Box sx={{ display: 'flex', gap: 1 }}>
+        <Box id="bv-event-save" tabIndex={-1} className="bvSave">
           <Button variant="contained" onClick={() => saveMut.mutate()} disabled={saveMut.isPending}>
             Сохранить
           </Button>

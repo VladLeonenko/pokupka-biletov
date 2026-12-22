@@ -1,3 +1,4 @@
+import { useAdminConfirm } from '@/components/focus/Confirm';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Box, Button, Typography, IconButton, Dialog, DialogTitle, DialogContent, DialogActions, TextField, MenuItem, Select, FormControl, InputLabel, Grid, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Chip } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
@@ -9,6 +10,7 @@ import { Payment } from '@/types/cms';
 import { useToast } from '@/components/common/ToastProvider';
 
 export function PaymentsSection({ dealId, payments }: { dealId: number; payments: Payment[] }) {
+  const ask = useAdminConfirm();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingPayment, setEditingPayment] = useState<Payment | null>(null);
   const { showToast } = useToast();
@@ -88,7 +90,7 @@ export function PaymentsSection({ dealId, payments }: { dealId: number; payments
   return (
     <>
       <Box sx={{ mb: 3 }}>
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
           <Typography variant="h6">Платежи</Typography>
           <Button variant="outlined" size="small" startIcon={<AddIcon />} onClick={() => handleOpenDialog()}>
             Добавить платеж
@@ -138,8 +140,8 @@ export function PaymentsSection({ dealId, payments }: { dealId: number; payments
                         </IconButton>
                         <IconButton
                           size="small"
-                          onClick={() => {
-                            if (window.confirm('Удалить платеж?')) {
+                          onClick={async () => {
+                            if (await ask('Удалить платеж?', 'Удалить')) {
                               deleteMut.mutate(payment.id);
                             }
                           }}
@@ -185,6 +187,7 @@ export function PaymentsSection({ dealId, payments }: { dealId: number; payments
                   </Select>
                 </FormControl>
               </Grid>
+              <Grid item xs={12}><div className="bvGroupLabel">Сроки и статус</div></Grid>
               <Grid item xs={12} md={6}>
                 <TextField
                   fullWidth

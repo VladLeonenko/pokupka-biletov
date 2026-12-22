@@ -32,7 +32,77 @@ export function sectionTheme(mode: 'light' | 'dark') {
     components: {
       MuiPaper: { styleOverrides: { root: { backgroundImage: 'none' }, rounded: { borderRadius: 18 } } },
       MuiDialog: {
-        styleOverrides: { paper: { '&&': { backgroundColor: paper + ' !important', borderRadius: 22 } } },
+        styleOverrides: {
+          paper: {
+            '&&': {
+              backgroundColor: paper + ' !important', borderRadius: 22,
+              border: '1px solid ' + border, boxShadow: '0 24px 80px #00000038',
+              '@media (max-width:600px)': {
+                margin: 10, width: 'calc(100% - 20px)', maxHeight: 'calc(100dvh - 20px)',
+                borderRadius: 18,
+              },
+            },
+          },
+        },
+      },
+      MuiDialogTitle: {
+        styleOverrides: {
+          root: {
+            '&&': {
+              color: ink, fontWeight: 620, fontSize: 20, lineHeight: 1.3,
+              padding: '22px 24px', overflowWrap: 'anywhere',
+              background: 'linear-gradient(110deg,' + selected + ', transparent)',
+              borderBottom: '1px solid ' + border,
+              '@media (max-width:600px)': { padding: '16px', fontSize: 18 },
+            },
+          },
+        },
+      },
+      MuiDialogContent: {
+        styleOverrides: {
+          root: {
+            '&&&': {
+              padding: '24px', overscrollBehavior: 'contain', overflowWrap: 'anywhere',
+              '@media (max-width:600px)': { padding: '20px 16px' },
+            },
+            '& > *': { flexShrink: 0, minWidth: 0 },
+            '& .bvFields': {
+              display: 'grid', alignItems: 'start', gap: 16, minWidth: 0,
+              gridTemplateColumns: 'repeat(2,minmax(0,1fr))',
+              '@media (max-width:600px)': { gridTemplateColumns: 'minmax(0,1fr)' },
+            },
+            '& .bvFields > *': { minWidth: 0, margin: 0 },
+            '& .bvGroupLabel': {
+              color: primary, fontWeight: 600, fontSize: 14, margin: 0, paddingTop: 4,
+              gridColumn: '1/-1',
+            },
+            '& .MuiFormHelperText-root': { marginLeft: 3, marginRight: 0 },
+            '& .MuiTable-root': { fontVariantNumeric: 'tabular-nums' },
+          },
+        },
+      },
+      MuiDialogActions: {
+        styleOverrides: {
+          root: {
+            borderTop: '1px solid ' + border, padding: '14px 22px', gap: 8,
+            flexWrap: 'wrap', background: soft,
+            '& > :not(:first-of-type)': { marginLeft: 0 },
+            '@media (max-width:600px)': {
+              padding: '12px', '& .MuiButton-root': { flexGrow: 1, minHeight: 42 },
+            },
+          },
+        },
+      },
+      MuiPopover: {
+        styleOverrides: { paper: { backgroundColor: paper, border: '1px solid ' + border,
+          borderRadius: 16, boxShadow: '0 14px 52px #00000025' } },
+      },
+      MuiMenu: { styleOverrides: { list: { padding: 6 } } },
+      MuiMenuItem: {
+        styleOverrides: {
+          root: { minHeight: 40, borderRadius: 10, whiteSpace: 'normal', overflowWrap: 'anywhere',
+            '&.Mui-selected': { color: primary, backgroundColor: selected } },
+        },
       },
       MuiButton: {
         defaultProps: { disableElevation: true },

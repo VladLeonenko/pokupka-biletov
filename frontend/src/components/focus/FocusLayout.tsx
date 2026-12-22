@@ -1,3 +1,4 @@
+import { ConfirmProvider } from './Confirm';
 import { useEffect, useMemo, useState, PropsWithChildren } from 'react';
 import {
   Box,
@@ -67,7 +68,8 @@ export function FocusLayout({
   const byPath = new Map(links.map(l => [l.path, l]));
   const active = byPath.get(pathname.replace(/\/+$/, '')) ||
     links.find(l => l.path !== '/admin' && pathname.startsWith(l.path + '/'));
-  const current = active?.group;
+  const related = pathname.match(/^\/admin\/(clients|funnels)(?:\/|$)/)?.[1];
+  const current = related ? 'Продажи' : active?.group;
   const sections = [...new Set(items.map(item => item.group))];
   const shortcuts = pins.filter(path => byPath.has(path));
   const [expanded, expand] = useState<string | undefined>(current || 'Главное');
@@ -238,7 +240,7 @@ export function FocusLayout({
               </b>
               <span className="pf-site pf-flex">
                 <Icon name="right" />
-                {active?.label}
+                {related === 'clients' ? 'Клиенты' : related === 'funnels' ? 'Воронки и задачи' : active?.label}
               </span>
               <button
                 className="pf-search pf-end"
@@ -269,7 +271,7 @@ export function FocusLayout({
             className={'pcInterior ' + mode}
             sx={{ minWidth: 0, overflowX: 'hidden' }}
           >
-            {children}
+            <ConfirmProvider>{children}</ConfirmProvider>
           </Box>
         </div>
         <Dialog open={query !== null} onClose={() => setQuery(null)} fullWidth maxWidth="sm">

@@ -1,3 +1,4 @@
+import { SectionHeading } from '@/components/focus/Section';
 import { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { 
@@ -194,10 +195,8 @@ export function ClientsListPage() {
   }
 
   return (
-    <Box sx={{ p: 3 }}>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-        <Typography variant="h4">Клиенты</Typography>
-        <Stack direction="row" spacing={2}>
+    <Box>
+      <SectionHeading icon="people" title="Клиенты" detail={data ? `По фильтрам · ${data.pagination.total}` : undefined}>
           <Button
             variant="outlined"
             startIcon={<DownloadIcon />}
@@ -213,8 +212,7 @@ export function ClientsListPage() {
           >
             Добавить клиента
           </Button>
-        </Stack>
-      </Box>
+      </SectionHeading>
 
       {/* Фильтры */}
       <Paper sx={{ p: 2, mb: 3 }}>

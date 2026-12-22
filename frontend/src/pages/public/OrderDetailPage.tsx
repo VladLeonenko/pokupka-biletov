@@ -1,3 +1,5 @@
+import { orderLabel, paymentLabel } from '@/components/focus/orderLabels';
+import { SectionHeading } from '@/components/focus/Section';
 import { useEffect, useRef } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -174,42 +176,57 @@ export function OrderDetailPage({ adminView = false }: OrderDetailPageProps) {
         url={currentUrl}
         noindex={true}
       />
-      <Box sx={pageSx}>
+      <Box sx={pageSx} className={adminView ? 'bvOrder' : undefined}>
         <Container maxWidth="lg" sx={{ py: adminView ? 0 : { xs: 3, md: 4 }, px: adminView ? 0 : undefined }}>
-          <Button
-            startIcon={<ArrowBack />}
-            onClick={() => navigate(adminView ? '/admin/orders' : '/account')}
-            sx={{ mb: 2, color: adminView ? 'text.secondary' : 'rgba(0,0,0,0.65)', fontWeight: 700, textTransform: 'none' }}
-          >
-            {adminView ? 'Назад к заказам' : 'Назад в личный кабинет'}
-          </Button>
+          {adminView ? (
+            <SectionHeading icon="doc" title={`Заказ №${order.orderNumber}`}
+              detail={order.ticket?.eventTitle || 'Состав и расчёт заказа'}>
+              {order.paymentStatus && (
+                <Chip label={`Оплата · ${paymentLabel(order.paymentStatus)}`}
+                  color={order.paymentStatus === 'paid' ? 'success' : order.paymentStatus === 'failed' ? 'error' : 'default'} />
+              )}
+              <Button variant="outlined" startIcon={<ArrowBack />} onClick={() => navigate('/admin/orders')}>
+                К заказам
+              </Button>
+            </SectionHeading>
+          ) : (
+            <>
+            <Button
+              startIcon={<ArrowBack />}
+              onClick={() => navigate(adminView ? '/admin/orders' : '/account')}
+              sx={{ mb: 2, color: adminView ? 'text.secondary' : 'rgba(0,0,0,0.65)', fontWeight: 700, textTransform: 'none' }}
+            >
+              {adminView ? 'Назад к заказам' : 'Назад в личный кабинет'}
+            </Button>
 
-          <Typography
-            variant="overline"
-            sx={{
-              letterSpacing: '0.2em',
-              color: adminView ? 'primary.main' : 'var(--neg-orange, #ff4e18)',
-              fontWeight: 800,
-              display: 'block',
-              mb: 1,
-            }}
-          >
-            Заказ
-          </Typography>
-          <Typography
-            variant="h1"
-            sx={{
-              fontSize: { xs: '1.5rem', md: '2rem' },
-              fontWeight: 900,
-              color: adminView ? 'text.primary' : '#111',
-              letterSpacing: '0.04em',
-              textTransform: 'uppercase',
-              mb: 3,
-            }}
-          >
-            №{order.orderNumber}
-          </Typography>
+            <Typography
+              variant="overline"
+              sx={{
+                letterSpacing: '0.2em',
+                color: adminView ? 'primary.main' : 'var(--neg-orange, #ff4e18)',
+                fontWeight: 800,
+                display: 'block',
+                mb: 1,
+              }}
+            >
+              Заказ
+            </Typography>
+            <Typography
+              variant="h1"
+              sx={{
+                fontSize: { xs: '1.5rem', md: '2rem' },
+                fontWeight: 900,
+                color: adminView ? 'text.primary' : '#111',
+                letterSpacing: '0.04em',
+                textTransform: 'uppercase',
+                mb: 3,
+              }}
+            >
+              №{order.orderNumber}
+            </Typography>
 
+            </>
+          )}
           {!adminView && returnedFromPayment && order.paymentStatus === 'pending' ? (
             <Alert severity="info" sx={{ mb: 2 }}>
               Мы проверяем оплату. Обычно статус обновляется за несколько секунд, страницу можно не закрывать.
@@ -251,13 +268,14 @@ export function OrderDetailPage({ adminView = false }: OrderDetailPageProps) {
                       {order.ticket.seats.map((seat, idx) => (
                         <Box
                           key={`${seat.label}-${idx}`}
+                          className={adminView ? 'bvSeat' : undefined}
                           sx={{
                             display: 'grid',
                             gridTemplateColumns: seat.sector || seat.row || seat.seat ? '1.4fr 0.6fr 0.6fr' : '1fr',
                             gap: 1,
                             p: 1.25,
                             borderRadius: 1,
-                            bgcolor: 'action.hover',
+                            bgcolor: adminView ? 'action.selected' : 'action.hover',
                           }}
                         >
                           {seat.sector || seat.row || seat.seat ? (
@@ -322,12 +340,12 @@ export function OrderDetailPage({ adminView = false }: OrderDetailPageProps) {
             <Card variant={adminView ? 'outlined' : 'elevation'} elevation={adminView ? 0 : 1} sx={cardSx}>
               <CardContent>
                 <Typography variant="h6" sx={{ mb: 2, fontWeight: 800 }}>
-                  Заказ
+                  {adminView ? 'Оплата и покупатель' : 'Заказ'}
                 </Typography>
                 <Box sx={{ mb: 2 }}>
                   <Typography variant="body2" color="text.secondary">Статус</Typography>
                   <Chip 
-                    label={order.status || 'Новый'} 
+                    label={adminView && order.status ? orderLabel(order.status) : order.status || 'Новый'}
                     color={order.status === 'completed' || order.status === 'paid' ? 'success' : order.status === 'cancelled' ? 'error' : 'default'}
                     sx={{ mt: 0.5 }}
                   />
@@ -335,7 +353,7 @@ export function OrderDetailPage({ adminView = false }: OrderDetailPageProps) {
                 {order.paymentStatus && (
                   <Box sx={{ mb: 2 }}>
                     <Typography variant="body2" color="text.secondary">Оплата</Typography>
-                    <Typography variant="body1">{order.paymentStatus}</Typography>
+                    <Typography variant="body1">{adminView ? paymentLabel(order.paymentStatus) : order.paymentStatus}</Typography>
                     {pollPayments && paymentPoll?.remote?.state && (
                       <Typography variant="caption" color="text.secondary" display="block">
                         Поставщик: {paymentPoll.remote.state}

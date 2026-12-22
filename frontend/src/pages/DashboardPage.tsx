@@ -1,3 +1,4 @@
+import { useAdminConfirm } from '@/components/focus/Confirm';
 import { SectionHeading, SectionLinks } from '@/components/focus/Section';
 import { TicketFunnel } from './TicketFunnel';
 import { useMemo, useState } from 'react';
@@ -362,6 +363,7 @@ export function DashboardPage() {
 }
 
 function AdminMetricsDashboard() {
+  const ask = useAdminConfirm();
   const theme = useTheme();
   const { showToast } = useToast();
   const queryClient = useQueryClient();
@@ -434,11 +436,9 @@ function AdminMetricsDashboard() {
     },
   });
 
-  const handleClearCache = () => {
+  const handleClearCache = async () => {
     if (cacheMutation.isPending) return;
-    const confirmed = window.confirm(
-      'Сбросить кэш для всех пользователей? Все посетители увидят актуальные данные после обновления страницы.',
-    );
+    const confirmed = await ask('Сбросить кэш для всех пользователей? Все посетители увидят актуальные данные после обновления страницы.', 'Сбросить');
     if (confirmed) cacheMutation.mutate();
   };
 
@@ -696,12 +696,12 @@ function AdminMetricsDashboard() {
         <DialogTitle>Настройка отчётов</DialogTitle>
         <DialogContent dividers>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            Включай/выключай блоки. Настройки сохраняются в браузере. Период меняется на панели Обзора.
+            Выберите отчёты для обзора. Настройки сохранятся в этом браузере. Период можно изменить в обзоре.
           </Typography>
           {REPORT_GROUPS.map((group) => (
-            <Box key={group.id} sx={{ mb: 2 }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
-                <Typography variant="subtitle2">{group.title}</Typography>
+            <Box key={group.id} sx={{ mb: 2, p: 1.5, border: 1, borderColor: 'divider', borderRadius: 3 }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, mb: 0.5 }}>
+                <Typography color="primary" fontWeight={600} variant="subtitle2">{group.title}</Typography>
                 <Button size="small" onClick={() => setGroup(group.keys, true)}>
                   все
                 </Button>
