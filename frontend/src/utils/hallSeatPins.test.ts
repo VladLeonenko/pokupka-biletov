@@ -1,4 +1,4 @@
-import { numberInk, rowCaption, visibleLabels } from './hallSeatLabels';
+import { drawSeatLabels, numberInk, rowCaption, visibleLabels } from './hallSeatLabels';
 import { expect, it } from 'vitest';
 import { capSvgIntrinsicRasterSize } from './svgNativeSeatLayout';
 import { seatFocusBounds, seatGaps, spacedSeatRadius, sectorTints, compactHallEdge, allowSeatPins, gridSeatPosition, hallSeatPins } from './hallSeatPins';
@@ -113,8 +113,24 @@ it('labels zoomed seats using the offer at the same position, without guessing m
 });
 
 it('keeps row suffixes, omits placeholders and contrasts digits with the price color', () => {
-  expect(rowCaption('ряд 7А')).toBe('Ряд 7А');
+  expect(rowCaption('ряд 7А')).toBe('7А');
   for (const row of ['', '-', '0', 'Без ряда']) expect(rowCaption(row)).toBe('');
   expect(numberInk('#ff6b00')).toBe('#111827');
   expect(numberInk('#194790')).toBe('#fff');
+});
+
+it('prints only bookable seat numbers and a bare number for their row', () => {
+  const box = { width: 400, height: 300, x: 0, y: 0, w: 400, h: 300 };
+  const seat = { sector: 'А', row: 'Ряд 9', seat: '12', xPct: 50, yPct: 50, color: '#ff6b00' };
+  const plan = [seat, { ...seat, xPct: 60, seat: '13' }, { ...seat, yPct: 70, row: '10' }];
+  const printed: string[] = [];
+  const ctx = {
+    save() {}, restore() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {},
+    fill() {}, arc() {}, strokeText() {}, measureText: () => ({ width: 10 }),
+    fillText: (value: string) => printed.push(value),
+  } as unknown as CanvasRenderingContext2D;
+  drawSeatLabels(ctx, plan, [], box);
+  expect(printed).toEqual([]);
+  drawSeatLabels(ctx, plan, [seat], box);
+  expect(printed).toEqual(['12', '9']);
 });

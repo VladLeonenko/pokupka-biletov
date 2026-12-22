@@ -21,7 +21,7 @@ export function numberInk(fill: string) {
 
 export function rowCaption(value: string) {
   const row = String(value ?? '').trim().replace(/^ряд\s*/i, '');
-  return /^[\dа-яёa-z-]{1,6}$/i.test(row) && row !== '0' && row !== '-' ? 'Ряд ' + row : '';
+  return /^[\dа-яёa-z-]{1,6}$/i.test(row) && row !== '0' && row !== '-' ? row : '';
 }
 
 type ScreenSeat = SeatLabel & {x:number; y:number; radius:number};
@@ -30,7 +30,7 @@ type Screen = {width:number; height:number; x:number; y:number; w:number; h:numb
 // Use only supplied coordinates. Offer labels take precedence over the underlying plan.
 export function visibleLabels(plan: SeatLabel[], available: SeatLabel[], box: Screen) {
   const byPosition = new Map<string, ScreenSeat>();
-  const add = (point: SeatLabel) => {
+  const add = (point: SeatLabel, offer: boolean) => {
     const x = box.x + point.xPct * box.w / 100;
     const y = box.y + point.yPct * box.h / 100;
     if (x < -18 || y < -18 || x > box.width + 18 || y > box.height + 18) return;
@@ -38,10 +38,10 @@ export function visibleLabels(plan: SeatLabel[], available: SeatLabel[], box: Sc
     const key = Number(point.xPct).toFixed(2) + '|' + Number(point.yPct).toFixed(2);
     // Display names in the catalogue can differ from the plan's sector identifier.
     const sector = byPosition.get(key)?.sector ?? point.sector;
-    byPosition.set(key, {...point, sector, seat: String(point.seat ?? '').trim(), x, y, radius:0});
+    byPosition.set(key, {...point, color: offer ? point.color : undefined, sector, seat: String(point.seat ?? '').trim(), x, y, radius:0});
   };
-  for (const point of plan) add(point);
-  for (const point of available) add(point);
+  for (const point of plan) add(point, false);
+  for (const point of available) add(point, true);
   const visible = [...byPosition.values()];
   // A dense overview has no room for individual digits.
   if (visible.length > box.width * box.height / 180) return [];
@@ -70,21 +70,21 @@ export function drawSeatLabels(ctx: CanvasRenderingContext2D, plan: SeatLabel[],
   }
 
   // Follow the row direction, including nearly vertical sections of circular plans.
-  const offers = visible.filter(p => p.color);
-  const placed: {x:number; y:number; w:number; caption:string; live:boolean}[] = [];
+  const offers = visible.filter((p): p is ScreenSeat & {color:string} => !!p.color);
+  const placed: {x:number; y:number; w:number; caption:string}[] = [];
   const overlaps = (p: ScreenSeat, x:number, y:number, w:number) =>
     Math.abs(p.x-x) < w/2+p.radius+2 && Math.abs(p.y-y) < p.radius+12;
-  const bands = [...rows.values()].map(points => ({points, live:points.some(p=>p.color)}));
-  bands.sort((a,b) => Number(b.live)-Number(a.live));
-  const tagFont = '650 11px system-ui, sans-serif';
-  ctx.font = tagFont;
-  for (const {points,live} of bands) {
+  const rowFont = '600 13px system-ui, sans-serif';
+  ctx.font = rowFont;
+  for (const points of rows.values()) {
+    // The full plan gives the row its direction. Only bookable rows get a number.
+    if (!points.some(p => p.color)) continue;
     const xs = points.map(p=>p.x);
     const ys = points.map(p=>p.y);
     const vertical = Math.max(...ys)-Math.min(...ys) > Math.max(...xs)-Math.min(...xs);
     points.sort((a,b) => vertical ? a.y-b.y : a.x-b.x);
-    if (live && offers.length <= 4) {
-      ctx.lineWidth = 3;
+    if (offers.length <= 4) {
+      ctx.lineWidth = 1.5;
       ctx.strokeStyle = '#9bacc6';
       ctx.beginPath();
       points.forEach((p,i) => {
@@ -95,7 +95,7 @@ export function drawSeatLabels(ctx: CanvasRenderingContext2D, plan: SeatLabel[],
       ctx.stroke();
     }
     const caption = rowCaption(points[0].row);
-    const w = Math.ceil(ctx.measureText(caption).width)+14;
+    const w = Math.ceil(ctx.measureText(caption).width)+4;
     for (const side of [-1,1]) {
       const end = side < 0 ? points[0] : points[points.length-1];
       const dx = vertical ? 0 : side*(end.radius+6+w/2);
@@ -105,19 +105,18 @@ export function drawSeatLabels(ctx: CanvasRenderingContext2D, plan: SeatLabel[],
       if (x > box.width-160 && y < 72) continue;
       if (offers.some(p=>overlaps(p,x,y,w))) continue;
       if (placed.some(p=>Math.abs(p.x-x)<(p.w+w)/2+4 && Math.abs(p.y-y)<25)) continue;
-      placed.push({x,y,w,caption,live});
+      placed.push({x,y,w,caption});
       break;
     }
   }
-  for (const p of visible) {
-    if (!p.color && placed.some(tag => overlaps(p,tag.x,tag.y,tag.w))) continue;
-    const size = Math.min(p.color ? 14 : 11, Math.floor(p.radius * 1.06));
-    ctx.font = (p.color ? '700 ' : '500 ') + size + 'px system-ui, sans-serif';
+  for (const p of offers) {
+    const size = Math.min(14, Math.floor(p.radius * 1.06));
+    ctx.font = '700 ' + size + 'px system-ui, sans-serif';
     const max = p.radius * 1.77;
     if (ctx.measureText(p.seat).width > max * 1.25) continue;
     ctx.beginPath();
     ctx.arc(p.x,p.y,p.radius,0,Math.PI*2);
-    ctx.fillStyle = p.color || '#e6eaf0';
+    ctx.fillStyle = p.color;
     ctx.fill();
     if (p.selected) {
       ctx.lineWidth = 2;
@@ -128,22 +127,18 @@ export function drawSeatLabels(ctx: CanvasRenderingContext2D, plan: SeatLabel[],
       ctx.strokeStyle = '#172033';
       ctx.stroke();
     }
-    ctx.fillStyle = p.color ? numberInk(p.color) : '#637085';
+    ctx.fillStyle = numberInk(p.color);
     ctx.fillText(p.seat,p.x,p.y+0.5,max);
   }
 
-  ctx.font = tagFont;
-  for (const {x,y,w,live,caption} of placed) {
-    ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(x-w/2,y-10,w,20,7);
-    else ctx.rect(x-w/2,y-10,w,20);
-    ctx.fillStyle = live ? '#26354b' : '#fff';
-    ctx.fill();
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = live ? '#fff' : '#d6dce5';
-    ctx.stroke();
-    ctx.fillStyle = live ? '#fff' : '#64748b';
-    ctx.fillText(caption,x,y+0.5);
+  ctx.font = rowFont;
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = '#fff';
+  ctx.fillStyle = '#475569';
+  for (const {x,y,caption} of placed) {
+    ctx.strokeText(caption,x,y);
+    ctx.fillText(caption,x,y);
   }
   ctx.restore();
 }
