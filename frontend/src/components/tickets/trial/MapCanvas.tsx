@@ -1,14 +1,17 @@
-import {useEffect,useRef} from 'react';
+import { SeatPin } from '../SeatPin';
+import { hallSeatPins, PIN_LIMIT } from '@/utils/hallSeatPins';
+import {useEffect,useRef,useState} from 'react';
 import {drawHistorical} from './historical';
 import type {Item} from './choices';
 import css from './trial.module.css';
 
 type Plan={seats:{xPct:number;yPct:number}[];hallMapLabels?:{x:number;y:number;text:string}[];sectorMode:{sectors:{label:string;path:string}[]}};
-type Props={plan:Plan;historical:boolean;items:Item[];selected:string[];picks:Item[];onPick:(item:Item)=>void;fallback:()=>void;focus:{items:Item[]}|null};
+type Props={showSeatPins?:boolean;plan:Plan;historical:boolean;items:Item[];selected:string[];picks:Item[];onPick:(item:Item)=>void;fallback:()=>void;focus:{items:Item[]}|null};
 type Point={x:number;y:number};
 const distance=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.y-b.y);
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(v,b));
 export function MapCanvas(props:Props){
+  const [overview,setOverview]=useState<{w:number;h:number;k:number;cx:number;cy:number}|null>(null);
   const canvas=useRef<HTMLCanvasElement>(null);
   const api=useRef<{scale:(n:number)=>void;home:()=>void;draw:()=>void;focus:(items:Item[])=>void}>();
   const live=useRef(props);
@@ -38,6 +41,11 @@ export function MapCanvas(props:Props){
     function render(){
       if(!w||!fit||!ctx)return;
       const {items,selected,picks}=live.current;
+      if (!big && live.current.showSeatPins) {
+        setOverview(prev => k > fit * 1.01 ? null :
+          prev?.w === w && prev.h === h && prev.k === k && prev.cx === cx && prev.cy === cy
+            ? prev : {w,h,k,cx,cy});
+      }
       const label=(title:string,x:number,y:number,size:number)=>{
         ctx.fillStyle='#505966';ctx.font='650 '+size+'px Manrope,sans-serif';
         ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(title,X(x),Y(y));
@@ -171,8 +179,20 @@ export function MapCanvas(props:Props){
     return ()=>{stop();map.removeEventListener('wheel',wheel);observer.disconnect();api.current=undefined};
   },[big,plan]);
   useEffect(()=>{if(props.focus)api.current?.focus(props.focus.items)},[props.focus]);
+  const available = !big && props.showSeatPins && overview
+    ? props.items.filter(item => !props.selected.includes(item.id)) : [];
+  const pins = overview && available.length && available.length <= PIN_LIMIT
+    ? hallSeatPins(available.map(item => ({
+        item,
+        xPct: 50 + (item.x - overview.cx) * overview.k * 100 / overview.w,
+        yPct: 50 + (item.y - overview.cy) * overview.k * 100 / overview.h,
+      })), overview.w, overview.h) : [];
   return <div className={css.frame} style={{background:big?'white':'#f5f5f5'}}>
     <canvas aria-label="Схема зала. Стрелки перемещают, плюс и минус меняют масштаб. Выбор доступен в списке." ref={canvas} tabIndex={0}/>
+    {overview && pins.map(pin => (
+      <SeatPin key={`${pin.x}:${pin.y}`} pin={pin} width={overview.w} height={overview.h}
+        onClick={() => api.current?.focus(pin.points.map(p => p.item))} />
+    ))}
     <button type="button" className={css.home} onClick={()=>api.current?.home()}>Весь зал</button>
     <div className={css.zoom}>{[1.55,1/1.55].map(f=><button type="button" key={f} aria-label={f>1?'Приблизить':'Отдалить'} onClick={()=>api.current?.scale(f)}>{f>1?'+':'−'}</button>)}</div>
   </div>;

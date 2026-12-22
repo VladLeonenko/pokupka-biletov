@@ -1,4 +1,5 @@
 import { registerCard, ticketEvent, watchPicker } from '@/utils/ticketFunnel';
+import { allowSeatPins } from '@/utils/hallSeatPins';
 import { NUTCRACKER_ID, PREORDER_TERMS } from '@/utils/nutcrackerPreorder';
 import {
   lazy,
@@ -1015,6 +1016,11 @@ export function TicketCheckoutPage() {
   const displayTitle = useMemo(
     () => ctx?.title?.trim() || titleHint,
     [ctx?.title, titleHint],
+  );
+
+  const showSeatPins = !prepaid && allowSeatPins(
+    stageIdEff, ctx?.stageId, ctx?.stageMap?.stage_external_id, mapByStageId?.stage_external_id,
+    ctx?.stageMap?.title, mapByStageId?.title, ctx?.venueLabel, mergedVenue, displayTitle, routeSlug,
   );
 
   const shareEvent = useCallback(async () => {
@@ -2403,6 +2409,7 @@ export function TicketCheckoutPage() {
                     <Suspense fallback={<HallMapLoadingPane />}>
                       {mountHallInteractive ? (
                         <TicketHallInteractiveBlock
+                          showSeatPins={showSeatPins}
                           prepaidNutcracker={prepaid}
                           trialSession={hallMapSessionKey}
                           hallSvgHtml={hallSvg!}
@@ -3068,6 +3075,7 @@ export function TicketCheckoutPage() {
                     <div className={styles.hallMapStage}>
                       <Suspense fallback={<HallMapLoadingPane />}>
                         <TicketHallInteractiveBlock
+                          showSeatPins={showSeatPins}
                           prepaidNutcracker={prepaid}
                           variant="dialog"
                           hallSvgHtml={hallSvg!}

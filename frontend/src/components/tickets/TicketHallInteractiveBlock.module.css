@@ -1647,25 +1647,44 @@
   }
 }
 
-.circusPin {
+button.seatPin.seatPin {
   position: absolute;
   z-index: 31;
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 5px;
-  min-height: 44px;
-  padding: 0 12px;
-  border: 2px solid white;
-  border-radius: 24px;
-  background: #c83d09;
-  color: white;
-  box-shadow: 0 2px 10px #67220040;
-  font: 700 14px/1.2 system-ui, sans-serif;
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1.5px solid #ff5a22;
+  border-radius: 22px;
+  background: white;
+  color: #202025;
+  box-shadow: 0 3px 10px #48200e26;
+  font: 700 14px/1 system-ui, sans-serif;
   white-space: nowrap;
   cursor: zoom-in;
 }
 
-.circusPin:hover,
-.circusPin:focus-visible {
-  background: #a83106;
+.seatPin svg { color: #ec450c; }
+.seatPin::before {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+}
+
+.pinTarget {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  background: inherit;
+  border: solid #ff5a22;
+  border-width: 0 1.5px 1.5px 0;
+}
+
+.seatPin:hover,
+.seatPin:focus-visible {
+  background: #fff0e9;
+  box-shadow: 0 3px 12px #ec450c44;
 }

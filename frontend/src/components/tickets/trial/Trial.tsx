@@ -10,13 +10,13 @@ import css from './trial.module.css';
 
 type Props={
   prepaidNutcracker?:boolean;
-  stage:Stage; layout:unknown; placements:SvgNativePlacement[]; sectors:SectorSummary[];
+  showSeatPins?:boolean; stage:Stage; layout:unknown; placements:SvgNativePlacement[]; sectors:SectorSummary[];
   selected:HallSelectedSeat[];prices?:string[]|null;busy:boolean;classic:()=>void;
   choose:(seats:HallSelectedSeat[])=>void;category:(sector:SectorSummary,qty:number)=>void;
 };
 const priorities=[['price','Подешевле'],['center','К центру'],['stage','Ближе к сцене']];
 const identity=(g:Group)=>JSON.stringify([g.items.map(i=>i.id),g.qty,g.cost]);
-export default function Trial({prepaidNutcracker,stage,layout,placements,sectors,selected,prices,busy,classic,choose,category}:Props){
+export default function Trial({showSeatPins,prepaidNutcracker,stage,layout,placements,sectors,selected,prices,busy,classic,choose,category}:Props){
   const big=stage==='bolshoi';
   const all=useMemo(()=>big?categoryItems(sectors,historyZones):seatItems(placements),[big,sectors,placements]);
   const selectedIds=all.filter(i=>selected.some(s=>big?s.sector===i.label:s.key===i.id)).map(i=>i.id);
@@ -87,7 +87,7 @@ export default function Trial({prepaidNutcracker,stage,layout,placements,sectors
     </details>
     <div className={css.columns}>
       <div>
-        <MapCanvas plan={layout as ComponentProps<typeof MapCanvas>['plan']} historical={big} items={items} selected={selectedIds} picks={card?.items||[]} onPick={pick} focus={focused} fallback={classic}/>
+        <MapCanvas showSeatPins={showSeatPins && !big && !prepaidNutcracker} plan={layout as ComponentProps<typeof MapCanvas>['plan']} historical={big} items={items} selected={selectedIds} picks={card?.items||[]} onPick={pick} focus={focused} fallback={classic}/>
         <div className={css.row}><small>Синие — в продаже · Оранжевые — выбраны</small><button type="button" onClick={()=>setList(!list)}>{list?'Скрыть':'Список'}</button></div>
         {list&&<div className={css.list}>{items.map(i=><button type="button" key={i.id} onClick={()=>pick(i)}>{describe({items:[i],qty:1,cost:i.price})}{i.restrictedView&&" · Ограниченный обзор"} · {rub(i.price)}</button>)}</div>}
       </div>

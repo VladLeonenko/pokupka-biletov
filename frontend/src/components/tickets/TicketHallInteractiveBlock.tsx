@@ -1,3 +1,5 @@
+import { SeatPin } from './SeatPin';
+import { gridSeatPosition, hallSeatPins, PIN_LIMIT } from '../../utils/hallSeatPins';
 import { PREORDER_TERMS } from '@/utils/nutcrackerPreorder';
 import {Fallback,useExperiment} from './trial/experiment';
 import { lazy,Suspense,useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -799,6 +801,7 @@ type Props = {
   /** Фото вида с трибуны в модалке категории (Portalbilet-style) */
   categoryPreviewImageUrl?: string | null;
   /** Короткая дата сеанса в модалке, напр. «18.07» */
+  showSeatPins?: boolean;
   prepaidNutcracker?: boolean;
   sessionDateLabel?: string | null;
   /** Тост «Требуется Fan ID» поверх схемы */
@@ -845,6 +848,7 @@ export function TicketHallInteractiveBlock({
   hideSelectionBar = false,
   focusSectorNorm = null,
   categoryPreviewImageUrl = null,
+  showSeatPins = false,
   prepaidNutcracker = false,
   sessionDateLabel = null,
   showFanIdNotice = false,
@@ -1423,6 +1427,7 @@ export function TicketHallInteractiveBlock({
   const [canvasImageVersion, setCanvasImageVersion] = useState(0);
   const [hallRasterVersion, setHallRasterVersion] = useState(0);
   const [bowlDotsVersion, setBowlDotsVersion] = useState(0);
+  const [fitSize, setFitSize] = useState({ width: 0, height: 0, viewportWidth: 0, viewportHeight: 0 });
   const [fitZoom, setFitZoom] = useState(1);
 
   const isCoarsePointer = useMemo(() => {
@@ -1802,10 +1807,17 @@ export function TicketHallInteractiveBlock({
     const zy = (vh - margin * 2) / lh;
     const fit = Math.min(1, zx, zy);
     setFitZoom(fit);
+    if (showSeatPins) {
+      const width = lw * fit;
+      const height = lh * fit;
+      setFitSize(prev => prev.width === width && prev.height === height &&
+        prev.viewportWidth === vw && prev.viewportHeight === vh
+        ? prev : { width, height, viewportWidth: vw, viewportHeight: vh });
+    }
     if (resetPan || zoomRef.current < fit) {
       applyCamera(fit, resetPan ? getCenteredPan(fit) : panRef.current);
     }
-  }, [applyCamera, getCenteredPan]);
+  }, [applyCamera, getCenteredPan, showSeatPins]);
 
   const startPinchIfReady = useCallback(() => {
     const points = [...pointersRef.current.values()];
@@ -2593,27 +2605,6 @@ export function TicketHallInteractiveBlock({
     [activePriceKeySet],
   );
 
-  // On the 3287-seat circus plan a pair can occupy just three screen pixels.
-  const sparseCircusSeats = useMemo(() => {
-    if (!isGreatCircus || seatSelectionDisabled || hallPreviewSectorCheckout) return [];
-    const seats = visibleNativePlacements.filter(p => p.offerId && !p.previewOnly && seatPassesPriceFilter(p.priceKey));
-    return seats.length <= 12 ? seats : [];
-  }, [isGreatCircus, seatSelectionDisabled, hallPreviewSectorCheckout, visibleNativePlacements, seatPassesPriceFilter]);
-
-  const circusPin = useMemo(() => {
-    if (mapZoomed || !sparseCircusSeats.length) return null;
-    const xs = sparseCircusSeats.map(p => p.xPct);
-    const ys = sparseCircusSeats.map(p => p.yPct);
-    // Only group seats that fit together even at 8x. Keep distant offers separate.
-    if (Math.max(...xs) - Math.min(...xs) > 6 || Math.max(...ys) - Math.min(...ys) > 6) return null;
-    const count = xs.length;
-    return {
-      x: (Math.min(...xs) + Math.max(...xs)) / 2,
-      y: (Math.min(...ys) + Math.max(...ys)) / 2,
-      label: count + (count === 1 ? ' место' : count <= 4 ? ' места' : ' мест'),
-    };
-  }, [mapZoomed, sparseCircusSeats]);
-
   const denseBackgroundHall = backgroundSeatCoordinates.length >= 8000 || useHallBackgroundRaster;
   const skipDuplicateInteractiveDotsOnCanvas =
     uniformHallSeatAppearance && denseBackgroundHall && useCanvasCompositing;
@@ -2805,6 +2796,36 @@ export function TicketHallInteractiveBlock({
     () => new Set(selectedSeatDetails.map((d) => d.key)),
     [selectedSeatDetails],
   );
+  const sparseSeats = useMemo(() => {
+    if (!showSeatPins || prepaidNutcracker || seatSelectionDisabled || hallPreviewSectorCheckout ||
+        pbiletCategoryCheckout || maxZoomMultiplier <= 1) return [];
+    const points: { xPct: number; yPct: number }[] = [];
+    if (useSvgNative) {
+      for (const seat of visibleNativePlacements) {
+        if (!seat.offerId || seat.previewOnly || selectedSeatKeySet.has(seat.key) ||
+            !seatPassesPriceFilter(seat.priceKey)) continue;
+        points.push(seat);
+        if (points.length > PIN_LIMIT) return [];
+      }
+    } else {
+      for (const [i, row] of sorted.entries()) {
+        if (!row.Id || !Array.isArray(row.SeatList) || !seatPassesPriceFilter(getPriceKey(row))) continue;
+        for (const [j, seat] of row.SeatList.entries()) {
+          if (!String(seat).trim() || selectedSeatKeySet.has(selectionSeatKey(String(row.Id), row.Row, String(seat)))) continue;
+          points.push(gridSeatPosition(overlay, numRows, maxSeatsInAnyRow, i, row.SeatList.length, j));
+          if (points.length > PIN_LIMIT) return [];
+        }
+      }
+    }
+    return points;
+  }, [showSeatPins, prepaidNutcracker, seatSelectionDisabled, hallPreviewSectorCheckout, pbiletCategoryCheckout,
+    maxZoomMultiplier, useSvgNative, visibleNativePlacements, selectedSeatKeySet, seatPassesPriceFilter,
+    sorted, getPriceKey, overlay, numRows, maxSeatsInAnyRow]);
+
+  const seatPins = useMemo(() => mapZoomed || selectedSectorSummary ? [] :
+    hallSeatPins(sparseSeats, fitSize.width, fitSize.height),
+    [mapZoomed, selectedSectorSummary, sparseSeats, fitSize]);
+
   const selectedSeatKeysSig = useMemo(
     () => [...selectedSeatKeySet].join('|'),
     [selectedSeatKeySet],
@@ -2965,7 +2986,7 @@ export function TicketHallInteractiveBlock({
           if (sx < -16 || sy < -16 || sx > width + 16 || sy > height + 16) return;
           const highlight = isOwnHighlightSeat(seat, ownHighlightPriceKey);
           const baseRadius = numberedRadius ? Math.max(active ? 3 : 2.4, active ? rActive : rIdle) : active ? rActive : rIdle;
-          const r = sparseCircusSeats.length ? Math.max(baseRadius, active ? 7 : 5) : baseRadius;
+          const r = sparseSeats.length ? Math.max(baseRadius, active ? 7 : 5) : baseRadius;
           const fill = colorForSeat(seat.priceKey);
           ctx.save();
           ctx.beginPath();
@@ -3014,7 +3035,7 @@ export function TicketHallInteractiveBlock({
           const sy = y + (seat.yPct / 100) * h;
           if (sx < -16 || sy < -16 || sx > width + 16 || sy > height + 16) return;
           const highlight = isOwnHighlightSeat(seat, ownHighlightPriceKey);
-          const r = stadiumSeatCanvasRadiusPx(
+          const baseRadius = stadiumSeatCanvasRadiusPx(
             zoom,
             box.width,
             svgViewBox.width,
@@ -3026,6 +3047,7 @@ export function TicketHallInteractiveBlock({
                 ? { theater: true }
                 : undefined,
           );
+          const r = sparseSeats.length && !seat.previewOnly ? Math.max(baseRadius, active ? 7 : 5) : baseRadius;
           const fill = seat.previewOnly ? CANVAS_HALL_SEAT_DOT_FILL : colorForSeat(seat.priceKey);
           ctx.save();
           ctx.beginPath();
@@ -3078,7 +3100,7 @@ export function TicketHallInteractiveBlock({
     selectedSeatKeysSig,
     selectedSeatKeySet,
     skipDuplicateInteractiveDotsOnCanvas,
-    sparseCircusSeats,
+    sparseSeats,
     isMhtChekhovHall,
     preferLayoutSeatPositions,
     theaterSpacingSvg,
@@ -3133,10 +3155,24 @@ export function TicketHallInteractiveBlock({
   const showLayout = layoutJson as { productionStage?: string; pbilet?: { hallWidth?: number; hallHeight?: number } } | null;
   const wideShow = Boolean(stageExternalId && showLayout?.productionStage === stageExternalId &&
     Number(showLayout?.pbilet?.hallWidth) > Number(showLayout?.pbilet?.hallHeight));
-  const topControls = stageExternalId === SHALOM_MAIN || isGreatCircus || wideShow;
+  const topControls = stageExternalId === SHALOM_MAIN || isGreatCircus || wideShow || sparseSeats.length > 0;
+  // Keep the zoom toolbar clear of labels along the right edge on narrow screens.
+  const toolbarPosition = useMemo(() => {
+    const { width, height, viewportWidth, viewportHeight } = fitSize;
+    for (const right of [true, false]) {
+      const occupied = seatPins.filter(pin =>
+        (right ? width - pin.left : pin.left) + (viewportWidth - width) / 2 < 210);
+      for (let top = 10; top + 52 < viewportHeight; top += 52) {
+        if (occupied.every(pin => Math.abs(pin.top + (viewportHeight - height) / 2 - top - 25) > 50)) {
+          return right ? { top } : { top, left: 8, right: 'auto' };
+        }
+      }
+    }
+    return { top: 10 };
+  }, [fitSize, seatPins]);
   const original=(
     <div className={rootClass} style={hallViewportStyle}>
-      <div className={styles.toolbar} style={topControls ? {top: 10, transform: 'none'} : undefined}>
+      <div className={styles.toolbar} style={topControls ? {...toolbarPosition, transform: 'none'} : undefined}>
         <div className={styles.zoomBtns} style={topControls ? {flexDirection: 'row'} : undefined}>
           <button type="button" className={styles.zoomBtn} onClick={() => stepZoom(-1)} aria-label="Уменьшить">
             −
@@ -3586,10 +3622,8 @@ export function TicketHallInteractiveBlock({
                     const pk = getPriceKey(row);
                     const bg = colorForSeat(pk);
                     const n = seats.length;
-                    const offset = (maxSeatsInAnyRow - n) / 2;
                     return seats.map((seat, j) => {
-                      const gx = overlay.x + overlay.w * ((offset + j + 0.5) / maxSeatsInAnyRow);
-                      const gy = overlay.y + overlay.h * ((rowIdx + 0.5) / numRows);
+                      const { xPct, yPct } = gridSeatPosition(overlay, numRows, maxSeatsInAnyRow, rowIdx, n, j);
                       const visualKey = selectionSeatKey(oid, row.Row, seat);
                       const active = selectedSeatDetails.some((d) => d.key === visualKey);
                       const seatInfo = {
@@ -3606,7 +3640,7 @@ export function TicketHallInteractiveBlock({
                           type="button"
                           data-seat-dot="true"
                           className={`${styles.seatDot} ${active ? styles.seatDotOn : ''}`}
-                          style={{ left: `${gx * 100}%`, top: `${gy * 100}%`, '--seat-accent': bg } as React.CSSProperties}
+                          style={{ left: `${xPct}%`, top: `${yPct}%`, '--seat-accent': bg } as React.CSSProperties}
                           aria-label={`${row.Sector ?? ''} · ряд ${row.Row ?? ''} · место ${seat} · ${pk} ₽`}
                           onPointerDown={(ev) => {
                             ev.stopPropagation();
@@ -3635,35 +3669,30 @@ export function TicketHallInteractiveBlock({
                     });
                   })}
             </div>
-            {circusPin && (
-              <button
-                type="button"
-                className={styles.circusPin}
-                style={{
-                  left: `clamp(${58 / zoom}px, ${circusPin.x}%, calc(100% - ${58 / zoom}px))`,
-                  top: `clamp(${24 / zoom}px, ${circusPin.y}%, calc(100% - ${24 / zoom}px))`,
-                  transform: `translate(-50%, -50%) scale(${1 / zoom})`,
-                }}
-                aria-label={`Показать ${circusPin.label}`}
-                onPointerDown={ev => ev.stopPropagation()}
+            {seatPins.map(pin => (
+              <SeatPin
+                key={`${pin.x}:${pin.y}`}
+                pin={pin}
+                width={fitSize.width}
+                height={fitSize.height}
+                zoom={zoom}
                 onClick={() => {
                   const base = getLayerBase();
                   const vp = viewportRef.current;
                   if (!base || !vp) return;
-                  const target = Math.min(maxZoom, fitZoom * 8);
+                  const scale = Math.min(maxZoomMultiplier, Math.max(1.05, Math.min(8,
+                    vp.clientWidth * 0.8 / Math.max(1, pin.spanX),
+                    vp.clientHeight * 0.8 / Math.max(1, pin.spanY))));
+                  const target = fitZoom * scale;
+                  hideSeatInfo();
+                  hideSectorInfo();
                   applyCamera(target, {
-                    x: vp.clientWidth / 2 - base.x - base.width * circusPin.x / 100 * target,
-                    y: vp.clientHeight / 2 - base.y - base.height * circusPin.y / 100 * target,
+                    x: vp.clientWidth / 2 - base.x - pin.x * scale,
+                    y: vp.clientHeight / 2 - base.y - pin.y * scale,
                   });
                 }}
-              >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
-                  <circle cx="10" cy="10" r="7" />
-                  <path d="M15 15l6 6M7 10h6M10 7v6" />
-                </svg>
-                {circusPin.label}
-              </button>
-            )}
+              />
+            ))}
           </div>
           {selectedSectorSummary && sectorPanelCollapsed && !useCategoryQtyUi ? (
             <button
@@ -4216,7 +4245,7 @@ export function TicketHallInteractiveBlock({
     {fallbackList}
     {experiment.show ? <Fallback stage={stage} fallback={original}>
       <Suspense fallback={original}>
-        <Trial prepaidNutcracker={prepaidNutcracker} key={trialSession} stage={stage} layout={layoutJson} placements={nativePlacements}
+        <Trial showSeatPins={showSeatPins} prepaidNutcracker={prepaidNutcracker} key={trialSession} stage={stage} layout={layoutJson} placements={nativePlacements}
           prices={activePriceKeys} sectors={sectorSummaries} selected={parentSelectedSeats??[]}
           busy={!!reservePending} classic={experiment.classic}
           choose={next=>{setSelectedSeatDetails(next);onSelectionChange(next)}}
