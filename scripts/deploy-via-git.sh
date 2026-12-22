@@ -53,6 +53,7 @@ if [[ "${2:-}" == "--admin-only" || "${2:-}" == "--chat-only" || "${2:-}" == "--
   while IFS= read -r file; do
     if [[ "$scope" == admin ]]; then
       case "$file" in
+        backend/routes/getbiletAdmin.js) node --check "$file" ;;
         frontend/src/components/admin/SniperDesk.tsx|frontend/src/pages/DashboardPage.tsx|frontend/src/pages/admin/AdminsManagePage.tsx|\
         frontend/src/pages/admin/AdsMediaplanPage.tsx|frontend/src/pages/admin/ManagerDashboardPage.tsx|frontend/src/pages/admin/OrdersAdminPage.tsx|\
         frontend/src/pages/admin/ReferralAgentsPage.tsx|frontend/src/pages/admin/SalesAnalyticsPage.tsx|frontend/src/pages/admin/TicketsVitrinePage.tsx|\

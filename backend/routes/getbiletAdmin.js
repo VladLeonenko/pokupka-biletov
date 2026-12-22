@@ -329,6 +329,8 @@ router.post('/events', async (req, res) => {
   if (!ext) return res.status(400).json({ error: 'Укажите внешний id GetBilet' });
   const published = is_published !== false;
   const hidden = storefrontHiddenFromPublished(published);
+  const hideSeatList = req.body?.description_pack_json?.checkout?.hideSeatList;
+  const checkoutPack = typeof hideSeatList === 'boolean' ? { checkout: { hideSeatList } } : null;
   const urlsJson = parseCompetitorUrlList(req.body?.competitor_urls_json ?? req.body?.competitor_urls ?? []);
   try {
     const r = await ticketPool.query(
@@ -337,8 +339,8 @@ router.post('/events', async (req, res) => {
         venue_manual, venue_address_manual, card_subtitle_manual,
         poster_url_manual, poster_url_web, banner_url_manual, poster_page_url,
         competitor_urls_json,
-        is_published, storefront_hidden, sort_order, updated_at
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13, $14, COALESCE($15, 0), NOW())
+        is_published, storefront_hidden, sort_order, description_pack_json, updated_at
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13, $14, COALESCE($15, 0), $16::jsonb, NOW())
       RETURNING *`,
       [
         ext,
@@ -356,6 +358,7 @@ router.post('/events', async (req, res) => {
         published,
         hidden,
         sort_order,
+        checkoutPack,
       ]
     );
     const row = r.rows[0];

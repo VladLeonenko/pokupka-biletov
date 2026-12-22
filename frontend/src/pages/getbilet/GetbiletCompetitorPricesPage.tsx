@@ -61,7 +61,7 @@ function ExternalTab() {
   const qc = useQueryClient();
   const { showToast } = useToast();
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [urlDraft, setUrlDraft] = useState('');
+  const [urlDraft, setUrlDraft] = useState<string | null>(null);
 
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['getbilet-external-competitors'],
@@ -98,7 +98,7 @@ function ExternalTab() {
   const saveUrls = useMutation({
     mutationFn: () => {
       const existing = (detailQ.data?.urls || []).map((u) => u.url).join('\n');
-      return saveExternalCompetitorUrls(detailQ.data?.eventId as number, urlDraft || existing);
+      return saveExternalCompetitorUrls(detailQ.data?.eventId as number, urlDraft ?? existing);
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['getbilet-external-competitors-event', selectedId] });
@@ -220,7 +220,7 @@ function ExternalTab() {
                     selected={selectedId === ev.repertoire_external_id}
                     onClick={() => {
                       setSelectedId(ev.repertoire_external_id);
-                      setUrlDraft('');
+                      setUrlDraft(null);
                     }}
                     sx={{ cursor: 'pointer' }}
                   >
@@ -266,7 +266,7 @@ function ExternalTab() {
             <>
               <TextField
                 label="URL конкурентов (по одному в строке)"
-                value={urlDraft || detailUrlsText}
+                value={urlDraft ?? detailUrlsText}
                 onChange={(e) => setUrlDraft(e.target.value)}
                 multiline
                 minRows={3}

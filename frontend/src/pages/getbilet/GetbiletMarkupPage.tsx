@@ -265,6 +265,7 @@ export function GetbiletMarkupPage() {
                     </TableCell>
                     <TableCell>
                       <KindValueForm
+                        key={rule ? 'configured' : 'unset'}
                         initialKind={(rule?.markup_kind as 'percent' | 'fixed') || 'percent'}
                         initialValue={rule ? Number(rule.markup_value) : 0}
                         saving={saveGroup.isPending}
