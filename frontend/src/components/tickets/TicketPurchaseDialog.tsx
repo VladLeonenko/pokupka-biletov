@@ -101,7 +101,7 @@ export function TicketPurchaseDialog({
   useEffect(() => {
     if (!open) return;
     registerCard(repertoireId, eventTitle, venueLabel);
-    ticketEvent(repertoireId, 'add_to_cart', true);
+    ticketEvent(repertoireId, 'add_to_cart', location.pathname.startsWith('/ticket/'));
     if (holdExpired) ticketEvent(repertoireId, 'hold_expired');
   }, [open, repertoireId, eventTitle, venueLabel, holdExpired]);
 
@@ -199,7 +199,7 @@ export function TicketPurchaseDialog({
     },
     onError: (error: Error & { checkoutCode?: string }) => {
       const code = error.checkoutCode;
-      ticketEvent(repertoireId, code === 'not_found' ? 'seats_unavailable'
+      ticketEvent(repertoireId, (code === 'not_found' || error.message.startsWith('Места недоступны:')) ? 'seats_unavailable'
         : code === 'payment_not_configured' ? 'payment_init_error'
         : error instanceof TypeError ? 'network_error' : 'checkout_error');
     },
@@ -284,6 +284,7 @@ export function TicketPurchaseDialog({
           hold={holdExpired ? null : hold}
           variant="dialog"
           onExpired={() => {
+            ticketEvent(repertoireId, 'hold_expired');
             setHoldExpired(true);
             onHoldExpired?.();
           }}

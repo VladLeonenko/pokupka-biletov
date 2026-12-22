@@ -49,7 +49,7 @@ export function TicketFunnel({params}: {params: Record<string,string | undefined
         <TextField size="small" fullWidth label="Часть адреса карточки" value={card} onChange={e=>setCard(e.target.value)} />
       </Stack>
       {!total ? <Alert severity="info">За этот период и с этими фильтрами пока нет завершённых визитов.</Alert> : <>
-        <Typography fontWeight={700} mb={1}>Дошли до оплаты заказа — {paid} из {total} ({pct(paid,total)})</Typography>
+        <Typography fontWeight={700} mb={1}>Оплатили заказ — {paid} из {total} ({pct(paid,total)})</Typography>
         {stages.map((label,i) => {
           const n = sum(finished.filter(r=>r.reached >= i+1));
           const stops = finished.filter(r=>r.reached === i+1 && i<6);
@@ -68,6 +68,7 @@ export function TicketFunnel({params}: {params: Record<string,string | undefined
           </Box>;
         })}
         <Typography variant="body2" my={1}>Меняли дату — {sum(finished.filter(r=>r.changed))} · Нажали «Выбрать места» — {sum(finished.filter(r=>r.clicked))} · Видели схему — {sum(finished.filter(r=>r.map_seen))} · Оставили заявку — {sum(finished.filter(r=>r.lead))}</Typography>
+        {paid>0 && <Typography variant="body2" mb={1}>Оплаты без ClientID и yclid Метрики — {sum(finished.filter(r=>r.reached===7 && r.linked===false))}. В общей конверсии сайта они учтены.</Typography>}
         <details><summary style={{cursor:'pointer'}}>Карточки по числу визитов без оплаты</summary>
           <Box maxHeight={280} overflow="auto">
             {Array.from(finished.reduce((m,r)=>m.set(r.slug,(m.get(r.slug)||0)+(r.reached<7?r.n:0)),new Map<string,number>())).sort((a,b)=>b[1]-a[1]).map(([slug,n])=>
@@ -76,7 +77,7 @@ export function TicketFunnel({params}: {params: Record<string,string | undefined
         </details>
       </>}
       <Typography component="p" variant="caption" color="text.secondary" mt={2}>
-        Один визит на карточку в пределах вкладки. Через 30 минут без событий визит считается завершённым. Этапы считаются по самой дальней точке, включая пропущенные шаги. Оплата берётся из заказов. Ссылка не подтверждает открытие банка. Последнее событие на этапе подсказывает возможную причину ухода. Заявки могут пересекаться с покупками.
+        Один визит на карточку в пределах вкладки. Через 30 минут без событий визит считается завершённым. Этапы считаются по самой дальней точке, включая пропущенные шаги. Оплата берётся из заказов. Если события браузера не дошли, учитывается заказ с кодом визита. Ссылка не подтверждает открытие банка. Последнее событие на этапе подсказывает возможную причину ухода. Заявки могут пересекаться с покупками.
       </Typography>
     </>}
   </Paper>;

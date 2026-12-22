@@ -29,11 +29,12 @@ test('cohorts, retries, bank status, unpaid visits and separate leads', {skip:!p
         await db.query("insert into orders values($1,$2,'test',100,'RUB','pending')",[{ticketVisit:row.visit,repertoireId:row.repertoire,ticketFailure:'REJECTED'},status]);
       }
     }
+    await db.query("insert into orders values($1,'paid','test',100,'RUB','paid')",[{ticketVisit:randomUUID(),repertoireId:'blocked'}]);
     const rows=await funnelReport(db,'2001-01-01','2099-01-01');
     assert.deepEqual(Object.fromEntries(rows.map(r=>[r.slug,r.outcome])),{
-      good:'paid',reject:'REJECTED',no:'no_tickets',lead:'no_ticket_submit',live:'active',closed:'form_incomplete',late:'unknown',refund:'refunded',lost:'unpaid',
+      blocked:'paid',good:'paid',reject:'REJECTED',no:'no_tickets',lead:'no_ticket_submit',live:'active',closed:'form_incomplete',late:'unknown',refund:'refunded',lost:'unpaid',
     });
-    assert.equal(rows.reduce((n,r)=>n+r.n,0),9);
+    assert.equal(rows.reduce((n,r)=>n+r.n,0),10);
     assert.deepEqual(await funnelReport(db,'2001-01-01','2001-01-02'),[]);
   } finally {await db.query('rollback');await db.end()}
 });

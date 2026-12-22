@@ -1834,7 +1834,7 @@ export function TicketCheckoutPage() {
     setMapSelectedSeats([]);
     setPurchaseOpen(false);
     clearCart();
-  }, [clearCart, setPurchaseOpen, repertoireId]);
+  }, [clearCart, setPurchaseOpen]);
 
   const navigateToPlacesList = useCallback(() => {
     setMapDialogOpen(false);

@@ -45,12 +45,26 @@ export async function funnelReport(db, from, to) {
       GROUP BY visit,repertoire
       HAVING min(started) >= ($1::date::timestamp AT TIME ZONE 'Europe/Moscow')
          AND min(started) < (($2::date+1)::timestamp AT TIME ZONE 'Europe/Moscow')
+      UNION ALL
+      SELECT (payment_metadata->>'ticketVisit')::uuid, payment_metadata->>'repertoireId',
+        payment_metadata->>'repertoireId', 'unknown', 'unknown', 5, max(created_at),
+        NULL, NULL, false, false, false, false
+      FROM orders o
+      WHERE payment_metadata->>'ticketVisit' IS NOT NULL
+        AND payment_metadata->>'ticketVisit' ~ '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+        AND payment_metadata->>'repertoireId' ~ '^[a-zA-Z0-9_-]{1,128}$'
+        AND NOT EXISTS (SELECT 1 FROM ticket_funnel f
+          WHERE f.visit=(o.payment_metadata->>'ticketVisit')::uuid AND f.repertoire=o.payment_metadata->>'repertoireId')
+      GROUP BY 1,2
+      HAVING min(created_at) >= ($1::date::timestamp AT TIME ZONE 'Europe/Moscow')
+         AND min(created_at) < (($2::date+1)::timestamp AT TIME ZONE 'Europe/Moscow')
     ), steps AS (
-      SELECT j.*,o.payment_status,o.bank,o.failure,
+      SELECT j.*,o.payment_status,o.bank,o.failure,o.linked,
         CASE WHEN o.paid THEN 7 WHEN o.bank THEN 6 WHEN o.payment_status IS NOT NULL THEN 5 ELSE j.stage END reached
       FROM journeys j LEFT JOIN LATERAL (
         SELECT payment_status, payment_checkout_url IS NOT NULL bank,
           payment_metadata->>'ticketFailure' failure,
+          (payment_metadata ? 'ymClientId' OR payment_metadata ? 'yclid') linked,
           payment_status='paid' AND status NOT IN ('cancelled','refunded','failed')
             AND total_cents>0 AND currency='RUB' paid
         FROM orders WHERE payment_metadata->>'ticketVisit' IS NOT NULL
@@ -58,7 +72,7 @@ export async function funnelReport(db, from, to) {
         ORDER BY paid DESC NULLS LAST, created_at DESC LIMIT 1
       ) o ON true
     )
-    SELECT slug,device,channel,reached,lead,map_seen,changed,clicked,
+    SELECT slug,device,channel,reached,lead,map_seen,changed,clicked,linked,
       CASE WHEN reached=7 THEN 'paid'
         WHEN payment_status='failed' THEN coalesce(failure,'failed')
         WHEN payment_status='refunded' THEN 'refunded'
@@ -67,6 +81,6 @@ export async function funnelReport(db, from, to) {
         WHEN at_stage=reached THEN reason
         WHEN bank THEN 'unpaid'
         ELSE 'unknown' END outcome, count(*)::int n
-    FROM steps GROUP BY 1,2,3,4,5,6,7,8,9`,[from,to]);
+    FROM steps GROUP BY 1,2,3,4,5,6,7,8,9,10`,[from,to]);
   return rows;
 }

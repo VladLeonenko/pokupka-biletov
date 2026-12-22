@@ -38,8 +38,9 @@ python3 scripts/release-storage.py prepare
 
 # Chat, seating or venue copy release. Run after a fast-forward to the reviewed main commit.
 # Keep the current site live while building. No migrations, seeds or monitor restarts.
-if [[ "${2:-}" == "--chat-only" || "${2:-}" == "--halls-only" || "${2:-}" == "--venue-copy-only" ]]; then
+if [[ "${2:-}" == "--chat-only" || "${2:-}" == "--halls-only" || "${2:-}" == "--venue-copy-only" || "${2:-}" == "--funnel-only" ]]; then
   scope=chat
+  if [[ "$2" == "--funnel-only" ]]; then scope=funnel; fi
   if [[ "$2" == "--halls-only" ]]; then scope=halls; fi
   if [[ "$2" == "--venue-copy-only" ]]; then scope=venue-copy; fi
   base="${3:?previous commit required}"
@@ -49,6 +50,16 @@ if [[ "${2:-}" == "--chat-only" || "${2:-}" == "--halls-only" || "${2:-}" == "--
   test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
   git merge-base --is-ancestor "$base" HEAD
   while IFS= read -r file; do
+    if [[ "$scope" == funnel ]]; then
+      case "$file" in
+        backend/analytics/funnel.js|backend/analytics/funnel.sql|backend/analytics/funnel.test.js|backend/routes/biletTicketCheckout.js|backend/routes/metrics.js|backend/routes/productAnalytics.js|\
+        frontend/src/components/tickets/TicketHallInteractiveBlock.tsx|frontend/src/components/tickets/TicketPurchaseDialog.tsx|frontend/src/context/TicketCartContext.tsx|frontend/src/pages/DashboardPage.tsx|frontend/src/pages/TicketFunnel.tsx|frontend/src/pages/public/TicketCheckoutPage.tsx|\
+        frontend/src/services/biletPublicApi.ts|frontend/src/services/cmsApi.ts|frontend/src/utils/ticketFunnel.ts|scripts/deploy-via-git.sh) ;;
+        *) echo "Unexpected release file: $file"; exit 1 ;;
+      esac
+      git diff --quiet HEAD -- "$file"
+      continue
+    fi
     if [[ "$scope" == venue-copy ]]; then
       case "$file" in
         backend/tests/venueProgram.test.js|backend/lib/venue-program.js|backend/lib/venue-landing-seo.js|backend/lib/ticket-ssr-html.js|backend/middleware/seoRenderer.js|frontend/src/pages/public/VenueLandingPage.tsx|frontend/src/utils/venueLandingCopy.ts|scripts/deploy-via-git.sh) ;;
@@ -75,7 +86,10 @@ if [[ "${2:-}" == "--chat-only" || "${2:-}" == "--halls-only" || "${2:-}" == "--
     esac
     git diff --quiet HEAD -- "$file"
   done < <(git diff --name-only "$base" HEAD)
-  if [[ "$scope" == halls ]]; then
+  if [[ "$scope" == funnel ]]; then
+    for route in biletTicketCheckout productAnalytics metrics; do node --check "backend/routes/$route.js"; done
+    node --test backend/analytics/funnel.test.js
+  elif [[ "$scope" == halls ]]; then
     node --test backend/tests/vakhtangovAdditionalStages.test.js backend/tests/shalomMainStage.test.js backend/tests/additionalHallPlans.test.js
   elif [[ "$scope" == venue-copy ]]; then
     node --check backend/lib/venue-landing-seo.js
@@ -98,6 +112,20 @@ if [[ "${2:-}" == "--chat-only" || "${2:-}" == "--halls-only" || "${2:-}" == "--
   test -s "$stage/frontend/dist-ssr/renderTickets.js"
   grep -qE '/assets/[^"]+\.js' "$stage/frontend/dist/index.html"
   test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+  if [[ "$scope" == funnel ]]; then
+    # Add only the analytics table and indexes. Abort before the swap on lock contention.
+    (cd backend && node --input-type=module <<'JS'
+import pool from './db.js';
+import { readFile } from 'node:fs/promises';
+try {
+  const ddl = await readFile('analytics/funnel.sql','utf8');
+  await pool.query("BEGIN; SET LOCAL lock_timeout='2s'; SET LOCAL statement_timeout='10s';" + ddl + "COMMIT;");
+} finally {
+  await pool.end();
+}
+JS
+    )
+  fi
   # Retain old lazy chunks for tabs opened before the release.
   cp -an frontend/dist/assets/. "$stage/frontend/dist/assets/"
   python3 scripts/release-storage.py before-swap

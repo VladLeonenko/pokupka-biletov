@@ -1024,8 +1024,8 @@ function AdminMetricsDashboard() {
                   {(data?.goals || []).map((g) => (
                     <TableRow key={String(g.id)} hover>
                       <TableCell>{g.name}</TableCell>
-                      <TableCell align="right">{Math.round(g.reaches)}</TableCell>
-                      <TableCell align="right">{formatPct(g.conversionRate)}</TableCell>
+                      <TableCell align="right">{g.unavailable ? '—' : Math.round(g.reaches)}</TableCell>
+                      <TableCell align="right">{g.unavailable ? '—' : formatPct(g.conversionRate)}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

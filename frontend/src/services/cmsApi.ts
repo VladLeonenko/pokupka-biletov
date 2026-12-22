@@ -409,7 +409,7 @@ export type MetricsComparison = {
   avgPageViews: number | null;
   newUsers: number | null;
 };
-export type MetricsGoal = { id: number | string; name: string; reaches: number; conversionRate: number };
+export type MetricsGoal = { unavailable?: boolean; id: number | string; name: string; reaches: number; conversionRate: number };
 export type MetricsOverview = {
   period?: string;
   date1?: string;
@@ -1952,7 +1952,7 @@ export async function analyzeProducts(products: ProductItem[], promotions: Promo
 
 export type FunnelRow = {
   slug: string; device: string; channel: string; reached: number; n: number; outcome: string;
-  lead: boolean; changed: boolean; clicked: boolean; map_seen: boolean;
+  linked: boolean | null; lead: boolean; changed: boolean; clicked: boolean; map_seen: boolean;
 };
 
 export async function getTicketFunnel(params: Record<string, string | undefined>) {

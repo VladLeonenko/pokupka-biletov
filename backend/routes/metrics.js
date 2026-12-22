@@ -621,6 +621,7 @@ async function fetchYandexUncached({ token, counter, date1, date2, period }) {
       const gTotals = totalsRow(goalsStat);
       goals.push(...batch.map((g, i) => ({
         id: g.id,
+        unavailable: gTotals.length !== batch.length * 2,
         name: g.name || `Цель ${g.id}`,
         reaches: gTotals[i * 2] ?? 0,
         conversionRate: gTotals[i * 2 + 1] ?? 0,
