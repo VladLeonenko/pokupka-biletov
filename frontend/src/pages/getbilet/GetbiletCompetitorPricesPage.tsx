@@ -1,3 +1,4 @@
+import { SectionHeading } from '@/components/focus/Section';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
@@ -145,7 +146,7 @@ function ExternalTab() {
         т.д. Ссылки — в карточке события или сюда. Скан читает JSON-LD / «от N ₽». Если мы дороже, витрина
         сама опускает свои места (не ниже закупа + 5%).
       </Typography>
-      <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mb: 2 }}>
+      <Box className="bvTools">
         <Button variant="contained" disabled={scan.isPending} onClick={() => scan.mutate()}>
           {scan.isPending ? 'Сканирую сайты…' : 'Просканировать сайты'}
         </Button>
@@ -463,11 +464,9 @@ export function GetbiletCompetitorPricesPage() {
   const [tab, setTab] = useState(0);
   return (
     <Box>
-      <Typography variant="h5" sx={{ mb: 1 }}>
-        Цены конкурентов
-      </Typography>
-      <Tabs value={tab} onChange={(_, v) => setTab(v)}>
-        <Tab label="Сайты (Афиша, Портбилет…)" />
+      <SectionHeading icon="graph" title="Цены конкурентов" detail="Сравнение минимальных цен на билеты" />
+      <Tabs variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile value={tab} onChange={(_, v) => setTab(v)}>
+        <Tab label="Сайты конкурентов" />
         <Tab label="Агенты GetBilet" />
       </Tabs>
       {tab === 0 ? <ExternalTab /> : <GetbiletAgentsTab />}

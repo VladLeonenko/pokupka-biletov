@@ -1,8 +1,10 @@
+import { SectionHeading } from '@/components/focus/Section';
 import { useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { listChats, Chat } from '@/services/chatApi';
 import {
   Box,
+  Button,
   Paper,
   Table,
   TableBody,
@@ -69,7 +71,13 @@ export function ChatsListPage() {
 
   return (
     <Box>
-      <Typography variant="h4" sx={{ mb: 2 }}>Чаты</Typography>
+      <SectionHeading icon="chat" title="Чаты" detail={data ? `Диалогов по фильтрам: ${data.pagination.total}` : 'Обращения покупателей'}>
+        {(search || status || includeEmpty) && (
+          <Button variant="outlined" onClick={() => {
+            setSearch(''); setStatus(''); setIncludeEmpty(false); setPage(1);
+          }}>Сбросить фильтры</Button>
+        )}
+      </SectionHeading>
 
       <Paper sx={{ p: 2, mb: 2 }}>
         <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -109,7 +117,7 @@ export function ChatsListPage() {
                 }}
               />
             )}
-            label="Пустые"
+            label="Показывать пустые диалоги"
           />
         </Box>
       </Paper>

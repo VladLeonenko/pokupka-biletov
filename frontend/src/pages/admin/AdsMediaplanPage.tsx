@@ -1,3 +1,4 @@
+import { SectionHeading } from '@/components/focus/Section';
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -296,17 +297,9 @@ export function AdsMediaplanPage() {
     .reduce((s, x) => s + (Number(x.daily_budget_rub) || 0), 0);
 
   return (
-    <Box sx={{ p: 2, maxWidth: 1400, mx: 'auto' }}>
-      <Stack direction={{ xs: 'column', md: 'row' }} justifyContent="space-between" gap={2} mb={2}>
-        <Box>
-          <Typography variant="h5" fontWeight={700}>
-            Медиаплан рекламы
-          </Typography>
-          <Typography color="text.secondary" variant="body2">
-            1 строка = 1 LP/РК. Группы по интенту. День-1 ≈ {totalDaily} ₽/день · success = purchase
-          </Typography>
-        </Box>
-        <Stack direction="row" gap={1} flexWrap="wrap">
+    <Box>
+      <SectionHeading icon="cal" title="Медиаплан рекламы"
+        detail={isLoading || error ? undefined : `План и активные кампании · ${totalDaily.toLocaleString('ru-RU')} ₽ в день`}>
           <Button
             variant="outlined"
             startIcon={<RadarIcon />}
@@ -326,8 +319,10 @@ export function AdsMediaplanPage() {
           <Button variant="contained" startIcon={<AddIcon />} onClick={() => setSelectedId('new')}>
             Новое событие
           </Button>
-        </Stack>
-      </Stack>
+      </SectionHeading>
+      <Typography color="text.secondary" variant="body2" sx={{ mb: 2 }}>
+        Каждая строка — посадочная страница и рекламная кампания. Группы по намерению покупателя. Цель — покупка (purchase).
+      </Typography>
 
       {error ? <Alert severity="error">{(error as Error).message}</Alert> : null}
 
@@ -369,7 +364,7 @@ export function AdsMediaplanPage() {
 
       <Grid container spacing={2}>
         <Grid item xs={12} md={4}>
-          <Paper sx={{ overflow: 'hidden' }}>
+          <Paper sx={{ overflowX: 'auto' }}>
             <Table size="small">
               <TableHead>
                 <TableRow>

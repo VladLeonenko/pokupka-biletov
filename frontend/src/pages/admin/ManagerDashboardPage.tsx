@@ -1,3 +1,4 @@
+import { SectionHeading } from '@/components/focus/Section';
 import { Box, Card, CardContent, Grid, LinearProgress, Paper, Typography, Link } from '@mui/material';
 import { Link as RouterLink } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -38,7 +39,10 @@ export function ManagerDashboardPage() {
   const { adaptationPercent, newClients, salesRub, proposals, plan, planProgress } = data;
 
   return (
-    <Grid container spacing={2}>
+    <Grid className="bvMetrics" container spacing={2}>
+      <Grid item xs={12}>
+        <SectionHeading icon="graph" title="Мои продажи" detail="План и результаты за месяц" />
+      </Grid>
       <Grid item xs={12}>
         <Paper variant="outlined" sx={{ p: 2 }}>
           <Typography variant="h6" sx={{ mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -50,7 +54,7 @@ export function ManagerDashboardPage() {
                 <CardContent>
                   <Typography variant="caption" color="text.secondary">Прогресс адаптации</Typography>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mt: 1 }}>
-                    <LinearProgress variant="determinate" value={adaptationPercent} sx={{ flex: 1, height: 8, borderRadius: 1 }} color="secondary" />
+                    <LinearProgress variant="determinate" value={adaptationPercent} sx={{ flex: 1, height: 8, borderRadius: 1 }} color="primary" />
                     <Typography variant="h6">{adaptationPercent}%</Typography>
                   </Box>
                 </CardContent>

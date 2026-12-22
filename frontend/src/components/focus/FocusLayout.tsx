@@ -185,7 +185,7 @@ export function FocusLayout({
                 <span className="pf-quickIcon">
                   <Icon name={i === 0 ? 'graph' : i === 1 ? 'ticket' : i === 2 ? 'mail' : 'layers'} />
                 </span>
-                <i className="pf-dot" style={{ color: ['#ffbb00', '#58d6af', '#ffb46f'][i] || '#ffbb00' }} />
+                <i className="pf-dot" style={{ color: ['#ff692e', '#58d6af', '#ffb46f'][i] || '#ff692e' }} />
                 <span>{label}</span>
               </button>
             );

@@ -1,3 +1,4 @@
+import { SectionHeading } from '@/components/focus/Section';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -101,16 +102,15 @@ export function AdminsManagePage() {
   };
 
   return (
-    <Box sx={{ p: 3, maxWidth: 800, mx: 'auto' }}>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-        <Typography variant="h5">Администраторы</Typography>
+    <Box>
+      <SectionHeading icon="gear" title="Администраторы" detail={isLoading ? undefined : `Администраторов: ${admins.filter(a => a.role === 'admin').length} · Менеджеров: ${admins.filter(a => a.role === 'sales_manager').length}`}>
         <Button variant="contained" startIcon={<AddIcon />} onClick={() => setAddOpen(true)}>
           Добавить
         </Button>
-      </Box>
+      </SectionHeading>
 
       <Alert severity="info" sx={{ mb: 2 }}>
-        Админы имеют полный доступ. Менеджеры по продажам видят ограниченный набор разделов (продукты, заказы, клиенты, чаты и др.).
+        Администраторы видят все разделы. Менеджерам недоступны аналитика продаж, снайпер мест и управление доступом.
       </Alert>
 
       {isLoading ? (
@@ -134,7 +134,12 @@ export function AdminsManagePage() {
                 <TableRow key={a.id}>
                   <TableCell>{a.email}</TableCell>
                   <TableCell>{a.name || '—'}</TableCell>
-                  <TableCell>{a.role === 'sales_manager' ? 'Менеджер по продажам' : 'Админ'}</TableCell>
+                  <TableCell>
+                    <Box component="span" sx={{ display: 'inline-block', px: 1.5, py: 0.6, borderRadius: 3,
+                      bgcolor: a.role === 'admin' ? 'action.selected' : 'action.hover', whiteSpace: 'nowrap' }}>
+                      {a.role === 'sales_manager' ? 'Менеджер по продажам' : 'Администратор'}
+                    </Box>
+                  </TableCell>
                   <TableCell>{a.created_at ? format(new Date(a.created_at), 'd MMM yyyy', { locale: ru }) : '—'}</TableCell>
                   <TableCell align="right">
                     <IconButton size="small" title="Сбросить пароль" onClick={() => setResetOpen(a)}>

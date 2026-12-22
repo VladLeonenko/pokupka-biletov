@@ -1,3 +1,4 @@
+import { SectionHeading } from '@/components/focus/Section';
 import { Box, Card, CardContent, Grid, Paper, Table, TableBody, TableCell, TableHead, TableRow, Typography, Button, Dialog, DialogTitle, DialogContent, DialogActions, TextField, FormControl, InputLabel, Select, MenuItem } from '@mui/material';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -63,26 +64,29 @@ export function SalesAnalyticsPage() {
   };
 
   return (
-    <Box sx={{ p: 2 }}>
-      <Typography variant="h5" sx={{ mb: 2 }}>Аналитика продаж</Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        Общий срез по менеджерам, планы на месяц
-      </Typography>
-
+    <Box>
+      <SectionHeading icon="graph" title="Аналитика продаж" detail="Результаты команды и планы менеджеров">
+        <FormControl size="small" sx={{ minWidth: 155 }}>
+          <InputLabel>Месяц</InputLabel>
+          <Select value={selectedMonth} label="Месяц" onChange={(e) => setSelectedMonth(e.target.value)}>
+            {monthOptions.map((m) => <MenuItem key={m} value={m}>{m}</MenuItem>)}
+          </Select>
+        </FormControl>
+      </SectionHeading>
       {overview?.totals && (
-        <Grid container spacing={2} sx={{ mb: 3 }}>
-          <Grid item xs={12} sm={6} md={3}>
+        <Grid className="bvMetrics" container spacing={2} sx={{ mb: 3 }}>
+          <Grid item xs={12} sm={6}>
             <Card variant="outlined">
               <CardContent>
-                <Typography variant="caption" color="text.secondary">Всего клиентов (мес)</Typography>
+                <Typography variant="caption" color="text.secondary">Новые клиенты за месяц</Typography>
                 <Typography variant="h4">{overview.totals.newClients}</Typography>
               </CardContent>
             </Card>
           </Grid>
-          <Grid item xs={12} sm={6} md={3}>
+          <Grid item xs={12} sm={6}>
             <Card variant="outlined">
               <CardContent>
-                <Typography variant="caption" color="text.secondary">Продажи (мес)</Typography>
+                <Typography variant="caption" color="text.secondary">Продажи за месяц</Typography>
                 <Typography variant="h4">{overview.totals.salesRub.toLocaleString('ru-RU')} ₽</Typography>
               </CardContent>
             </Card>
@@ -94,14 +98,6 @@ export function SalesAnalyticsPage() {
         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
             <Typography variant="h6">Менеджеры</Typography>
-            <FormControl size="small" sx={{ minWidth: 140 }}>
-              <InputLabel>Месяц</InputLabel>
-              <Select value={selectedMonth} label="Месяц" onChange={(e) => setSelectedMonth(e.target.value)}>
-                {monthOptions.map((m) => (
-                  <MenuItem key={m} value={m}>{m}</MenuItem>
-                ))}
-              </Select>
-            </FormControl>
           </Box>
           <Button
             variant="outlined"
@@ -146,6 +142,9 @@ export function SalesAnalyticsPage() {
             </TableRow>
           </TableHead>
           <TableBody>
+            {overview?.managers?.length === 0 && (
+              <TableRow><TableCell colSpan={5} align="center">За выбранный месяц нет данных</TableCell></TableRow>
+            )}
             {overview?.managers?.map((m) => {
               const plan = m.plan || plansByUserId[m.userId];
               return (

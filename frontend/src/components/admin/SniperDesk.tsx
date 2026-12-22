@@ -1,3 +1,4 @@
+import { SectionHeading, SectionLinks } from '@/components/focus/Section';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
@@ -428,7 +429,9 @@ export function SniperDesk() {
   return (
     <Stack spacing={2}>
       <Box>
-        <Typography variant="h5" fontWeight={600}>Снайпер мест</Typography>
+        <SectionHeading icon="clock" title="Снайпер мест" detail={`В очереди оплат: ${queue.length}`}>
+          <SectionLinks links={{ 'bv-history': 'История', 'bv-queue': 'Очередь оплат', 'bv-buyers': 'Покупатели' }} />
+        </SectionHeading>
         <Typography variant="body2" color="text.secondary">
           Письма со ссылками на оплату уходят как раньше. Технические (капча, бот встал, «оплачено») — только на info@prime-coder.ru и vladislav.leonenko@bk.ru и в колокольчик.
         </Typography>
@@ -513,7 +516,7 @@ export function SniperDesk() {
         </Paper>
       </Collapse>
 
-      <Paper variant="outlined" sx={{ p: 2 }}>
+      <Paper id="bv-history" tabIndex={-1} variant="outlined" sx={{ p: 2 }}>
         <Stack direction={{ xs: 'column', md: 'row' }} alignItems={{ md: 'center' }} justifyContent="space-between" spacing={1} sx={{ mb: 1.5 }}>
           <Typography fontWeight={600}>История броней</Typography>
           <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" alignItems="center">
@@ -572,10 +575,10 @@ export function SniperDesk() {
         </TableContainer>
       </Paper>
 
-      <Paper variant="outlined" sx={{ p: 2 }}>
-        <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1 }} spacing={1}>
+      <Paper id="bv-queue" tabIndex={-1} variant="outlined" sx={{ p: 2 }}>
+        <Stack direction="row" flexWrap="wrap" useFlexGap alignItems="center" justifyContent="space-between" sx={{ mb: 1 }} spacing={1}>
           <Typography fontWeight={600}>Очередь оплат</Typography>
-          <Stack direction="row" spacing={1}>
+          <Stack direction="row" useFlexGap flexWrap="wrap" spacing={1}>
             {(['pending', 'paid', 'expired', 'error'] as QueueFilter[]).map((f) => (
               <Chip key={f} size="small" label={statusLabel(f === 'expired' ? 'expired' : f === 'error' ? 'error' : f)} variant={filter === f ? 'filled' : 'outlined'} onClick={() => setFilter(f)} />
             ))}
@@ -632,8 +635,8 @@ export function SniperDesk() {
         </TableContainer>
       </Paper>
 
-      <Paper variant="outlined" sx={{ p: 2 }}>
-        <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1 }}>
+      <Paper id="bv-buyers" tabIndex={-1} variant="outlined" sx={{ p: 2 }}>
+        <Stack direction="row" flexWrap="wrap" useFlexGap alignItems="center" justifyContent="space-between" sx={{ mb: 1 }}>
           <Typography fontWeight={600}>Покупатели</Typography>
           <Stack direction="row" spacing={1}>
             <Button size="small" onClick={() => setBuyers((prev) => [...prev, emptyBuyer()])}>Добавить</Button>
@@ -645,7 +648,7 @@ export function SniperDesk() {
         </Typography>
         <Stack spacing={1}>
           {buyers.map((b, i) => (
-            <Stack key={b.id || `new-${i}`} direction={{ xs: 'column', md: 'row' }} spacing={1}>
+            <Stack key={b.id || `new-${i}`} direction={{ xs: 'column', md: 'row' }} useFlexGap flexWrap="wrap" spacing={1}>
               <TextField size="small" label="ЛК" value={b.lk} onChange={(e) => setBuyers((prev) => prev.map((x, j) => j === i ? { ...x, lk: e.target.value } : x))} />
               <TextField size="small" label="ФИО" value={b.fullName} onChange={(e) => setBuyers((prev) => prev.map((x, j) => j === i ? { ...x, fullName: e.target.value } : x))} sx={{ minWidth: 180 }} />
               <TextField size="small" label="Серия" value={b.documentSeries} onChange={(e) => setBuyers((prev) => prev.map((x, j) => j === i ? { ...x, documentSeries: e.target.value } : x))} sx={{ maxWidth: 100 }} />

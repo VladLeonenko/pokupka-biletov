@@ -1,3 +1,4 @@
+import { SectionHeading } from '@/components/focus/Section';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -178,10 +179,15 @@ export function GetbiletEventsListPage() {
 
   return (
     <Box>
-      <Box sx={{ display: 'flex', alignItems: 'center', mb: 2, gap: 2, flexWrap: 'wrap' }}>
-        <Typography variant="h5" sx={{ flexGrow: 1 }}>
-          Мероприятия GetBilet
-        </Typography>
+      <SectionHeading icon="ticket" title="Мероприятия" detail={`GetBilet · В выборке ${rows.length}`}>
+        <Button variant="contained" onClick={() => navigate('/admin/getbilet/events/new')}>
+          Добавить карточку
+        </Button>
+      </SectionHeading>
+
+      <details className="bvHelp">
+        <summary>Синхронизация каталога и массовое обновление</summary>
+        <div className="bvActions">
         <Button
           variant="outlined"
           color="primary"
@@ -237,12 +243,9 @@ export function GetbiletEventsListPage() {
         >
           Массово: Google (картинки)
         </Button>
-        <Button variant="contained" onClick={() => navigate('/admin/getbilet/events/new')}>
-          Добавить карточку
-        </Button>
-      </Box>
-
-      <Box
+        </div>
+      </details>
+      <Box className="bvTools"
         sx={{
           display: 'flex',
           flexWrap: 'wrap',
@@ -257,7 +260,7 @@ export function GetbiletEventsListPage() {
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
           autoComplete="off"
-          sx={{ flex: '1 1 280px', minWidth: 260 }}
+          sx={{ flex: '1 1 280px', minWidth: 0 }}
           InputProps={{
             startAdornment: (
               <InputAdornment position="start">

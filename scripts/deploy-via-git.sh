@@ -53,6 +53,12 @@ if [[ "${2:-}" == "--admin-only" || "${2:-}" == "--chat-only" || "${2:-}" == "--
   while IFS= read -r file; do
     if [[ "$scope" == admin ]]; then
       case "$file" in
+        frontend/src/components/admin/SniperDesk.tsx|frontend/src/pages/DashboardPage.tsx|frontend/src/pages/admin/AdminsManagePage.tsx|\
+        frontend/src/pages/admin/AdsMediaplanPage.tsx|frontend/src/pages/admin/ManagerDashboardPage.tsx|frontend/src/pages/admin/OrdersAdminPage.tsx|\
+        frontend/src/pages/admin/ReferralAgentsPage.tsx|frontend/src/pages/admin/SalesAnalyticsPage.tsx|frontend/src/pages/admin/TicketsVitrinePage.tsx|\
+        frontend/src/pages/chat/ChatsListPage.tsx|frontend/src/pages/getbilet/GetbiletCompetitorPricesPage.tsx|frontend/src/pages/getbilet/GetbiletEventsListPage.tsx|\
+        frontend/src/pages/getbilet/GetbiletMarkupPage.tsx|frontend/src/pages/getbilet/GetbiletPromoPopupPage.tsx|frontend/src/pages/getbilet/GetbiletPromosPage.tsx|\
+        frontend/src/pages/getbilet/GetbiletStageMapsPage.tsx|\
         frontend/src/components/layout/AppLayout.tsx|frontend/src/components/focus/*|frontend/public/fonts/geologica-*.woff2|frontend/public/fonts/Geologica-OFL.txt|scripts/deploy-via-git.sh) ;;
         *) echo "Unexpected release file: $file"; exit 1 ;;
       esac

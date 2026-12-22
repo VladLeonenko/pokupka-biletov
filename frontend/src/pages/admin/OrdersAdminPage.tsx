@@ -1,6 +1,10 @@
+import { SectionHeading } from '@/components/focus/Section';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Box,
+  TextField,
+  ToggleButton,
+  ToggleButtonGroup,
   Typography,
   Table,
   TableBody,
@@ -61,6 +65,16 @@ export default function OrdersAdminPage() {
   });
 
   const orders = data?.orders || [];
+  const [query, setQuery] = useState('');
+  const [payment, setPayment] = useState('all');
+  const term = query.trim().toLowerCase();
+  const filtered = orders.filter(order => {
+    if (payment === 'paid' && order.paymentStatus !== 'paid') return false;
+    if (payment === 'other' && order.paymentStatus === 'paid') return false;
+    return !term || [order.orderNumber, order.ticket?.eventTitle, order.ticket?.venueLabel,
+      ...(order.items || []).map(item => item.productTitle)]
+      .some(value => String(value ?? '').toLowerCase().includes(term));
+  });
 
   const formatCents = (cents: number) => `${Math.round(cents / 100).toLocaleString('ru-RU')} ₽`;
   const itemsSummary = (items: AdminOrder['items']) =>
@@ -68,10 +82,7 @@ export default function OrdersAdminPage() {
 
   return (
     <Box sx={{ p: 0 }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2, flexWrap: 'wrap' }}>
-        <Typography variant="h5" sx={{ fontWeight: 600 }}>
-          Заказы
-        </Typography>
+      <SectionHeading icon="doc" title="Заказы" detail={data ? `Показано ${filtered.length} из ${orders.length}` : undefined}>
         <Link
           component="button"
           variant="body2"
@@ -80,8 +91,18 @@ export default function OrdersAdminPage() {
         >
           Воронка продаж →
         </Link>
-      </Box>
+      </SectionHeading>
 
+      <div className="bvTools">
+        <TextField size="small" type="search" label="Номер, событие или площадка"
+          sx={{ flex: '1 1 270px' }} value={query} onChange={e => setQuery(e.target.value)} />
+        <ToggleButtonGroup size="small" exclusive aria-label="Статус оплаты" value={payment}
+          onChange={(_, next) => { if (next) setPayment(next); }}>
+          <ToggleButton value="all">Все</ToggleButton>
+          <ToggleButton value="paid">Оплачены</ToggleButton>
+          <ToggleButton value="other">Остальные</ToggleButton>
+        </ToggleButtonGroup>
+      </div>
       {isLoading && <LinearProgress sx={{ mb: 2 }} />}
       {error && (
         <Alert severity="error" sx={{ mb: 2 }}>
@@ -103,15 +124,15 @@ export default function OrdersAdminPage() {
             </TableRow>
           </TableHead>
           <TableBody>
-            {orders.length === 0 && !isLoading && (
+            {filtered.length === 0 && !isLoading && !error && (
               <TableRow>
                 <TableCell colSpan={7} align="center" sx={{ py: 4, color: 'text.secondary' }}>
                   <ShoppingCartIcon sx={{ fontSize: 48, opacity: 0.3, mb: 1, display: 'block', mx: 'auto' }} />
-                  Заказов пока нет
+                  {orders.length ? 'Нет заказов по выбранным условиям' : 'Заказов пока нет'}
                 </TableCell>
               </TableRow>
             )}
-            {orders.map((order) => (
+            {filtered.map((order) => (
               <TableRow key={order.id} hover>
                 <TableCell>
                   <Typography variant="body2" fontWeight={600}>

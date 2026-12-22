@@ -1,3 +1,4 @@
+import { SectionHeading, SectionLinks } from '@/components/focus/Section';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -88,6 +89,7 @@ function editorForStageId(editors: HallMapEditorLink[], stageExternalId: string)
 export function GetbiletStageMapsPage() {
   const queryClient = useQueryClient();
   const { showToast } = useToast();
+  const [mapSearch, setMapSearch] = useState('');
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState(emptyForm);
@@ -229,12 +231,13 @@ export function GetbiletStageMapsPage() {
     );
   }
 
+  const term = mapSearch.trim().toLowerCase();
+  const matches = term ? rows.filter(row =>
+    row.stage_external_id.toLowerCase().includes(term) || row.title?.toLowerCase().includes(term)
+  ) : rows;
   return (
     <Box>
-      <Box sx={{ display: 'flex', alignItems: 'center', mb: 2, gap: 2 }}>
-        <Typography variant="h5" sx={{ flexGrow: 1 }}>
-          Схемы залов (StageId)
-        </Typography>
+      <SectionHeading icon="layers" title="Схемы залов" detail={`Сохранено схем: ${rows.length} · Редакторы: ${editors.length}`}>
         <Tooltip title="Создать пустые строки для каждого stage_id из кэша каталога (после синхронизации мероприятий)">
           <span>
             <Button
@@ -262,7 +265,8 @@ export function GetbiletStageMapsPage() {
         <Button variant="contained" onClick={openNew}>
           Добавить вручную
         </Button>
-      </Box>
+      </SectionHeading>
+      <SectionLinks links={{ 'bv-maps': 'Сохранённые схемы', 'bv-catalog': 'Сцены из каталога' }} />
       {editors.length > 0 ? (
         <Paper variant="outlined" sx={{ mb: 2, p: 2 }}>
           <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 0.5 }}>
@@ -289,6 +293,8 @@ export function GetbiletStageMapsPage() {
           </Box>
         </Paper>
       ) : null}
+      <details className="bvHelp">
+        <summary>Как связать StageId и схему зала</summary>
       <Alert severity="info" sx={{ mb: 2 }}>
         Здесь только то, что уже лежит в PostgreSQL (<code>getbilet_stage_maps</code>). Ручные мероприятия вроде
         финала Кубка на Лужниках с <code>luzhniki-cup-final-2026-stage</code> на проде нужно один раз записать
@@ -320,7 +326,8 @@ export function GetbiletStageMapsPage() {
         <code>layout_json</code> можно задать <code>{`{"layoutMode":"grid"}`}</code> — принудительно старая
         условная сетка поверх картинки; <code>{`{"layoutMode":"svgNative"}`}</code> — только режим по кругам.
       </Typography>
-      <Paper variant="outlined" sx={{ mb: 2 }}>
+      </details>
+      <Paper id="bv-catalog" tabIndex={-1} variant="outlined" sx={{ mb: 2 }}>
         <Box sx={{ p: 1.5, borderBottom: 1, borderColor: 'divider' }}>
           <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
             StageId из кэша каталога
@@ -370,7 +377,12 @@ export function GetbiletStageMapsPage() {
           </Table>
         )}
       </Paper>
-      <Paper variant="outlined">
+      <Paper id="bv-maps" tabIndex={-1} variant="outlined">
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 2, p: 2 }}>
+          <Typography variant="h6" sx={{ flexGrow: 1 }}>Сохранённые схемы</Typography>
+          <TextField type="search" size="small" label="StageId или площадка" value={mapSearch}
+            onChange={event => setMapSearch(event.target.value)} />
+        </Box>
         <Table size="small">
           <TableHead>
             <TableRow>
@@ -381,7 +393,9 @@ export function GetbiletStageMapsPage() {
             </TableRow>
           </TableHead>
           <TableBody>
-            {rows.length === 0 ? (
+            {term && !matches.length ? (
+              <TableRow><TableCell colSpan={4}>Подходящих схем нет</TableCell></TableRow>
+            ) : rows.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={4}>
                   <Typography color="text.secondary" sx={{ py: 2 }}>
@@ -392,7 +406,7 @@ export function GetbiletStageMapsPage() {
                 </TableCell>
               </TableRow>
             ) : (
-              rows.map((r) => {
+              matches.map((r) => {
                 const status = stageMapStatus(r);
                 const rowEditor = editorForStageId(editors, r.stage_external_id);
                 return (

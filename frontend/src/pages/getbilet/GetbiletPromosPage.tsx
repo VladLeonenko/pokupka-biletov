@@ -1,3 +1,4 @@
+import { SectionHeading } from '@/components/focus/Section';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
@@ -85,6 +86,7 @@ export function GetbiletPromosPage() {
     queryKey: ['getbilet-promos'],
     queryFn: listPromos,
   });
+  const [codeSearch, setCodeSearch] = useState('');
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState<Record<string, unknown>>(emptyForm);
@@ -145,20 +147,22 @@ export function GetbiletPromosPage() {
     );
   }
 
+  const term = codeSearch.trim().toUpperCase();
+  const matches = term ? rows.filter(row => row.code.toUpperCase().includes(term)) : rows;
   return (
     <Box>
-      <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-        <Typography variant="h5" sx={{ flexGrow: 1 }}>
-          Промокоды GetBilet
-        </Typography>
+      <SectionHeading icon="ticket" title="Промокоды" detail={`GetBilet · Включено ${rows.filter(row => row.is_active).length} из ${rows.length}`}>
         <Button variant="contained" onClick={openNew}>
           Новый промокод
         </Button>
-      </Box>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        Скидка в процентах или фикс в валюте; лимиты и окно действия. Код без учёта регистра (хранится в верхнем
-        регистре).
-      </Typography>
+      </SectionHeading>
+      <div className="bvTools">
+        <TextField type="search" size="small" label="Поиск по коду" value={codeSearch}
+          onChange={event => setCodeSearch(event.target.value)} />
+        <Typography variant="body2" color="text.secondary">
+          Скидка в процентах или рублях. Регистр букв в коде не важен.
+        </Typography>
+      </div>
       <Paper variant="outlined">
         <Table size="small">
           <TableHead>
@@ -172,18 +176,18 @@ export function GetbiletPromosPage() {
             </TableRow>
           </TableHead>
           <TableBody>
-            {rows.length === 0 ? (
+            {matches.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={6}>
                   <Typography color="text.secondary" sx={{ py: 2 }}>
-                    Нет промокодов
+                    {term ? 'Код не найден' : 'Нет промокодов'}
                   </Typography>
                 </TableCell>
               </TableRow>
             ) : (
-              rows.map((r) => (
+              matches.map((r) => (
                 <TableRow key={r.id} hover>
-                  <TableCell sx={{ fontFamily: 'monospace', fontWeight: 600 }}>{r.code}</TableCell>
+                  <TableCell sx={{ fontFamily: 'monospace', fontWeight: 700, color: 'primary.main', letterSpacing: 0.6 }}>{r.code}</TableCell>
                   <TableCell>
                     {r.discount_kind === 'percent'
                       ? `${Number(r.discount_value)}%`

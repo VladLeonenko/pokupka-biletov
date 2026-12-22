@@ -1,3 +1,4 @@
+import { SectionHeading, SectionLinks } from '@/components/focus/Section';
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -126,10 +127,8 @@ export function TicketsVitrinePage() {
   };
 
   return (
-    <Box sx={{ p: 2, maxWidth: 960 }}>
-      <Typography variant="h5" sx={{ fontWeight: 800, mb: 1 }}>
-        Витрина билетов
-      </Typography>
+    <Box sx={{ maxWidth: 1120 }}>
+      <SectionHeading icon="site" title="Витрина билетов" detail="Содержимое главной страницы и меню" />
       <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
         Тексты, направления (шапка и/или карусели на главной — отдельно), города в меню профиля, слайды hero
         (если заданы — вместо автоподстановки из API), контакты, подвал, HTML политики.
@@ -139,7 +138,12 @@ export function TicketsVitrinePage() {
         <Typography>Загрузка…</Typography>
       ) : (
         <Stack spacing={3}>
-          <Paper sx={{ p: 2 }}>
+          <SectionLinks links={{
+            'bv-head': 'Шапка', 'bv-dirs': 'Направления', 'bv-cities': 'Города',
+            'bv-slides': 'Слайды', 'bv-contacts': 'Контакты', 'bv-footer': 'Подвал',
+            'bv-docs': 'Документы', 'bv-save': 'К сохранению',
+          }} />
+          <Paper id="bv-head" tabIndex={-1} sx={{ p: 2 }}>
             <Typography fontWeight={700} sx={{ mb: 2 }}>
               Шапка
             </Typography>
@@ -302,7 +306,7 @@ export function TicketsVitrinePage() {
             </Stack>
           </Paper>
 
-          <Paper sx={{ p: 2 }}>
+          <Paper id="bv-dirs" tabIndex={-1} sx={{ p: 2 }}>
             <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 2 }}>
               <Typography fontWeight={700}>Направления</Typography>
               <Button startIcon={<AddIcon />} onClick={addDir} size="small">
@@ -371,7 +375,7 @@ export function TicketsVitrinePage() {
             </Stack>
           </Paper>
 
-          <Paper sx={{ p: 2 }}>
+          <Paper id="bv-cities" tabIndex={-1} sx={{ p: 2 }}>
             <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 2 }}>
               <Typography fontWeight={700}>Города (меню профиля)</Typography>
               <Button startIcon={<AddIcon />} onClick={addCity} size="small">
@@ -407,9 +411,9 @@ export function TicketsVitrinePage() {
             </Stack>
           </Paper>
 
-          <Paper sx={{ p: 2 }}>
+          <Paper id="bv-slides" tabIndex={-1} sx={{ p: 2 }}>
             <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 2 }}>
-              <Typography fontWeight={700}>Слайды hero (необязательно)</Typography>
+              <Typography fontWeight={700}>Главный баннер · Слайды</Typography>
               <Button startIcon={<AddIcon />} onClick={addSlide} size="small">
                 Слайд
               </Button>
@@ -494,7 +498,7 @@ export function TicketsVitrinePage() {
             </Stack>
           </Paper>
 
-          <Paper sx={{ p: 2 }}>
+          <Paper id="bv-contacts" tabIndex={-1} sx={{ p: 2 }}>
             <Typography fontWeight={700} sx={{ mb: 2 }}>
               Контакты
             </Typography>
@@ -578,7 +582,7 @@ export function TicketsVitrinePage() {
             </Stack>
           </Paper>
 
-          <Paper sx={{ p: 2 }}>
+          <Paper id="bv-footer" tabIndex={-1} sx={{ p: 2 }}>
             <Typography fontWeight={700} sx={{ mb: 2 }}>
               Подвал
             </Typography>
@@ -612,7 +616,7 @@ export function TicketsVitrinePage() {
             </Stack>
           </Paper>
 
-          <Paper sx={{ p: 2 }}>
+          <Paper id="bv-docs" tabIndex={-1} sx={{ p: 2 }}>
             <Typography fontWeight={700} sx={{ mb: 2 }}>
               Документы (HTML) — публичные страницы
             </Typography>
@@ -667,7 +671,7 @@ export function TicketsVitrinePage() {
 
           <Divider />
 
-          <Stack direction="row" spacing={2}>
+          <Stack id="bv-save" tabIndex={-1} direction="row" spacing={2}>
             <Button variant="contained" disabled={save.isPending} onClick={() => save.mutate()}>
               Сохранить
             </Button>

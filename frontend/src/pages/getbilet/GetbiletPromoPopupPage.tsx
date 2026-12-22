@@ -1,3 +1,4 @@
+import { SectionHeading } from '@/components/focus/Section';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
@@ -125,18 +126,15 @@ export function GetbiletPromoPopupPage() {
   const stats = statsQ.data;
 
   return (
-    <Box sx={{ p: { xs: 2, md: 3 }, maxWidth: 860 }}>
-      <Typography variant="h5" sx={{ mb: 1 }}>
-        Промо-попап (кроме Большого)
-      </Typography>
+    <Box>
+      <SectionHeading icon="ticket" title="Промо-попап" detail="Персональный код · Кроме Большого театра" />
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        Один раз на посетителя, на любом tickets-роуте. Персональный код с TTL. По умолчанию
-        venue_scope=exclude + шаблон %Больш% — скидка на всё, кроме Большого. На чекауте Большого
-        код отклоняется.
+        Окно появляется один раз на посетителя. Срок действия кода задаётся в минутах.
+        По умолчанию исключены площадки с «Больш» в названии. Ограничение проверяется и при оформлении.
       </Typography>
 
       <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mb: 2 }}>
-        <Chip label={`slug: ${campaign.slug}`} size="small" />
+        <Chip label={`Кампания · ${campaign.slug}`} size="small" />
         <Chip
           label={form.is_active ? 'Активна' : 'Выключена'}
           color={form.is_active ? 'success' : 'default'}
@@ -151,6 +149,7 @@ export function GetbiletPromoPopupPage() {
         ) : null}
       </Box>
 
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1fr) 32%' }, gap: 2, alignItems: 'start' }}>
       <Paper sx={{ p: 2.5 }}>
         <FormControlLabel
           control={
@@ -251,6 +250,13 @@ export function GetbiletPromoPopupPage() {
           {saveMut.isPending ? 'Сохранение…' : 'Сохранить'}
         </Button>
       </Paper>
+      <Box className="bvPreview" sx={{ position: { lg: 'sticky' }, top: 90 }}>
+        <Typography variant="overline" color="text.secondary">Предпросмотр текста</Typography>
+        <Typography variant="h6" sx={{ my: 1 }}>{form.headline || 'Заголовок'}</Typography>
+        <Typography variant="body2">{form.body_text}</Typography>
+        <Chip color="primary" sx={{ mt: 2, maxWidth: '100%' }} label={form.cta_label} />
+      </Box>
+      </Box>
     </Box>
   );
 }

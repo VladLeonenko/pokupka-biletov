@@ -5,8 +5,8 @@ export function sectionTheme(mode: 'light' | 'dark') {
   const dark = mode === 'dark';
   const ink = dark ? '#faf9f6' : '#20201e';
   const muted = dark ? '#bcb9b2' : '#69665f';
-  const primary = dark ? '#ffc734' : '#815300';
-  const selected = dark ? '#ffbc001f' : '#ffbd0029';
+  const primary = dark ? '#ff9566' : '#a33108';
+  const selected = dark ? '#ff672a1f' : '#ff661e29';
   const border = dark ? '#ffefc81e' : '#3c30151a';
   const paper = dark ? '#262624' : '#fffefb';
   const soft = dark ? '#ffffff09' : '#ffffff80';
@@ -15,9 +15,9 @@ export function sectionTheme(mode: 'light' | 'dark') {
       mode,
       primary: { main: primary, contrastText: dark ? '#191918' : '#fff' },
       text: { primary: ink, secondary: muted },
-      background: { default: dark ? '#111112' : '#f8f6f1', paper },
+      background: { default: dark ? '#111112' : '#faf7f5', paper },
       divider: border,
-      action: { selected, hover: dark ? '#ffffff0d' : '#8153000a' },
+      action: { selected, hover: dark ? '#ffffff0d' : '#a331080a' },
     },
     typography: {
       fontFamily: 'PcGeo, Arial, sans-serif',
@@ -41,9 +41,9 @@ export function sectionTheme(mode: 'light' | 'dark') {
           containedPrimary: {
             '&:not(.Mui-disabled)': {
               color: '#191815 !important',
-              background: 'linear-gradient(115deg,#ffcf42,#ffbb00)',
-              boxShadow: 'inset 0 1px 0 #ffffff35,0 5px 16px #ab740015',
-              '&:hover': { background: 'linear-gradient(115deg,#ffd859,#ffb300)' },
+              background: 'linear-gradient(115deg,#ff9652,#ff692e)',
+              boxShadow: 'inset 0 1px 0 #ffffff35,0 5px 16px #d84b1415',
+              '&:hover': { background: 'linear-gradient(115deg,#ffab74,#ff6527)' },
             },
           },
           outlinedPrimary: { borderColor: border, backgroundColor: soft },
@@ -92,7 +92,7 @@ export function sectionTheme(mode: 'light' | 'dark') {
             fontSize: 12,
             fontWeight: 550,
             color: muted,
-            backgroundColor: dark ? '#2c2b27' : '#f8f5ed',
+            backgroundColor: dark ? '#2c2b27' : '#fbf3ef',
           },
           body: { fontSize: 13 },
         },

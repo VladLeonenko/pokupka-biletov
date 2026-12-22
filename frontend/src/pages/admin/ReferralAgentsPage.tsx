@@ -1,3 +1,4 @@
+import { SectionHeading } from '@/components/focus/Section';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Accordion,
@@ -93,7 +94,7 @@ function defaultTo() {
 
 function HowToBlock() {
   return (
-    <Accordion defaultExpanded sx={{ mb: 2 }}>
+    <Accordion sx={{ mb: 2 }}>
       <AccordionSummary expandIcon={<ExpandMoreIcon />}>
         <Typography fontWeight={700}>Как пользоваться — пошагово</Typography>
       </AccordionSummary>
@@ -251,11 +252,14 @@ export function ReferralAgentsPage() {
   }, [data?.metrika]);
 
   return (
-    <Box sx={{ p: 2 }}>
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, alignItems: 'center', mb: 2 }}>
-        <Typography variant="h5" sx={{ flex: 1 }}>
-          Реферальные агенты
-        </Typography>
+    <Box>
+      <SectionHeading icon="people" title="Реферальные агенты"
+        detail={data ? `В отчёте: ${agents.length} · Переходы, оплаты и комиссия` : undefined}>
+        <Button variant="contained" startIcon={<AddIcon />} onClick={openNew}>
+          Добавить агента
+        </Button>
+      </SectionHeading>
+      <Box className="bvTools">
         <TextField
           size="small"
           type="date"
@@ -275,9 +279,6 @@ export function ReferralAgentsPage() {
         <Button variant="outlined" onClick={() => refetch()}>
           Обновить
         </Button>
-        <Button variant="contained" startIcon={<AddIcon />} onClick={openNew}>
-          Агент
-        </Button>
       </Box>
 
       <HowToBlock />
@@ -289,14 +290,14 @@ export function ReferralAgentsPage() {
       )}
 
       {totals && (
-        <Grid container spacing={2} sx={{ mb: 3 }}>
+        <Grid className="bvMetrics" container spacing={2} sx={{ mb: 3 }}>
           {[
             { label: 'Клики', value: totals.clicks },
-            { label: 'Люди (уники)', value: totals.visitors },
-            { label: 'Чекауты', value: totals.checkouts },
+            { label: 'Посетители', value: totals.visitors },
+            { label: 'Оформления', value: totals.checkouts },
             { label: 'Брошенные', value: totals.abandoned },
             { label: 'Оплаты', value: totals.paidOrders },
-            { label: 'GMV', value: money(totals.paidCents) },
+            { label: 'Сумма оплат', value: money(totals.paidCents) },
             { label: 'Комиссия', value: money(totals.commissionCents) },
           ].map((c) => (
             <Grid item xs={6} sm={4} md={3} lg={true} key={c.label}>

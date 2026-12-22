@@ -1,3 +1,4 @@
+import { SectionHeading, SectionLinks } from '@/components/focus/Section';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
@@ -86,7 +87,7 @@ export function GetbiletMarkupPage() {
     queryFn: getMarkup,
   });
   const { data: groups = [] } = useQuery({ queryKey: ['getbilet-groups'], queryFn: listGetbiletGroups });
-  const { data: events = [] } = useQuery({ queryKey: ['getbilet-events'], queryFn: listGetbiletEvents });
+  const { data: events = [] } = useQuery({ queryKey: ['getbilet-events'], queryFn: () => listGetbiletEvents() });
 
   const [newGroupName, setNewGroupName] = useState('');
   const [addEventId, setAddEventId] = useState<number | ''>('');
@@ -187,9 +188,8 @@ export function GetbiletMarkupPage() {
 
   return (
     <Box>
-      <Typography variant="h5" sx={{ mb: 1 }}>
-        Наценка GetBilet
-      </Typography>
+      <SectionHeading icon="graph" title="Наценка" detail="GetBilet · Приоритет от события к группе и общему правилу" />
+      <SectionLinks links={{ 'bv-global': 'Общее правило', 'bv-groups': 'Группы', 'bv-events': 'Мероприятия' }} />
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
         При расчёте цены применяется одно правило с наивысшим приоритетом:{' '}
         <strong>индивидуально для события</strong> → затем <strong>группа</strong> → затем{' '}
@@ -203,8 +203,8 @@ export function GetbiletMarkupPage() {
         своих мест автоматически опускается, пока не станет самой низкой (с полом закуп + 5%).
       </Alert>
 
-      <Paper variant="outlined" sx={{ p: 2, mb: 3 }}>
-        <Typography variant="subtitle1" gutterBottom>
+      <Paper id="bv-global" tabIndex={-1} variant="outlined" sx={{ p: 2, mb: 3 }}>
+        <Typography variant="h6" gutterBottom>
           1. Все билеты (глобально)
         </Typography>
         <KindValueForm
@@ -215,8 +215,8 @@ export function GetbiletMarkupPage() {
         />
       </Paper>
 
-      <Paper variant="outlined" sx={{ p: 2, mb: 3 }}>
-        <Typography variant="subtitle1" gutterBottom>
+      <Paper id="bv-groups" tabIndex={-1} variant="outlined" sx={{ p: 2, mb: 3 }}>
+        <Typography variant="h6" gutterBottom>
           2. Группы мероприятий
         </Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
@@ -287,8 +287,8 @@ export function GetbiletMarkupPage() {
         </Table>
       </Paper>
 
-      <Paper variant="outlined" sx={{ p: 2 }}>
-        <Typography variant="subtitle1" gutterBottom>
+      <Paper id="bv-events" tabIndex={-1} variant="outlined" sx={{ p: 2 }}>
+        <Typography variant="h6" gutterBottom>
           3. Индивидуально по мероприятию
         </Typography>
         <Typography variant="body2" sx={{ mb: 1 }}>

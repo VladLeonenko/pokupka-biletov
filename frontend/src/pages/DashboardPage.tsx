@@ -1,3 +1,4 @@
+import { SectionHeading, SectionLinks } from '@/components/focus/Section';
 import { TicketFunnel } from './TicketFunnel';
 import { useMemo, useState } from 'react';
 import {
@@ -567,7 +568,7 @@ function AdminMetricsDashboard() {
   const periodLabel =
     period === 'custom' && customFrom && customTo
       ? `${customFrom} — ${customTo}`
-      : PERIOD_LABELS[data?.period || period] || period;
+      : PERIOD_LABELS[data?.period || period] || PERIOD_LABELS[period] || period;
   const sourceLabel =
     data?.analyticsSource === 'yandex'
       ? 'Яндекс.Метрика'
@@ -585,10 +586,15 @@ function AdminMetricsDashboard() {
   return (
     <Grid container spacing={2}>
       <Grid item xs={12}>
+        <SectionHeading icon="today" title="Обзор" detail={periodLabel}>
+          <SectionLinks links={{ 'bv-funnel': 'Воронка покупки', 'bv-cache': 'Управление кэшем' }} />
+        </SectionHeading>
+      </Grid>
+      <Grid item xs={12}>
         <Paper variant="outlined" sx={{ p: 2 }}>
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center', mb: 1.5 }}>
             <Typography variant="h6" sx={{ mr: 1 }}>
-              Обзор аналитики
+              Отчёты
             </Typography>
             <Chip
               size="small"
@@ -728,9 +734,9 @@ function AdminMetricsDashboard() {
         <Grid item xs={12}>
           <Paper variant="outlined" sx={{ p: 2 }}>
             <Typography variant="h6" sx={{ mb: 2 }}>
-              Бизнес-метрики
+              Продажи и обращения
             </Typography>
-            <Grid container spacing={2}>
+            <Grid className="bvMetrics" container spacing={2}>
               <Grid item xs={6} sm={4} md={2}>
                 <Card variant="outlined" sx={{ p: 2 }}>
                   <Typography variant="caption" color="text.secondary">
@@ -791,37 +797,7 @@ function AdminMetricsDashboard() {
         </Grid>
       )}
 
-      <Grid item xs={12}>
-        <Paper
-          variant="outlined"
-          sx={{
-            p: 2,
-            display: 'flex',
-            flexDirection: { xs: 'column', sm: 'row' },
-            gap: 2,
-            alignItems: { xs: 'flex-start', sm: 'center' },
-            justifyContent: 'space-between',
-          }}
-        >
-          <Box>
-            <Typography variant="h6" sx={{ mb: 0.5 }}>
-              Управление кэшем
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              Текущая версия: {cacheVersionLabel}
-            </Typography>
-          </Box>
-          <Button
-            variant="contained"
-            color="warning"
-            startIcon={<RestartAltIcon />}
-            onClick={handleClearCache}
-            disabled={cacheMutation.isPending}
-          >
-            {cacheMutation.isPending ? 'Сброс...' : 'Сбросить кэш'}
-          </Button>
-        </Paper>
-      </Grid>
+
 
       {isError && (
         <Grid item xs={12}>
@@ -834,7 +810,7 @@ function AdminMetricsDashboard() {
         </Grid>
       )}
 
-      <Grid item xs={12}><TicketFunnel params={queryParams} /></Grid>
+      <Grid id="bv-funnel" tabIndex={-1} item xs={12}><TicketFunnel params={queryParams} /></Grid>
 
       {visible.kpi && summary && (
         <Grid item xs={12}>
@@ -1230,6 +1206,37 @@ function AdminMetricsDashboard() {
           </ReportCard>
         </Grid>
       )}
+      <Grid id="bv-cache" tabIndex={-1} item xs={12}>
+        <Paper
+          variant="outlined"
+          sx={{
+            p: 2,
+            display: 'flex',
+            flexDirection: { xs: 'column', sm: 'row' },
+            gap: 2,
+            alignItems: { xs: 'flex-start', sm: 'center' },
+            justifyContent: 'space-between',
+          }}
+        >
+          <Box>
+            <Typography variant="h6" sx={{ mb: 0.5 }}>
+              Управление кэшем
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              Текущая версия: {cacheVersionLabel}
+            </Typography>
+          </Box>
+          <Button
+            variant="contained"
+            color="warning"
+            startIcon={<RestartAltIcon />}
+            onClick={handleClearCache}
+            disabled={cacheMutation.isPending}
+          >
+            {cacheMutation.isPending ? 'Сброс...' : 'Сбросить кэш'}
+          </Button>
+        </Paper>
+      </Grid>
     </Grid>
   );
 }
