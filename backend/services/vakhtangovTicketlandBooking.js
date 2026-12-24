@@ -86,21 +86,26 @@ function parseNumList(raw) {
   return nums.length ? new Set(nums) : null;
 }
 
-/** Окно мест продажи. Ряды 1 и 6, места 4–20, центр 12.5 → пара 12–13 первая. */
+/**
+ * Окно мест. Февраль: ряды 1–6, места 4–20.
+ * Проход между 12 и 13: пары от прохода наружу, 12–13 через проход не пара.
+ * rowParity odd|even делит ряды между двумя ботами.
+ */
 export function seatWindow(opts = {}) {
-  const rows = opts.rows instanceof Set
-    ? opts.rows
-    : parseNumList(opts.rows ?? process.env.VAKHTANGOV_ROWS ?? '1,6');
+  const rawRows = opts.rows === '*' ? '*' : (opts.rows ?? process.env.VAKHTANGOV_ROWS ?? '1,2,3,4,5,6');
+  const rows = rawRows === '*' ? null : (rawRows instanceof Set ? rawRows : parseNumList(rawRows));
   const placeMin = Number(opts.placeMin ?? process.env.VAKHTANGOV_PLACE_MIN ?? 4);
   const placeMax = Number(opts.placeMax ?? process.env.VAKHTANGOV_PLACE_MAX ?? 20);
   const min = Number.isFinite(placeMin) ? placeMin : 4;
   const max = Number.isFinite(placeMax) ? placeMax : 20;
-  const centerRaw = Number(opts.center ?? process.env.VAKHTANGOV_CENTER ?? ((min + max) / 2));
+  const aisleAfter = Number(opts.aisleAfter ?? process.env.VAKHTANGOV_AISLE_AFTER ?? 12);
+  const parity = String(opts.rowParity ?? process.env.VAKHTANGOV_ROW_PARITY ?? '').trim().toLowerCase();
   return {
     rows,
     placeMin: min,
     placeMax: max,
-    center: Number.isFinite(centerRaw) ? centerRaw : (min + max) / 2,
+    aisleAfter: Number.isFinite(aisleAfter) && aisleAfter > 0 ? aisleAfter : 0,
+    parity: parity === 'odd' || parity === 'even' ? parity : '',
   };
 }
 
@@ -108,15 +113,25 @@ function inSeatWindow(p, win) {
   const row = Number(p.row);
   const place = Number(p.place);
   if (win.rows && !win.rows.has(row)) return false;
+  if (win.parity === 'odd' && row % 2 === 0) return false;
+  if (win.parity === 'even' && row % 2 === 1) return false;
   if (place < win.placeMin || place > win.placeMax) return false;
   return true;
 }
 
+/** 0 = пара у прохода. Пара через проход (12–13) не считается соседней. */
+function aisleDistance(placeA, placeB, aisleAfter) {
+  if (!aisleAfter) return Math.abs(((placeA + placeB) / 2) - 12.5);
+  const left = placeA <= aisleAfter && placeB <= aisleAfter;
+  const right = placeA > aisleAfter && placeB > aisleAfter;
+  if (left) return aisleAfter - placeB;
+  if (right) return placeA - (aisleAfter + 1);
+  return null;
+}
+
 /**
- * Соседние пары в секторе. Сначала центр окна, потом к краям.
- * При равной дистанции ряд 1 раньше ряда 6.
- * @param {any[]} places
- * @param {{ excludeSeatKeys?: Set<string>|string[], sectionRe?: RegExp|string|null, rows?: string|Set<number>, placeMin?: number, placeMax?: number, center?: number }} [opts]
+ * Соседние пары. Сначала у прохода (11–12 и 13–14), потом наружу.
+ * Меньший номер ряда раньше. Левая сторона прохода раньше правой на той же дистанции.
  */
 function findSectionPairs(places, opts = {}) {
   const exclude = opts.excludeSeatKeys instanceof Set
@@ -147,17 +162,17 @@ function findSectionPairs(places, opts = {}) {
       const a = seats[i];
       const b = seats[i + 1];
       if (Number(b.place) - Number(a.place) !== 1) continue;
-      const mid = (Number(a.place) + Number(b.place)) / 2;
-      const row = Number(a.row);
+      const dist = aisleDistance(Number(a.place), Number(b.place), win.aisleAfter);
+      if (dist == null) continue;
       candidates.push({
         pair: [a, b],
-        dist: Math.abs(mid - win.center),
-        rowRank: row === 1 ? 0 : row,
-        mid,
+        dist,
+        row: Number(a.row),
+        mid: (Number(a.place) + Number(b.place)) / 2,
       });
     }
   }
-  candidates.sort((a, b) => a.dist - b.dist || a.rowRank - b.rowRank || a.mid - b.mid);
+  candidates.sort((a, b) => a.dist - b.dist || a.row - b.row || a.mid - b.mid);
   const pairs = [];
   const used = new Set();
   for (const c of candidates) {
@@ -236,9 +251,13 @@ export async function bookVakhtangovParterPairs(performance, opts = {}) {
   const { first, last } = splitName(contact.name);
   const excludeSeatKeys = opts.excludeSeatKeys || [];
 
+  const chromiumArgs = ['--disable-blink-features=AutomationControlled'];
+  if (process.env.VAKHTANGOV_CHROMIUM_NO_SANDBOX === '1') {
+    chromiumArgs.push('--no-sandbox', '--disable-dev-shm-usage');
+  }
   const browser = await chromium.launch({
     headless: true,
-    args: ['--disable-blink-features=AutomationControlled'],
+    args: chromiumArgs,
   });
   try {
     const ctx = await browser.newContext({ userAgent: UA, locale: 'ru-RU' });
@@ -298,14 +317,21 @@ export async function bookVakhtangovParterPairs(performance, opts = {}) {
       rows: opts.rows,
       placeMin: opts.placeMin,
       placeMax: opts.placeMax,
+      aisleAfter: opts.aisleAfter,
+      rowParity: opts.rowParity,
       center: opts.center,
     });
     if (!pairs.length) {
       const freeBySection = {};
+      const freeWindow = [];
       for (const p of map.places || []) {
         if (Number(p.state) !== 0) continue;
         const n = p.section?.name || '?';
         freeBySection[n] = (freeBySection[n] || 0) + 1;
+        const row = Number(p.row);
+        if (/^партер$/i.test(n) && row >= 1 && row <= 6 && freeWindow.length < 40) {
+          freeWindow.push(`${row}-${p.place}`);
+        }
       }
       return {
         ok: false,
@@ -315,6 +341,7 @@ export async function bookVakhtangovParterPairs(performance, opts = {}) {
           (p) => p.state === 0 && /партер/i.test(p.section?.name || ''),
         ).length,
         freeBySection,
+        freeWindow: freeWindow.join(','),
         excluded: excludeSeatKeys.length,
       };
     }

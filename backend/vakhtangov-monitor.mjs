@@ -1,10 +1,12 @@
 /**
- * Вахтангов sniper — продажа 07.12.2026, основная сцена.
- * Только эти даты: Онегин 12.02 (первый), Маскарад 11.02, Онегин 15.02, Лир 23.02.
- * Партер, ряды 1 и 6, места 4–20, пары от центра (12–13) к краям.
- * Контакты: sniper-contacts.json. Почта — только при успехе.
+ * Вахтангов, один бот на biletvsem.
+ * Продажа марта 2027: 25.12.2026 12:00 основная сцена.
+ * Первыми Волшебная гора 26–27.03, затем Онегин 01 и 31.03, Лир 09.03, Маскарад 13.03.
+ * Весь партер, все ряды. Пары от прохода (между 12 и 13) наружу.
+ * Чёт/нечет и потолок 4 заказа из env игнорируются: второй сервер выключен.
  */
 import fs from 'node:fs';
+import https from 'node:https';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
@@ -21,6 +23,7 @@ dotenv.config({ path: path.join(__dirname, '.env') });
 const LOG_FILE = path.join(__dirname, 'data', 'vakhtangov-sniper.log');
 const RESULTS_FILE = path.join(__dirname, 'data', 'vakhtangov-results.json');
 const STATE_FILE = path.join(__dirname, 'data', 'vakhtangov-hold-state.json');
+const KNOWN_FILE = path.join(__dirname, 'data', 'vakhtangov-known-targets.json');
 const AFISHA_URL = 'https://vakhtangov.ru/ticketland_afisha/data.json';
 
 const NOTIFY = (process.env.VAKHTANGOV_NOTIFY_EMAIL
@@ -28,22 +31,34 @@ const NOTIFY = (process.env.VAKHTANGOV_NOTIFY_EMAIL
 const BCC = process.env.VAKHTANGOV_BCC || 'yaguda_io@mail.ru';
 const INTERVAL_MS = Number(process.env.VAKHTANGOV_INTERVAL_MS || 5000);
 const HOT_INTERVAL_MS = Number(process.env.VAKHTANGOV_HOT_INTERVAL_MS || 800);
+/** До старта продаж ленту читаем редко: Ticketland не трогаем, JSON театра не долбим. */
+const IDLE_MS = Number(process.env.VAKHTANGOV_IDLE_MS || 60_000);
+const HOT_FROM_MS = Date.parse(process.env.VAKHTANGOV_HOT_FROM || '2026-12-25T11:50:00+03:00');
+/** Если лента театра лежит или застряла с sales_on=false, после этого времени идём в Ticketland напрямую. */
+const SALE_OPEN_MS = Date.parse(process.env.VAKHTANGOV_SALE_OPEN || '2026-12-25T12:00:00+03:00');
+const DIRECT_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
 const AUTO_BOOK = process.env.VAKHTANGOV_AUTO_BOOK !== '0';
-const MAX_PAIRS = Number(process.env.VAKHTANGOV_MAX_PAIRS || 2);
+const MAX_PAIRS = 2;
 const REBOOK_AFTER_MS = Number(process.env.VAKHTANGOV_REBOOK_AFTER_MS || 8_000);
-/** Сколько заказов на один спектакль. 4 × 2 пары = 8 пар, дальше стоп. */
-const MAX_ORDERS = Math.max(1, Number(process.env.VAKHTANGOV_MAX_ORDERS ?? 4));
+/** Весь партер: 2 пары на заказ, много заказов, пока пары не кончатся. Env MAX_ORDERS=4 больше не режет. */
+const MAX_ORDERS = 150;
+const ROW_PARITY = '';
+const BOT_TAG = String(process.env.VAKHTANGOV_BOT_TAG || '').trim();
+/** Сколько мартовских постановок бронировать одновременно. */
+const PARALLEL = Math.max(1, Number(process.env.VAKHTANGOV_PARALLEL || 4));
 const LOG_MAX = 2 * 1024 * 1024;
 
 /**
- * Четыре сеанса, три названия. priority 0 бронируется первым в каждом круге.
- * 12.02 Онегин — основной акцент.
+ * Шесть мартовских сеансов. priority 0 бронируется первым в каждом круге.
+ * Волшебная гора 26–27.03 — основной акцент.
  */
 const SALE_TARGETS = [
-  { show: 'onegin', titleRe: /онегин/i, stage: 'main', datetime: '2027-02-12-19-00-00', label: 'Онегин 12.02 19:00', priority: 0 },
-  { show: 'maskarade', titleRe: /маскарад/i, stage: 'main', datetime: '2027-02-11-19-00-00', label: 'Маскарад 11.02 19:00', priority: 1 },
-  { show: 'onegin', titleRe: /онегин/i, stage: 'main', datetime: '2027-02-15-19-00-00', label: 'Онегин 15.02 19:00', priority: 2 },
-  { show: 'king_lear', titleRe: /лир/i, stage: 'main', datetime: '2027-02-23-19-00-00', label: 'Король Лир 23.02 19:00', priority: 3 },
+  { show: 'volshebnaya-gora-1', titleRe: /волшебная\s*гора/i, stage: 'main', datetime: '2027-03-26-19-00-00', label: 'Волшебная гора 26.03 19:00', priority: 0, slot: 0 },
+  { show: 'volshebnaya-gora-1', titleRe: /волшебная\s*гора/i, stage: 'main', datetime: '2027-03-27-19-00-00', label: 'Волшебная гора 27.03 19:00', priority: 1, slot: 1 },
+  { show: 'onegin', titleRe: /онегин/i, stage: 'main', datetime: '2027-03-01-19-00-00', label: 'Онегин 01.03 19:00', priority: 2, slot: 2 },
+  { show: 'king_lear', titleRe: /лир/i, stage: 'main', datetime: '2027-03-09-19-00-00', label: 'Король Лир 09.03 19:00', priority: 3, slot: 3 },
+  { show: 'maskarade', titleRe: /маскарад/i, stage: 'main', datetime: '2027-03-13-19-00-00', label: 'Маскарад 13.03 19:00', priority: 4, slot: 0 },
+  { show: 'onegin', titleRe: /онегин/i, stage: 'main', datetime: '2027-03-31-19-00-00', label: 'Онегин 31.03 19:00', priority: 5, slot: 1 },
 ];
 
 /** Доп. даты через env: VAKHTANGOV_EXTRA_TARGETS=main:2026-12-22-19-00-00:Лир,... */
@@ -76,19 +91,43 @@ function datetimeToMs(datetime) {
   return Date.parse(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6] || '00'}+03:00`) || 0;
 }
 
-/** Только SALE_TARGETS, если название в ленте совпало. */
+const SHOW_RES = [
+  { show: 'volshebnaya-gora-1', titleRe: /волшебная\s*гора/i, priority: 8 },
+  { show: 'onegin', titleRe: /онегин/i, priority: 10 },
+  { show: 'maskarade', titleRe: /маскарад/i, priority: 11 },
+  { show: 'king_lear', titleRe: /лир/i, priority: 12 },
+];
+
+/** Март 2027, основная сцена: Гора, Онегин, Маскарад, Лир. Гора 26–27 первыми. */
 function discoverTargets(afisha) {
   const out = [];
-  for (const t of SALE_TARGETS) {
-    const info = afisha?.[t.stage]?.[t.datetime];
-    if (!info) continue;
-    const title = String(info.title || '');
-    if (!t.titleRe.test(title)) continue;
-    out.push({ ...t, titleHint: t.label });
+  const stages = afisha && typeof afisha === 'object' ? Object.entries(afisha) : [];
+  for (const [stage, shows] of stages) {
+    if (stage !== 'main') continue;
+    if (!shows || typeof shows !== 'object' || Array.isArray(shows)) continue;
+    for (const [datetime, info] of Object.entries(shows)) {
+      if (!/^2027-03-\d{2}-/.test(datetime)) continue;
+      const title = String(info?.title || '').trim();
+      if (!title || !info?.script) continue;
+      const spec = SHOW_RES.find((s) => s.titleRe.test(title));
+      if (!spec) continue;
+      if (out.some((x) => x.datetime === datetime)) continue;
+      const pinned = SALE_TARGETS.find((t) => t.datetime === datetime && t.titleRe.test(title));
+      out.push({
+        show: spec.show,
+        stage,
+        datetime,
+        label: pinned?.label || formatLabel(title, datetime),
+        titleHint: title,
+        anyParter: false,
+        priority: pinned ? pinned.priority : spec.priority,
+        slot: pinned ? pinned.slot : 0,
+      });
+    }
   }
   for (const t of loadExtraTargets()) {
     if (out.some((x) => x.stage === t.stage && x.datetime === t.datetime)) continue;
-    out.push({ ...t, priority: 9 });
+    out.push({ ...t, priority: 20, anyParter: false, slot: 0 });
   }
   out.sort((a, b) => (a.priority ?? 9) - (b.priority ?? 9) || datetimeToMs(a.datetime) - datetimeToMs(b.datetime));
   return out;
@@ -97,6 +136,8 @@ function discoverTargets(afisha) {
 const holds = new Map();
 const seenOpen = new Set();
 const bookingInFlight = new Set();
+/** Даты, которые бот уже видел закрытыми. Чужой спектакль берём только после открытия при нас. */
+const salesWasClosed = new Set();
 
 function log(line) {
   const s = `${new Date().toISOString()} ${line}\n`;
@@ -125,8 +166,11 @@ function loadState() {
       n.set(k, (n.get(k) || 0) + 1);
     }
     for (const [k, count] of n) {
-      if (count < MAX_ORDERS) continue;
       const prev = holds.get(k) || {};
+      if (count < MAX_ORDERS) {
+        if (prev.done) holds.set(k, { ...prev, successCount: count, done: false, orderOk: true });
+        continue;
+      }
       holds.set(k, { ...prev, successCount: count, done: true, orderOk: true });
     }
     if (n.size) saveState();
@@ -151,15 +195,48 @@ function saveResult(rec) {
 
 loadState();
 
-async function fetchAfisha() {
-  const res = await fetch(AFISHA_URL, {
-    headers: { Accept: 'application/json', Referer: 'https://vakhtangov.ru/' },
-    signal: AbortSignal.timeout(15000),
+function fetchAfisha() {
+  return new Promise((resolve, reject) => {
+    const req = https.get(AFISHA_URL, {
+      headers: {
+        Accept: 'application/json',
+        Referer: 'https://vakhtangov.ru/',
+        'Cache-Control': 'no-cache',
+      },
+    }, (res) => {
+      clearTimeout(connectTimer);
+      req.setTimeout(8000);
+      if (res.statusCode !== 200) {
+        res.resume();
+        reject(new Error(`afisha HTTP ${res.statusCode}`));
+        return;
+      }
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => {
+        try {
+          const raw = JSON.parse(Buffer.concat(chunks).toString());
+          const data = typeof raw.data === 'string' ? JSON.parse(raw.data) : raw.data;
+          resolve(data || {});
+        } catch (e) {
+          reject(e);
+        }
+      });
+    });
+    // Мёртвый хост обрываем быстро. После заголовков тело может идти медленно.
+    const connectTimer = setTimeout(() => req.destroy(new Error('afisha timeout')), 2000);
+    req.on('error', (err) => {
+      clearTimeout(connectTimer);
+      reject(err);
+    });
   });
-  if (!res.ok) throw new Error(`afisha HTTP ${res.status}`);
-  const raw = await res.json();
-  const data = typeof raw.data === 'string' ? JSON.parse(raw.data) : raw.data;
-  return data || {};
+}
+
+function parseRevealMs(info) {
+  const s = String(info?.reveal_dt || '').trim();
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
+  if (!m) return 0;
+  return Date.parse(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:00+03:00`) || 0;
 }
 
 function resolveTarget(afisha, target) {
@@ -176,8 +253,62 @@ function resolveTarget(afisha, target) {
     path: tl.path,
     accessHash: tl.accessHash,
     performanceId: tl.performanceId,
+    revealMs: parseRevealMs(info) || SALE_OPEN_MS,
   };
 }
+
+/** Последние пути Ticketland. Если vakhtangov.ru лёг в секунду старта, бронь идёт по ним. */
+const knownFeb = new Map();
+
+function loadKnown() {
+  try {
+    const list = JSON.parse(fs.readFileSync(KNOWN_FILE, 'utf8'));
+    for (const ev of list) {
+      if (!ev?.datetime || !ev.path || !ev.accessHash || ev.anyParter) continue;
+      knownFeb.set(ev.datetime, ev);
+    }
+  } catch { /* first run */ }
+}
+
+function saveKnown() {
+  try {
+    fs.mkdirSync(path.dirname(KNOWN_FILE), { recursive: true });
+    fs.writeFileSync(KNOWN_FILE, JSON.stringify([...knownFeb.values()]));
+  } catch { /* ignore */ }
+}
+
+function rememberFeb(ev) {
+  if (!ev || ev.anyParter || !ev.path || !ev.accessHash) return;
+  const prev = knownFeb.get(ev.datetime);
+  const next = {
+    datetime: ev.datetime,
+    label: ev.label,
+    show: ev.show,
+    slot: ev.slot ?? 0,
+    priority: ev.priority ?? 0,
+    path: ev.path,
+    accessHash: ev.accessHash,
+    performanceId: ev.performanceId,
+    revealMs: ev.revealMs || SALE_OPEN_MS,
+    anyParter: false,
+  };
+  if (prev && prev.path === next.path && prev.accessHash === next.accessHash && prev.revealMs === next.revealMs) return;
+  knownFeb.set(ev.datetime, next);
+  saveKnown();
+}
+
+function directAllowed(ev) {
+  if (!ev || ev.anyParter) return false;
+  const start = Number(ev.revealMs) || SALE_OPEN_MS;
+  const now = Date.now();
+  return now >= start && now < start + DIRECT_WINDOW_MS;
+}
+
+function asDirect(ev) {
+  return { ...ev, hasTickets: true, salesOn: true, direct: true, anyParter: false };
+}
+
+loadKnown();
 
 async function notifyBook(subject, text) {
   return sendTransactionalMail({ to: NOTIFY, subject, text, bcc: BCC });
@@ -221,9 +352,10 @@ async function tryBook(ev) {
     const prevSuccess = Number(prev?.successCount || (prev?.orderOk ? 1 : 0));
     const isRebook = prevSuccess >= 1;
     const excludeSeatKeys = Array.isArray(prev?.seats) ? prev.seats : [];
+    const zone = 'весь партер, все ряды, от прохода';
     log(
       `${isRebook ? 'rebook' : 'book'} ${ev.label} path=${ev.path} pairs<=${MAX_PAIRS}` +
-        ` zone=партер р1,6 м4-20 center-out` +
+        ` zone=${zone}` +
         (excludeSeatKeys.length ? ` exclude=[${excludeSeatKeys.join(',')}]` : '') +
         ` successWas=${prevSuccess}/${MAX_ORDERS}`,
     );
@@ -233,11 +365,13 @@ async function tryBook(ev) {
         {
           maxPairs: MAX_PAIRS,
           excludeSeatKeys,
-          contactIndex: prevSuccess,
-          rows: '1,6',
-          placeMin: 4,
-          placeMax: 20,
-          center: 12.5,
+          contactIndex: prevSuccess * 4 + Number(ev.slot || 0),
+          rows: '*',
+          placeMin: 1,
+          placeMax: 400,
+          aisleAfter: 12,
+          rowParity: '',
+          sectionsPrefer: '^партер$',
         },
       ),
       new Promise((_, reject) => setTimeout(() => reject(new Error('book timeout 120s')), 120_000)),
@@ -289,8 +423,9 @@ async function tryBook(ev) {
       const seatShort = seats.length
         ? seats.map((s) => `р${s.row}м${s.place}`).join('+')
         : 'места?';
+      const who = BOT_TAG ? `Вахтангов ${BOT_TAG}` : 'Вахтангов';
       const text = [
-        isRebook ? '🔁 Вахтангов — ПОВТОРНАЯ бронь (партер, пара)' : '✅ Вахтангов — бронь (партер, пара)',
+        isRebook ? `🔁 ${who} — ПОВТОРНАЯ бронь (партер, пара)` : `✅ ${who} — бронь (партер, пара)`,
         `Спектакль: ${ev.label}`,
         `попытка: ${successCount}/${MAX_ORDERS}${done ? ' · дальше стоп' : ' · дальше к краям'}`,
         ...pairLines,
@@ -324,17 +459,18 @@ async function tryBook(ev) {
           log(`pay-track register fail: ${e.message}`);
         }
       }
+      const whoShort = BOT_TAG ? `Вахтангов ${BOT_TAG}` : 'Вахтангов';
       await notifyBook(
-        `${isRebook ? '🔁' : '✅'} Вахтангов: ${ev.label} · ${seatShort}${done ? ' · стоп' : ''}`,
+        `${isRebook ? '🔁' : '✅'} ${whoShort}: ${ev.label} · ${seatShort}${done ? ' · стоп' : ''}`,
         text,
       ).catch((e) => log(`mail fail: ${e.message}`));
       return;
     }
 
-    log(`fail ${ev.label}: ${result.reason}`);
+    log(`fail ${ev.label}: ${result.reason}${result.freeWindow ? ` window=[${result.freeWindow}]` : ''}`);
     const failCooldown =
       result.reason === 'performance_http'
-        ? 15 * 60_000
+        ? 5_000
         : result.reason === 'no_parter_pairs' || result.reason === 'sold_out'
         ? 20_000
         : result.reason === 'order_create_failed' || result.reason === 'no_payment_url'
@@ -362,7 +498,7 @@ async function tryBook(ev) {
     const is404 = /performance HTTP 404|performance_http/.test(err instanceof Error ? err.message : String(err));
     holds.set(key, keepProgress(prevHold, {
       lastFailReason: 'exception',
-      cooldownUntil: Date.now() + (is404 ? 15 * 60_000 : 30_000),
+      cooldownUntil: Date.now() + (is404 ? 20_000 : 30_000),
     }));
     saveState();
   } finally {
@@ -370,15 +506,37 @@ async function tryBook(ev) {
   }
 }
 
+async function runPool(list, limit) {
+  const queue = [...list];
+  const workers = Math.min(Math.max(1, limit), queue.length || 1);
+  if (!queue.length) return;
+  await Promise.all(Array.from({ length: workers }, async () => {
+    while (queue.length) {
+      const ev = queue.shift();
+      if (!ev) return;
+      await tryBook(ev);
+    }
+  }));
+}
+
 log(
-  `start sale=${SALE_TARGETS.map((t) => t.label).join(' | ')} interval=${INTERVAL_MS}/${HOT_INTERVAL_MS}` +
+  `start${BOT_TAG ? ` bot=${BOT_TAG}` : ''} sale=${SALE_TARGETS.map((t) => t.label).join(' | ')} idle=${IDLE_MS} hot=${HOT_INTERVAL_MS} from=${new Date(HOT_FROM_MS).toISOString()}` +
   ` pairs/order=${MAX_PAIRS} orders/show=${MAX_ORDERS} gap=${REBOOK_AFTER_MS}ms auto=${AUTO_BOOK}` +
-  ` zone=партер rows=1,6 places=4-20 center=12.5`,
+  ` zone=весь партер все ряды aisle=12|13 parity=off parallel=${PARALLEL}` +
+  ` directAfter=${new Date(SALE_OPEN_MS).toISOString()}`,
 );
-log('order: Онегин 12.02 первым, потом Маскарад 11.02, Онегин 15.02, Лир 23.02');
+log('order: март Гора 26–27 первыми, затем Онегин 01/31, Лир 09, Маскарад 13; чужие спектакли нет');
 
 let lastIdleLog = 0;
 let lastTargetsSig = '';
+let lastDirectLog = 0;
+
+function logDirect(reason, list) {
+  if (!list.length || Date.now() - lastDirectLog < 30_000) return;
+  lastDirectLog = Date.now();
+  log(`${reason}: ${list.map((e) => e.label).join(', ')}`);
+}
+
 while (true) {
   let anyHot = false;
   try {
@@ -389,29 +547,54 @@ while (true) {
       lastTargetsSig = sig;
       log(targets.length
         ? `targets from feed (${targets.length}): ${targets.map((t) => t.label).join(', ')}`
-        : `targets from feed: 0 (ждём Онегин/Маскарад/Лир в ticketland_afisha)`);
+        : `targets from feed: 0 (ждём Гора/Онегин/Маскарад/Лир в ticketland_afisha)`);
     }
     const jobs = [];
+    const forced = [];
     for (const t of targets) {
       const ev = resolveTarget(afisha, t);
       if (!ev) continue;
-      anyHot = true;
+      rememberFeb(ev);
+      if (!ev.salesOn) salesWasClosed.add(ev.datetime);
+      if (!ev.anyParter && (ev.salesOn || directAllowed(ev))) anyHot = true;
       if (!seenOpen.has(ev.datetime)) {
         seenOpen.add(ev.datetime);
         log(`OPEN ${ev.label} title="${ev.title}" has=${ev.hasTickets} sales=${ev.salesOn} p=${ev.performanceId}`);
       }
-      if (ev.hasTickets && ev.salesOn) jobs.push(ev);
+      if (!ev.anyParter && !ev.salesOn && directAllowed(ev)) {
+        forced.push(asDirect(ev));
+        continue;
+      }
+      if (!(ev.hasTickets && ev.salesOn)) continue;
+      if (ev.anyParter && !salesWasClosed.has(ev.datetime)) continue;
+      jobs.push(ev);
     }
-    if (!targets.length) {
+    const seenDt = new Set(targets.map((t) => t.datetime));
+    for (const saved of knownFeb.values()) {
+      if (seenDt.has(saved.datetime) || !directAllowed(saved)) continue;
+      forced.push(asDirect(saved));
+    }
+    if (forced.length) logDirect('лента без цели, Ticketland напрямую', forced);
+    if (!targets.length && !forced.length) {
       if (Date.now() - lastIdleLog > 10 * 60 * 1000) {
         lastIdleLog = Date.now();
         log(`в ленте нет целей продажи: ${SALE_TARGETS.map((t) => t.label).join(', ')}`);
       }
     } else {
-      for (const ev of jobs) await tryBook(ev);
+      await runPool([...forced, ...jobs], PARALLEL);
     }
   } catch (err) {
     log(`poll: ${err instanceof Error ? err.message : err}`);
+    const direct = [...knownFeb.values()]
+      .filter(directAllowed)
+      .sort((a, b) => (a.priority ?? 9) - (b.priority ?? 9))
+      .map(asDirect);
+    if (direct.length) {
+      anyHot = true;
+      logDirect('лента недоступна, Ticketland напрямую', direct);
+      await runPool(direct, PARALLEL);
+    }
   }
-  await new Promise((r) => setTimeout(r, anyHot ? HOT_INTERVAL_MS : INTERVAL_MS));
+  const hot = anyHot || Date.now() >= HOT_FROM_MS;
+  await new Promise((r) => setTimeout(r, hot ? HOT_INTERVAL_MS : IDLE_MS));
 }
