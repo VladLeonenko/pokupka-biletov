@@ -1,7 +1,7 @@
 /**
  * Вахтангов, один бот на biletvsem.
  * Продажа марта 2027: 25.12.2026 12:00 основная сцена.
- * Первыми Волшебная гора 26–27.03, затем Онегин 01 и 31.03, Лир 09.03, Маскарад 13.03.
+ * Первыми Волшебная гора 26–27.03, затем Лир 09.03, Маскарад 13.03. Онегин на паузе.
  * Весь партер, все ряды. Пары от прохода (между 12 и 13) наружу.
  * Чёт/нечет и потолок 4 заказа из env игнорируются: второй сервер выключен.
  */
@@ -49,16 +49,14 @@ const PARALLEL = Math.max(1, Number(process.env.VAKHTANGOV_PARALLEL || 4));
 const LOG_MAX = 2 * 1024 * 1024;
 
 /**
- * Шесть мартовских сеансов. priority 0 бронируется первым в каждом круге.
- * Волшебная гора 26–27.03 — основной акцент.
+ * Мартовские сеансы. priority 0 бронируется первым в каждом круге.
+ * Волшебная гора 26–27.03 — основной акцент. Онегин 01.03 и 31.03 на паузе.
  */
 const SALE_TARGETS = [
   { show: 'volshebnaya-gora-1', titleRe: /волшебная\s*гора/i, stage: 'main', datetime: '2027-03-26-19-00-00', label: 'Волшебная гора 26.03 19:00', priority: 0, slot: 0 },
   { show: 'volshebnaya-gora-1', titleRe: /волшебная\s*гора/i, stage: 'main', datetime: '2027-03-27-19-00-00', label: 'Волшебная гора 27.03 19:00', priority: 1, slot: 1 },
-  { show: 'onegin', titleRe: /онегин/i, stage: 'main', datetime: '2027-03-01-19-00-00', label: 'Онегин 01.03 19:00', priority: 2, slot: 2 },
-  { show: 'king_lear', titleRe: /лир/i, stage: 'main', datetime: '2027-03-09-19-00-00', label: 'Король Лир 09.03 19:00', priority: 3, slot: 3 },
-  { show: 'maskarade', titleRe: /маскарад/i, stage: 'main', datetime: '2027-03-13-19-00-00', label: 'Маскарад 13.03 19:00', priority: 4, slot: 0 },
-  { show: 'onegin', titleRe: /онегин/i, stage: 'main', datetime: '2027-03-31-19-00-00', label: 'Онегин 31.03 19:00', priority: 5, slot: 1 },
+  { show: 'king_lear', titleRe: /лир/i, stage: 'main', datetime: '2027-03-09-19-00-00', label: 'Король Лир 09.03 19:00', priority: 2, slot: 2 },
+  { show: 'maskarade', titleRe: /маскарад/i, stage: 'main', datetime: '2027-03-13-19-00-00', label: 'Маскарад 13.03 19:00', priority: 3, slot: 3 },
 ];
 
 /** Доп. даты через env: VAKHTANGOV_EXTRA_TARGETS=main:2026-12-22-19-00-00:Лир,... */
@@ -93,12 +91,11 @@ function datetimeToMs(datetime) {
 
 const SHOW_RES = [
   { show: 'volshebnaya-gora-1', titleRe: /волшебная\s*гора/i, priority: 8 },
-  { show: 'onegin', titleRe: /онегин/i, priority: 10 },
   { show: 'maskarade', titleRe: /маскарад/i, priority: 11 },
   { show: 'king_lear', titleRe: /лир/i, priority: 12 },
 ];
 
-/** Март 2027, основная сцена: Гора, Онегин, Маскарад, Лир. Гора 26–27 первыми. */
+/** Март 2027, основная сцена: Гора, Маскарад, Лир. Гора 26–27 первыми. Онегин не берём. */
 function discoverTargets(afisha) {
   const out = [];
   const stages = afisha && typeof afisha === 'object' ? Object.entries(afisha) : [];
@@ -263,10 +260,17 @@ const knownFeb = new Map();
 function loadKnown() {
   try {
     const list = JSON.parse(fs.readFileSync(KNOWN_FILE, 'utf8'));
+    const allowed = new Set(SALE_TARGETS.map((t) => t.datetime));
+    let pruned = false;
     for (const ev of list) {
       if (!ev?.datetime || !ev.path || !ev.accessHash || ev.anyParter) continue;
+      if (!allowed.has(ev.datetime)) {
+        pruned = true;
+        continue;
+      }
       knownFeb.set(ev.datetime, ev);
     }
+    if (pruned) saveKnown();
   } catch { /* first run */ }
 }
 
@@ -525,7 +529,7 @@ log(
   ` zone=весь партер все ряды aisle=12|13 parity=off parallel=${PARALLEL}` +
   ` directAfter=${new Date(SALE_OPEN_MS).toISOString()}`,
 );
-log('order: март Гора 26–27 первыми, затем Онегин 01/31, Лир 09, Маскарад 13; чужие спектакли нет');
+log('order: март Гора 26–27 первыми, затем Лир 09, Маскарад 13; Онегин на паузе; чужие спектакли нет');
 
 let lastIdleLog = 0;
 let lastTargetsSig = '';
@@ -547,7 +551,7 @@ while (true) {
       lastTargetsSig = sig;
       log(targets.length
         ? `targets from feed (${targets.length}): ${targets.map((t) => t.label).join(', ')}`
-        : `targets from feed: 0 (ждём Гора/Онегин/Маскарад/Лир в ticketland_afisha)`);
+        : `targets from feed: 0 (ждём Гора/Маскарад/Лир в ticketland_afisha)`);
     }
     const jobs = [];
     const forced = [];
