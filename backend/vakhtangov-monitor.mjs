@@ -38,14 +38,16 @@ const HOT_FROM_MS = Date.parse(process.env.VAKHTANGOV_HOT_FROM || '2026-12-25T11
 const SALE_OPEN_MS = Date.parse(process.env.VAKHTANGOV_SALE_OPEN || '2026-12-25T12:00:00+03:00');
 const DIRECT_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
 const AUTO_BOOK = process.env.VAKHTANGOV_AUTO_BOOK !== '0';
-const MAX_PAIRS = 2;
-const REBOOK_AFTER_MS = Number(process.env.VAKHTANGOV_REBOOK_AFTER_MS || 8_000);
+const MAX_PAIRS = 3;
+const REBOOK_AFTER_MS = Number(process.env.VAKHTANGOV_REBOOK_AFTER_MS || 1_200);
+/** Сколько заказов одной даты одновременно. */
+const PER_SHOW = Math.max(1, Number(process.env.VAKHTANGOV_PER_SHOW || 2));
 /** Весь партер: 2 пары на заказ, много заказов, пока пары не кончатся. Env MAX_ORDERS=4 больше не режет. */
 const MAX_ORDERS = 150;
 const ROW_PARITY = '';
 const BOT_TAG = String(process.env.VAKHTANGOV_BOT_TAG || '').trim();
 /** Сколько мартовских постановок бронировать одновременно. */
-const PARALLEL = Math.max(1, Number(process.env.VAKHTANGOV_PARALLEL || 4));
+const PARALLEL = Math.max(1, Number(process.env.VAKHTANGOV_PARALLEL || 8));
 const LOG_MAX = 2 * 1024 * 1024;
 
 /**
@@ -132,7 +134,7 @@ function discoverTargets(afisha) {
 
 const holds = new Map();
 const seenOpen = new Set();
-const bookingInFlight = new Set();
+const bookingInFlight = new Map();
 /** Даты, которые бот уже видел закрытыми. Чужой спектакль берём только после открытия при нас. */
 const salesWasClosed = new Set();
 
@@ -319,7 +321,7 @@ async function notifyBook(subject, text) {
 }
 
 function shouldBook(key) {
-  if (!AUTO_BOOK || bookingInFlight.has(key)) return false;
+  if (!AUTO_BOOK || (bookingInFlight.get(key) || 0) >= PER_SHOW) return false;
   const h = holds.get(key);
   if (!h) return true;
   if (h.done) return false;
@@ -350,26 +352,28 @@ async function tryBook(ev) {
     return;
   }
 
-  bookingInFlight.add(key);
+  const wave = bookingInFlight.get(key) || 0;
+  bookingInFlight.set(key, wave + 1);
   try {
     const prev = holds.get(key);
     const prevSuccess = Number(prev?.successCount || (prev?.orderOk ? 1 : 0));
     const isRebook = prevSuccess >= 1;
-    const excludeSeatKeys = Array.isArray(prev?.seats) ? prev.seats : [];
+    const excludeSeatKeys = Array.isArray(prev?.seats) ? [...prev.seats] : [];
     const zone = 'весь партер, все ряды, от прохода';
     log(
       `${isRebook ? 'rebook' : 'book'} ${ev.label} path=${ev.path} pairs<=${MAX_PAIRS}` +
         ` zone=${zone}` +
         (excludeSeatKeys.length ? ` exclude=[${excludeSeatKeys.join(',')}]` : '') +
-        ` successWas=${prevSuccess}/${MAX_ORDERS}`,
+        ` wave=${wave} successWas=${prevSuccess}/${MAX_ORDERS}`,
     );
     const result = await Promise.race([
       bookVakhtangovParterPairs(
         { path: ev.path, accessHash: ev.accessHash, label: ev.label },
         {
           maxPairs: MAX_PAIRS,
+          pairOffset: wave * MAX_PAIRS,
           excludeSeatKeys,
-          contactIndex: prevSuccess * 4 + Number(ev.slot || 0),
+          contactIndex: (prevSuccess + wave) * 4 + Number(ev.slot || 0),
           rows: '*',
           placeMin: 1,
           placeMax: 400,
@@ -382,20 +386,23 @@ async function tryBook(ev) {
     ]);
 
     if (result.ok && result.paymentUrl) {
-      const successCount = prevSuccess + 1;
-      const done = successCount >= MAX_ORDERS;
       const takenNow = (result.seats || []).map((s) => `${s.row}-${s.place}`);
+      const fresh = holds.get(key) || {};
+      const mergedSeats = [...new Set([...(fresh.seats || []), ...excludeSeatKeys, ...takenNow])];
+      const successCount = Number(fresh.successCount || (fresh.orderOk ? 1 : 0)) + 1;
+      const done = successCount >= MAX_ORDERS;
       holds.set(key, {
+        ...fresh,
         orderOk: true,
         successCount,
         rebookCount: Math.max(0, successCount - 1),
         done,
         bookedAt: Date.now(),
         cooldownUntil: done ? 0 : Date.now() + REBOOK_AFTER_MS,
-        seats: [...excludeSeatKeys, ...takenNow],
+        seats: mergedSeats,
         prevSeats: excludeSeatKeys.length ? excludeSeatKeys : null,
         paymentUrl: result.paymentUrl,
-        orderId: result.orderId || null,
+        orderId: result.orderId || fresh.orderId || null,
       });
       saveState();
       saveResult({
@@ -473,13 +480,13 @@ async function tryBook(ev) {
 
     log(`fail ${ev.label}: ${result.reason}${result.freeWindow ? ` window=[${result.freeWindow}]` : ''}`);
     const failCooldown =
-      result.reason === 'performance_http'
-        ? 5_000
+      result.reason === 'performance_http' || result.reason === 'select_failed'
+        ? 2_000
         : result.reason === 'no_parter_pairs' || result.reason === 'sold_out'
-        ? 20_000
+        ? 8_000
         : result.reason === 'order_create_failed' || result.reason === 'no_payment_url'
-          ? 45_000
-          : 15_000;
+          ? 20_000
+          : 4_000;
     const prevHold = holds.get(key);
     holds.set(key, keepProgress(prevHold, {
       lastFailReason: result.reason,
@@ -499,15 +506,25 @@ async function tryBook(ev) {
   } catch (err) {
     log(`error ${ev.label}: ${err instanceof Error ? err.message : err}`);
     const prevHold = holds.get(key);
-    const is404 = /performance HTTP 404|performance_http/.test(err instanceof Error ? err.message : String(err));
+    const msg = err instanceof Error ? err.message : String(err);
+    const is404 = /performance HTTP 404|performance_http/.test(msg);
+    const is503 = /503|hallmap/.test(msg);
     holds.set(key, keepProgress(prevHold, {
       lastFailReason: 'exception',
-      cooldownUntil: Date.now() + (is404 ? 20_000 : 30_000),
+      cooldownUntil: Date.now() + (is503 ? 3_000 : is404 ? 8_000 : 6_000),
     }));
     saveState();
   } finally {
-    bookingInFlight.delete(key);
+    bookingInFlight.set(key, Math.max(0, (bookingInFlight.get(key) || 1) - 1));
   }
+}
+
+function fanOut(list) {
+  const out = [];
+  for (const ev of list) {
+    for (let i = 0; i < PER_SHOW; i++) out.push(ev);
+  }
+  return out;
 }
 
 async function runPool(list, limit) {
@@ -526,7 +543,7 @@ async function runPool(list, limit) {
 log(
   `start${BOT_TAG ? ` bot=${BOT_TAG}` : ''} sale=${SALE_TARGETS.map((t) => t.label).join(' | ')} idle=${IDLE_MS} hot=${HOT_INTERVAL_MS} from=${new Date(HOT_FROM_MS).toISOString()}` +
   ` pairs/order=${MAX_PAIRS} orders/show=${MAX_ORDERS} gap=${REBOOK_AFTER_MS}ms auto=${AUTO_BOOK}` +
-  ` zone=весь партер все ряды aisle=12|13 parity=off parallel=${PARALLEL}` +
+  ` zone=весь партер все ряды aisle=12|13 parity=off parallel=${PARALLEL} perShow=${PER_SHOW}` +
   ` directAfter=${new Date(SALE_OPEN_MS).toISOString()}`,
 );
 log('order: март Гора 26–27 первыми, затем Лир 09, Маскарад 13; Онегин на паузе; чужие спектакли нет');
@@ -585,7 +602,7 @@ while (true) {
         log(`в ленте нет целей продажи: ${SALE_TARGETS.map((t) => t.label).join(', ')}`);
       }
     } else {
-      await runPool([...forced, ...jobs], PARALLEL);
+      await runPool(fanOut([...forced, ...jobs]), PARALLEL);
     }
   } catch (err) {
     log(`poll: ${err instanceof Error ? err.message : err}`);
@@ -596,7 +613,7 @@ while (true) {
     if (direct.length) {
       anyHot = true;
       logDirect('лента недоступна, Ticketland напрямую', direct);
-      await runPool(direct, PARALLEL);
+      await runPool(fanOut(direct), PARALLEL);
     }
   }
   const hot = anyHot || Date.now() >= HOT_FROM_MS;

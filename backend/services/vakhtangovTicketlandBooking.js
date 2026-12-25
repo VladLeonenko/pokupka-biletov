@@ -246,7 +246,7 @@ async function selectSeat(page, s) {
 export async function bookVakhtangovParterPairs(performance, opts = {}) {
   const contacts = loadContacts(opts.contactsFile);
   if (!contacts.length) throw new Error('vakhtangov: empty contacts');
-  const maxPairs = Math.max(1, Math.min(Number(opts.maxPairs || 1), 3));
+  const maxPairs = Math.max(1, Math.min(Number(opts.maxPairs || 1), 4));
   const contact = contacts[Number(opts.contactIndex || 0) % contacts.length];
   const { first, last } = splitName(contact.name);
   const excludeSeatKeys = opts.excludeSeatKeys || [];
@@ -346,7 +346,8 @@ export async function bookVakhtangovParterPairs(performance, opts = {}) {
       };
     }
 
-    const take = pairs.slice(0, maxPairs);
+    const offset = Math.max(0, Number(opts.pairOffset) || 0);
+    const take = pairs.slice(offset);
     if (opts.dryRun) {
       return {
         ok: true,
@@ -365,22 +366,29 @@ export async function bookVakhtangovParterPairs(performance, opts = {}) {
     }
 
     const locked = [];
+    let lastSelectError = null;
+    let tried = 0;
     for (const pr of take) {
+      if (locked.length >= maxPairs * 2 || tried >= 16) break;
+      tried += 1;
+      const got = [];
       for (const s of pr) {
         const r = await selectSeat(page, s);
         if (!r?.json?.result) {
-          return {
-            ok: false,
-            reason: 'select_failed',
-            performanceId: perf.id,
-            seat: s.id,
-            error: r?.json || r,
-            locked,
-          };
+          lastSelectError = r?.json || r;
+          break;
         }
-        locked.push(s);
-        await page.waitForTimeout(300);
+        got.push(s);
       }
+      if (got.length) locked.push(...got);
+    }
+    if (!locked.length) {
+      return {
+        ok: false,
+        reason: 'select_failed',
+        performanceId: perf.id,
+        error: lastSelectError,
+      };
     }
 
     // Корзина в той же cookie-сессии (select уже сделал hold).
