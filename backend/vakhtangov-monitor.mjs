@@ -42,6 +42,8 @@ const MAX_PAIRS = 3;
 const REBOOK_AFTER_MS = Number(process.env.VAKHTANGOV_REBOOK_AFTER_MS || 1_200);
 /** Пока холд жив, свои места не берём повторно. После этого срока место снова в охоте. */
 const HOLD_MS = Number(process.env.VAKHTANGOV_HOLD_MS || 16 * 60_000);
+/** Одно место ловим максимум дважды: первая бронь и одна перебронь. */
+const MAX_CATCHES_PER_SEAT = 2;
 /** Сколько заказов одной даты одновременно. */
 const PER_SHOW = Math.max(1, Number(process.env.VAKHTANGOV_PER_SHOW || 2));
 /** Весь партер: 2 пары на заказ, много заказов, пока пары не кончатся. Env MAX_ORDERS=4 больше не режет. */
@@ -203,11 +205,20 @@ function activeExclude(prev) {
   const now = Date.now();
   const orders = Array.isArray(prev?.orders) ? prev.orders : [];
   if (!orders.length) return Array.isArray(prev?.seats) ? [...prev.seats] : [];
-  const keys = [];
+  const counts = new Map();
+  const live = new Set();
   for (const o of orders) {
-    if (now - (Number(o.at) || 0) < HOLD_MS) keys.push(...(o.seats || []));
+    const seats = o.seats || [];
+    for (const s of seats) counts.set(s, (counts.get(s) || 0) + 1);
+    if (now - (Number(o.at) || 0) < HOLD_MS) {
+      for (const s of seats) live.add(s);
+    }
   }
-  return [...new Set(keys)];
+  const keys = [];
+  for (const [seat, n] of counts) {
+    if (n >= MAX_CATCHES_PER_SEAT || live.has(seat)) keys.push(seat);
+  }
+  return keys;
 }
 
 function saveState() {
