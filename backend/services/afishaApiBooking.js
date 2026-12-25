@@ -26,6 +26,25 @@ const CITY_ID = '2563';
  * Верификация ставит куку, которую затем надо слать со всеми запросами.
  */
 const cookieJar = new Map(); // name -> value
+const AUTH_COOKIE_FILE = path.join(__dirname, '..', 'data', 'afisha-mht-cookies.json');
+
+function loadAuthCookies(jar = cookieJar) {
+  try {
+    const raw = JSON.parse(fs.readFileSync(AUTH_COOKIE_FILE, 'utf8'));
+    const list = Array.isArray(raw) ? raw : (raw.cookies || []);
+    for (const c of list) {
+      if (c?.name && c.value != null && c.value !== '') jar.set(String(c.name), String(c.value));
+    }
+    if (raw && typeof raw === 'object' && !Array.isArray(raw) && raw.cookies == null) {
+      for (const [k, v] of Object.entries(raw)) {
+        if (k === 'updatedAt' || v == null || typeof v === 'object') continue;
+        jar.set(k, String(v));
+      }
+    }
+  } catch { /* файла нет — гостевая сессия, как раньше */ }
+}
+
+loadAuthCookies();
 
 function storeSetCookies(headers, jar = cookieJar) {
   let setCookies = [];
@@ -342,7 +361,9 @@ export async function api(method, path, body, appKey, opts) {
     res = await rawRequest(method, path, body, appKey, opts);
   }
   if (!res.ok) {
-    const msg = res.json?.error?.description || res.json?.error?.codeDescription || `HTTP ${res.status}`;
+    const desc = res.json?.error?.description || `HTTP ${res.status}`;
+    const code = res.json?.error?.codeDescription;
+    const msg = code && !String(desc).includes(code) ? `${desc} [${code}]` : desc;
     throw new Error(`${path}: ${msg}`);
   }
   return res.json;
@@ -363,6 +384,17 @@ export function pickAfishaProxy(list) {
 export function afishaCallOpts(proxy) {
   if (!proxy) return { jar: new Map(cookieJar) };
   return { jar: new Map(), proxy };
+}
+
+/** Есть ли живая сессия Афиши. Пустой /auth/check = гость, оплата сейчас отвечает authorizationRequired. */
+export async function checkAfishaAuth(appKey = MXAT_APP_KEY) {
+  try {
+    const json = await api('POST', '/auth/check', {}, appKey);
+    const account = json?.account || json?.user || null;
+    return { ok: Boolean(account), account: Boolean(account) };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
 }
 
 export async function getHallJson(sessionId, appKey = MXAT_APP_KEY, opts) {

@@ -26,6 +26,7 @@ import {
   isAfishaRateLimitedMessage,
   pickAfishaProxy,
   afishaCallOpts,
+  checkAfishaAuth,
   MXAT_APP_KEY,
 } from './services/afishaApiBooking.js';
 import { sendTransactionalMail, isMailConfigured } from './services/mail/transporter.js';
@@ -205,6 +206,9 @@ async function renewReservations(appKey) {
       if (!r.orderId) continue;
       if (r.rebookPending) continue;
       if (r.status === 'success' || r.status === 'cancelled') continue;
+      const remainKnown = Number(r.remainingTime);
+      const hasQr = /qr\.nspk\.ru/i.test(String(r.paymentUrl || ''));
+      if (!hasQr && Number.isFinite(remainKnown) && remainKnown <= 0) continue;
       let payment = null;
       try {
         payment = await getPayment(r.orderId, appKey);
@@ -347,6 +351,12 @@ if (Array.isArray(args.contactsSlice) && args.contactsSlice.length === 2) {
 }
 console.log(`Контактов: ${contacts.length} (пар к брони: ${formatPairsLeft(pairTarget(args.pairs, contacts.length))})`);
 if (!isMailConfigured()) console.warn('⚠️  Почта не настроена (EMAIL_HOST/USER/PASS). Письмо не уйдёт — но ссылки будут в data/sniper-results.json.');
+{
+  const auth = await checkAfishaAuth(args.appKey);
+  console.log(auth.ok
+    ? 'Афиша: сессия аккаунта есть, оплата должна открыться'
+    : 'Афиша: аккаунта нет — POST /payments отвечает authorizationRequired, QR не будет');
+}
 
 let targetSessions = args.sessions;
 if (args.url && targetSessions.length === 0) {
