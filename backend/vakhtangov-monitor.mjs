@@ -40,6 +40,8 @@ const DIRECT_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
 const AUTO_BOOK = process.env.VAKHTANGOV_AUTO_BOOK !== '0';
 const MAX_PAIRS = 3;
 const REBOOK_AFTER_MS = Number(process.env.VAKHTANGOV_REBOOK_AFTER_MS || 1_200);
+/** Пока холд жив, свои места не берём повторно. После этого срока место снова в охоте. */
+const HOLD_MS = Number(process.env.VAKHTANGOV_HOLD_MS || 16 * 60_000);
 /** Сколько заказов одной даты одновременно. */
 const PER_SHOW = Math.max(1, Number(process.env.VAKHTANGOV_PER_SHOW || 2));
 /** Весь партер: 2 пары на заказ, много заказов, пока пары не кончатся. Env MAX_ORDERS=4 больше не режет. */
@@ -174,6 +176,38 @@ function loadState() {
     }
     if (n.size) saveState();
   } catch { /* no results yet */ }
+  backfillOrders();
+}
+
+function backfillOrders() {
+  try {
+    const list = JSON.parse(fs.readFileSync(RESULTS_FILE, 'utf8'));
+    for (const rec of list) {
+      if (rec.action !== 'book' && rec.action !== 'rebook') continue;
+      const k = rec.datetime;
+      if (!k || !SALE_TARGETS.some((t) => t.datetime === k)) continue;
+      const seats = (rec.result?.seats || []).map((s) => `${s.row}-${s.place}`);
+      if (!seats.length) continue;
+      const prev = holds.get(k) || {};
+      const orders = Array.isArray(prev.orders) ? [...prev.orders] : [];
+      const orderId = rec.result?.orderId || null;
+      if (orderId && orders.some((o) => o.orderId === orderId)) continue;
+      orders.push({ at: Date.parse(rec.at) || 0, seats, orderId });
+      holds.set(k, { ...prev, orders });
+    }
+    saveState();
+  } catch { /* no results */ }
+}
+
+function activeExclude(prev) {
+  const now = Date.now();
+  const orders = Array.isArray(prev?.orders) ? prev.orders : [];
+  if (!orders.length) return Array.isArray(prev?.seats) ? [...prev.seats] : [];
+  const keys = [];
+  for (const o of orders) {
+    if (now - (Number(o.at) || 0) < HOLD_MS) keys.push(...(o.seats || []));
+  }
+  return [...new Set(keys)];
 }
 
 function saveState() {
@@ -358,7 +392,7 @@ async function tryBook(ev) {
     const prev = holds.get(key);
     const prevSuccess = Number(prev?.successCount || (prev?.orderOk ? 1 : 0));
     const isRebook = prevSuccess >= 1;
-    const excludeSeatKeys = Array.isArray(prev?.seats) ? [...prev.seats] : [];
+    const excludeSeatKeys = activeExclude(prev);
     const zone = 'весь партер, все ряды, от прохода';
     log(
       `${isRebook ? 'rebook' : 'book'} ${ev.label} path=${ev.path} pairs<=${MAX_PAIRS}` +
@@ -389,6 +423,8 @@ async function tryBook(ev) {
       const takenNow = (result.seats || []).map((s) => `${s.row}-${s.place}`);
       const fresh = holds.get(key) || {};
       const mergedSeats = [...new Set([...(fresh.seats || []), ...excludeSeatKeys, ...takenNow])];
+      const orders = Array.isArray(fresh.orders) ? [...fresh.orders] : [];
+      orders.push({ at: Date.now(), seats: takenNow, orderId: result.orderId || null });
       const successCount = Number(fresh.successCount || (fresh.orderOk ? 1 : 0)) + 1;
       const done = successCount >= MAX_ORDERS;
       holds.set(key, {
@@ -400,6 +436,7 @@ async function tryBook(ev) {
         bookedAt: Date.now(),
         cooldownUntil: done ? 0 : Date.now() + REBOOK_AFTER_MS,
         seats: mergedSeats,
+        orders,
         prevSeats: excludeSeatKeys.length ? excludeSeatKeys : null,
         paymentUrl: result.paymentUrl,
         orderId: result.orderId || fresh.orderId || null,

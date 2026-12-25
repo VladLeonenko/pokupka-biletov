@@ -284,7 +284,7 @@ export async function bookVakhtangovParterPairs(performance, opts = {}) {
     });
 
     const startUrl = `https://www.ticketland.ru${performance.path}?lite-layout=1&iframe-hash=${performance.accessHash}`;
-    await page.goto(startUrl, { waitUntil: 'networkidle', timeout: 90_000 });
+    await page.goto(startUrl, { waitUntil: 'domcontentloaded', timeout: 25_000 });
     await page.waitForTimeout(1500);
 
     const perf = await page.evaluate(async (path) => {
