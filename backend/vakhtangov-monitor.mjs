@@ -433,6 +433,11 @@ async function tryBook(ev) {
     if (result.ok && result.paymentUrl) {
       const takenNow = (result.seats || []).map((s) => `${s.row}-${s.place}`);
       const fresh = holds.get(key) || {};
+      const seenSeats = new Set(fresh.seats || []);
+      for (const o of fresh.orders || []) {
+        for (const s of o.seats || []) seenSeats.add(s);
+      }
+      const isRecatch = takenNow.some((s) => seenSeats.has(s));
       const mergedSeats = [...new Set([...(fresh.seats || []), ...excludeSeatKeys, ...takenNow])];
       const orders = Array.isArray(fresh.orders) ? [...fresh.orders] : [];
       orders.push({ at: Date.now(), seats: takenNow, orderId: result.orderId || null });
@@ -484,7 +489,7 @@ async function tryBook(ev) {
         : 'места?';
       const who = BOT_TAG ? `Вахтангов ${BOT_TAG}` : 'Вахтангов';
       const text = [
-        isRebook ? `🔁 ${who} — ПОВТОРНАЯ бронь (партер, пара)` : `✅ ${who} — бронь (партер, пара)`,
+        isRecatch ? `🔁 ${who} — ПОВТОРНАЯ бронь (партер, пара)` : `✅ ${who} — бронь (партер, пара)`,
         `Спектакль: ${ev.label}`,
         `попытка: ${successCount}/${MAX_ORDERS}${done ? ' · дальше стоп' : ' · дальше к краям'}`,
         ...pairLines,
@@ -520,7 +525,7 @@ async function tryBook(ev) {
       }
       const whoShort = BOT_TAG ? `Вахтангов ${BOT_TAG}` : 'Вахтангов';
       await notifyBook(
-        `${isRebook ? '🔁' : '✅'} ${whoShort}: ${ev.label} · ${seatShort}${done ? ' · стоп' : ''}`,
+        `${isRecatch ? '🔁' : '✅'} ${whoShort}: ${ev.label} · ${seatShort}${done ? ' · стоп' : ''}`,
         text,
       ).catch((e) => log(`mail fail: ${e.message}`));
       return;
